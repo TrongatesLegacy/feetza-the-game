@@ -11,7 +11,10 @@
 // Far to near: the cave, its roof and the far shore (1), the shaft of light and its motes (0.8), the lake with the
 // reflections of the cave (0.6), the hydra's body and the rocks (0.45); live (drawn on a canvas of their own, then laid
 // in and reflected upside down in the lake, its ripples over the reflection): the necks and heads, the feet, the
-// splashes; the glow-worms' threads twinkling.
+// splashes; the glow-worms' threads twinkling. Each neck and its head are one form (Tron's drawing rule; redrawn in the
+// final review's R1, 2026-12-23): the neck's crust runs on into the head's strip, the neck growing into the back-
+// underside of the slice's crust (its skull), laid along one spine that bends to turn the head; its open mouth is
+// see-through, the lower jaw swung down from the hinge with only a little throat and strings of cheese between.
 // Reduced motion: the still (the regrowth: the two new slices unfolding out of the stump on strings of cheese, the
 // severed head falling, Patty springing back).
 //
@@ -24,7 +27,7 @@ import { SPLIT, glowAt, glowFast } from '../../art/scene/kit';
 import { shaft } from '../../art/scene/light';
 import { reflect } from '../../art/scene/mirror';
 import { lay, noiseMask, surface } from '../../art/scene/paint';
-import { type RGB, skyEnv, vinyl } from '../../art/scene/vinyl';
+import { type RGB, type VinylOpts, type VinylPx, skyEnv, vinyl } from '../../art/scene/vinyl';
 import { ribbon } from '../../art/scene/warp';
 import { crag } from '../../art/scene/world';
 import { STANCES, type Stance } from '../../art/style/figure';
@@ -232,93 +235,133 @@ function neckTex(): HTMLCanvasElement {
   return c;
 }
 
-/** A head's jaw, painted once (pixel by pixel: volume, one light): its hinge at the canvas's (HX, HY), facing `face`.
- *  The upper jaw is a slice seen from above (its crust at the back with an olive for an eye, cheese, pepperoni); the
- *  lower its baked underside. */
+/** The slice's pepperoni on a head's top (along it as a share of HL, across it, radius). */
+const PEP: [number, number, number][] = [
+  [0.3, -14, 10],
+  [0.55, -6, 8.5],
+  [0.24, 1, 7.5],
+  [0.76, -1, 5.5],
+];
+/** The heads' lighting (vinyl's), facing `face`. */
+const headLight = (face: 1 | -1): VinylOpts => ({
+  light: [KEY[0] * face, KEY[1], KEY[2]],
+  lightCol: KEY_COL,
+  lightA: 1.05,
+  ambient: AMB,
+  ambientA: 0.5,
+  env: skyEnv('#2a6a70', '#5ab0a8', '#0a1a1c', '#ffd9a0', 0.5),
+  gloss: 0.42,
+  shine: 38,
+  specA: 0.8,
+  rim: [-0.6 * face, -0.3, -0.6],
+  rimCol: '#7ad8d0',
+  rimA: 0.6,
+});
+/** A smooth minimum (two distances melted together over k). */
+const smin = (a: number, b: number, k: number) => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - (h * h * k) / 4;
+};
+
+/** The slice's length, and the lower jaw's canvas: its hinge at (HX, HY). */
 const HL = 80;
 const HX = 30;
 const HY = 46;
 const HCW = HL + HX + 12;
 const HCH = 92;
+
+/** The head strip (headStrip) in head-local units: from HB behind the hinge (the jaws' corner; the neck's end, inside
+ *  it) to HF in front of it, HV either side of the hinge's line. */
+const HB = 42;
+const HF = 90;
+const HV = 46;
+/** The neck's width where it runs into the back-underside of the head (units, at size 1). */
+const NE = 22;
+/** The strip's back fades in over this, over the neck's own end. */
+const FADE = 12;
+/** The strip's segments along its path (units at size 1): its rows are shared out evenly along them. */
+const DU = 6;
+
+/** The head's top at (u, v) (head-local units: u forward from the hinge, v down): the slice seen from above and the
+ *  side (the upper jaw), its crust the skull at the back with an olive for an eye, and the neck's tube running in
+ *  along the hinge's line from behind into the skull's back-underside, melted into it (one outline, one lit form:
+ *  Tron's drawing rule). */
+function sliceTop(u: number, v: number): VinylPx | null {
+  // the skull: the crust's rounded bulb at the back, and the neck's tube into its back-underside, melted together
+  const cq = ((u + 4) / 17) ** 2 + ((v + 12) / 26) ** 2;
+  const bulbD = (Math.sqrt(cq) - 1) * 17;
+  const tubeD = Math.hypot(u - Math.min(-6, Math.max(-HB - 10, u)), v) - NE / 2;
+  const skullD = smin(bulbD, tubeD, 12);
+  // the face: a broad wedge from the crust to the tip (seen from above and the side), its top edge falling to the
+  // tip, its bottom edge level
+  const top = -34 + (u / HL) * 32;
+  const bot = 10 - (u / HL) * 8;
+  const inFace = u > 4 && u < HL && v > top + Math.pow(u / HL, 2) * 6 && v < bot;
+  // the slice's side: its thickness under the face (sauce over dough), cheese dripping over it
+  const drip = [0.3, 0.52, 0.7].some((dk) => Math.abs(u - dk * HL) < 2.4) ? 5 : 0;
+  if (!inFace && u > 8 && u < HL - 4 && v >= bot && v < bot + 5 + drip * (1 - u / HL)) {
+    const k = (v - bot) / 5;
+    const onDrip = drip > 0 && k > 0.4;
+    return { a: 1, col: onDrip || k < 0.3 ? [246, 200, 80] : k < 0.55 ? [180, 40, 26] : [214, 160, 90], h: 4 - k * 4, ao: 0.85 };
+  }
+  if (skullD >= 0 && !inFace) return null;
+  // (its back end fades in over the neck's own end: the neck's crust under it, the two meeting without a seam)
+  const a = sat((u + HB) / FADE);
+  if (a <= 0) return null;
+  if (skullD < 0 && (!inFace || u < 10)) {
+    // crust: golden, blistered, a char fleck; round across the tube, domed over the bulb, filleted between
+    const tubeH = Math.sqrt(Math.max(0, (NE / 2) ** 2 - (tubeD + NE / 2) ** 2));
+    const bulbH = cq < 1 ? Math.sqrt(1 - cq) * 18 : 0;
+    let h = Math.max(-smin(-tubeH, -bulbH, 6), Math.min(12, Math.sqrt(-skullD * 5)));
+    const b = vnoise(u / 5, v / 5, 4);
+    let col: RGB = [222 - b * 50, 146 - b * 44, 64 - b * 24];
+    if (vnoise(u / 3, v / 3, 9) > 0.78) col = [90, 50, 24];
+    // the olive eye: a black ring, the eye inside it with its pupil (looking ahead)
+    const eye = Math.hypot(u - 3, v + 20);
+    if (eye < 10) {
+      if (eye > 5.6) {
+        col = [26, 28, 30];
+        h += 3 * Math.sin(((eye - 5.6) / 4.4) * Math.PI);
+      } else {
+        const pu = Math.hypot(u - 5, v + 20.5);
+        col = pu < 2.8 ? [20, 14, 10] : [250, 246, 230];
+        h += Math.sqrt(Math.max(0, 1 - (eye / 5.6) ** 2)) * 4;
+      }
+    }
+    return { a, col, h, ao: 1 };
+  }
+  // the face: melted cheese, rounded across, its edges dropping off; sauce showing at its lower edge
+  const de = Math.min(v - top, bot - v, (HL - u) * 0.4);
+  let h = Math.min(12, de * 1.1) + 1.5 * vnoise(u / 4, v / 4, 2);
+  const b = vnoise(u / 6, v / 6, 5);
+  let col: RGB = [248 - b * 30, 200 - b * 40, 80 - b * 30];
+  if (bot - v < 2.6) col = [196, 52, 30];
+  if (vnoise(u / 2.5, v / 2.5, 12) > 0.8) col = [196, 120, 40];
+  for (const [pu, pv, pr] of PEP) {
+    const dd = Math.hypot(u - pu * HL, v - pv);
+    if (dd < pr) {
+      // pepperoni: a cupped round, its rim up, charred at the edge
+      const k = dd / pr;
+      col = k > 0.86 ? [110, 20, 12] : [200 - k * 50, 50 + (1 - k) * 18, 34];
+      h += 1.8 + (k > 0.7 ? 1.2 : 0);
+    }
+  }
+  return { a: 1, col, h, ao: 1 - 0.3 * sat((4 - (v - top)) / 4) };
+}
+
 const jawCache = C.map<string, HTMLCanvasElement>();
-function jaw(face: 1 | -1, upper: boolean): HTMLCanvasElement {
-  const key = `${face}${upper}`;
+/** A head's lower jaw, painted once (pixel by pixel: volume, one light): the slice's baked underside (dark, charred)
+ *  seen from below and the side, its hinge at the canvas's (HX, HY), facing `face`. */
+function jaw(face: 1 | -1): HTMLCanvasElement {
+  const key = `${face}`;
   const got = jawCache.get(key);
   if (got) return got;
   const [c, x] = makeCanvas(HCW * RES, HCH * RES);
   x.scale(RES, RES);
   const ox = face > 0 ? HX : HCW - HX;
-  const env = skyEnv('#2a6a70', '#5ab0a8', '#0a1a1c', '#ffd9a0', 0.5);
-  const PEP: [number, number, number][] = [
-    [0.3, -14, 10],
-    [0.55, -6, 8.5],
-    [0.24, 1, 7.5],
-    [0.76, -1, 5.5],
-  ];
   vinyl(x, { x: 0, y: 0, w: HCW, h: HCH }, (px, py) => {
     const u = (px - ox) * face;
     const v = py - HY;
-    if (upper) {
-      // the crust: a rounded bulb at the back
-      const cq = ((u + 4) / 17) ** 2 + ((v + 12) / 26) ** 2;
-      // the face: a broad wedge from the crust to the tip (seen from above and the side), its top edge falling to the
-      // tip, its bottom edge level
-      const top = -34 + (u / HL) * 32;
-      const bot = 10 - (u / HL) * 8;
-      const inFace = u > 4 && u < HL && v > top + Math.pow(u / HL, 2) * 6 && v < bot;
-      // the slice's side: its thickness under the face (sauce over dough), cheese dripping over it
-      const drip = [0.3, 0.52, 0.7].some((dk) => Math.abs(u - dk * HL) < 2.4) ? 5 : 0;
-      if (!inFace && u > 8 && u < HL - 4 && v >= bot && v < bot + 5 + drip * (1 - u / HL)) {
-        const k = (v - bot) / 5;
-        const onDrip = drip > 0 && k > 0.4;
-        return { a: 1, col: onDrip || k < 0.3 ? [246, 200, 80] : k < 0.55 ? [180, 40, 26] : [214, 160, 90], h: 4 - k * 4, ao: 0.85 };
-      }
-      const eye = Math.hypot(u - 3, v + 20);
-      if (cq < 1 || inFace) {
-        let h = 0;
-        let col: RGB = [246, 196, 76];
-        let ao = 1;
-        if (cq < 1 && (!inFace || u < 10)) {
-          // crust: golden, blistered, a char fleck
-          h = Math.sqrt(1 - cq) * 16 + 2;
-          const b = vnoise(u / 5, v / 5, 4);
-          col = [222 - b * 50, 146 - b * 44, 64 - b * 24];
-          if (vnoise(u / 3, v / 3, 9) > 0.78) col = [90, 50, 24];
-          // the olive eye: a black ring, the eye inside it with its pupil (looking ahead)
-          if (eye < 10) {
-            if (eye > 5.6) {
-              col = [26, 28, 30];
-              h += 3 * Math.sin(((eye - 5.6) / 4.4) * Math.PI);
-            } else {
-              const pu = Math.hypot(u - 5, v + 20.5);
-              col = pu < 2.8 ? [20, 14, 10] : [250, 246, 230];
-              h += Math.sqrt(Math.max(0, 1 - (eye / 5.6) ** 2)) * 4;
-            }
-          }
-        } else {
-          // the face: melted cheese, rounded across, its edges dropping off; sauce showing at its lower edge
-          const de = Math.min(v - top, bot - v, (HL - u) * 0.4);
-          h = Math.min(12, de * 1.1) + 1.5 * vnoise(u / 4, v / 4, 2);
-          const b = vnoise(u / 6, v / 6, 5);
-          col = [248 - b * 30, 200 - b * 40, 80 - b * 30];
-          if (bot - v < 2.6) col = [196, 52, 30];
-          if (vnoise(u / 2.5, v / 2.5, 12) > 0.8) col = [196, 120, 40];
-          for (const [pu, pv, pr] of PEP) {
-            const dd = Math.hypot(u - pu * HL, v - pv);
-            if (dd < pr) {
-              // pepperoni: a cupped round, its rim up, charred at the edge
-              const k = dd / pr;
-              col = k > 0.86 ? [110, 20, 12] : [200 - k * 50, 50 + (1 - k) * 18, 34];
-              h += 1.8 + (k > 0.7 ? 1.2 : 0);
-            }
-          }
-          ao = 1 - 0.3 * sat((4 - (v - top)) / 4);
-        }
-        return { a: 1, col, h, ao };
-      }
-      return null;
-    }
-    // the lower jaw: the slice's baked underside (dark, charred) seen from below and the side
     const top = 10 - (u / HL) * 8;
     const bot = 24 - (u / HL) * 20;
     if (u > 2 && u < HL * 0.96 && v > top && v < bot) {
@@ -328,65 +371,210 @@ function jaw(face: 1 | -1, upper: boolean): HTMLCanvasElement {
       return { a: sat(de * 2), col: char ? [70, 36, 18] : [200 - b * 40, 130 - b * 30, 62 - b * 14], h: Math.min(5, de) + b * 1.5, ao: 0.9 };
     }
     return null;
-  }, { light: [KEY[0] * face, KEY[1], KEY[2]], lightCol: KEY_COL, lightA: 1.05, ambient: AMB, ambientA: 0.5, env, gloss: 0.42, shine: 38, specA: 0.8, rim: [-0.6 * face, -0.3, -0.6], rimCol: '#7ad8d0', rimA: 0.6 });
-  // a glint in its eye
-  if (upper) {
-    x.fillStyle = rgba('#ffffff', 0.95);
-    x.beginPath();
-    x.arc(ox + face * 2.4, HY - 22.2, 1.5, 0, Math.PI * 2);
-    x.fill();
-  }
+  }, headLight(face));
   jawCache.set(key, c);
   return c;
 }
 
-/** A head at its hinge (x, y), its jaws open by `open` (0 shut … 1 wide), scaled `s`, unfolding (`unf` 0 a bud … 1
- *  whole), at an angle. Between the jaws: its mouth and strings of cheese. */
-function head(ctx: Ctx, x: number, y: number, face: 1 | -1, s: number, open: number, ang = 0, unf = 1): void {
-  const up = jaw(face, true);
-  const lo = jaw(face, false);
-  const ox = face > 0 ? HX : HCW - HX;
-  const jawA = open * 0.55;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  ctx.scale(s * (0.3 + 0.7 * unf), s * unf);
-  // the mouth inside (dark sauce red), the lower jaw swung down, strings of cheese across
-  if (open > 0.05) {
-    const tip = HL * 0.9;
-    ctx.fillStyle = '#3a0a08';
+const stripCache = C.map<string, HTMLCanvasElement>();
+/** A head and the last of its neck as one strip, painted once (sliceTop), its tip at the top and its back at the
+ *  bottom, the hinge's line down its middle: laid along the neck's spine (headNeck), so the head is the neck's own
+ *  end and bends with it. */
+function headStrip(face: 1 | -1): HTMLCanvasElement {
+  const key = `${face}`;
+  const got = stripCache.get(key);
+  if (got) return got;
+  const LW = HB + HF;
+  const [hc, hx] = makeCanvas(LW * RES, 2 * HV * RES);
+  hx.scale(RES, RES);
+  const ox = face > 0 ? HB : HF;
+  vinyl(hx, { x: 0, y: 0, w: LW, h: 2 * HV }, (px, py) => sliceTop((px - ox) * face, py - HV), headLight(face));
+  // a glint in its eye
+  hx.fillStyle = rgba('#ffffff', 0.95);
+  hx.beginPath();
+  hx.arc(ox + face * 2.4, HV - 22.2, 1.5, 0, Math.PI * 2);
+  hx.fill();
+  // turned so its forward runs up the strip, its down to the strip's right facing right and to its left facing left
+  // (the way ribbon lays a strip's right along a path heading that way)
+  const [c, x] = makeCanvas(2 * HV * RES, LW * RES);
+  if (face > 0) {
+    x.translate(0, LW * RES);
+    x.rotate(-Math.PI / 2);
+  } else {
+    x.translate(2 * HV * RES, 0);
+    x.rotate(Math.PI / 2);
+  }
+  x.drawImage(hc, 0, 0);
+  hc.width = hc.height = 0;
+  stripCache.set(key, c);
+  return c;
+}
+
+/** The angle from a to b, the short way round. */
+const angTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+/** Where a head points: its neck's heading at its end, turned `k` of the way to level (a little down) the way it
+ *  faces. */
+const headHeading = (th0: number, face: 1 | -1, k = 0.5) => th0 + angTo(th0, face > 0 ? 0.18 : Math.PI - 0.18) * k;
+
+interface HeadOpts {
+  face: 1 | -1;
+  /** Its size, how far its jaws are open (0 shut … 1 wide), how far unfolded (0 a bud … 1 whole). */
+  s: number;
+  open: number;
+  unf?: number;
+  /** The way its head points (screen radians); default its neck's heading turned `level` of the way to level
+   *  (headHeading; default a half). */
+  heading?: number;
+  level?: number;
+  /** Its neck's width at its foot (unset: a head alone, torn off at its neck), and how much of the crust's length
+   *  the neck takes (0…1). */
+  w0?: number;
+  texK?: number;
+  /** Squashed under a stomp (0…1). */
+  sq?: number;
+}
+
+/** A neck and its head as one form along `pts` (the spine from the neck's foot to the hinge): the neck's crust laid
+ *  along the spine, running on into the head's strip, which carries on along it past the hinge, bending from the
+ *  neck's heading to the head's (never a head pasted on and turned); the lower jaw swung down from the hinge behind
+ *  it; between the jaws only a little throat at the hinge and strings of cheese (an open mouth seen side on is
+ *  see-through). Without a neck (`w0` unset), a head torn off at its neck. */
+function headNeck(ctx: Ctx, pts: P[], o: HeadOpts): void {
+  const face = o.face;
+  const unf = o.unf ?? 1;
+  const sq = o.sq ?? 0;
+  const ls = o.s * (0.3 + 0.7 * unf);
+  const ws = o.s * unf;
+  // the spine's length along it
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1];
+  /** The spine's point at length d along it (before its start: on back along its first stretch). */
+  const at = (d: number): P => {
+    if (d <= 0) {
+      const [a, b] = [pts[0], pts[1]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [a[0] + ((b[0] - a[0]) / l) * d, a[1] + ((b[1] - a[1]) / l) * d];
+    }
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < d) i++;
+    const f = sat((d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1));
+    return [lerp(pts[i - 1][0], pts[i][0], f), lerp(pts[i - 1][1], pts[i][1], f)];
+  };
+  const hinge = pts[pts.length - 1];
+  const pre = at(L - 4);
+  const th0 = Math.atan2(hinge[1] - pre[1], hinge[0] - pre[0]);
+  const jawA = o.open * 0.55;
+  // (the upper jaw lifts a little as the jaws open: the bend takes it)
+  const thT = (o.heading ?? headHeading(th0, face, o.level ?? 0.5)) - face * jawA * 0.35;
+  // the head's path: back along the spine from the hinge, then on past it, turning from the neck's heading to the
+  // head's over its first stretch (the crust's back, the slice's root): a bend, not a hinge
+  const step = DU * ls * (1 + 0.15 * sq);
+  const nb = HB / DU;
+  const nf = HF / DU;
+  const hp: P[] = [];
+  for (let k = 0; k <= nb; k++) hp.push(at(L - (nb - k) * DU * ls));
+  let [x, y] = hinge;
+  for (let k = 1; k <= nf; k++) {
+    const th = th0 + angTo(th0, thT) * sstep(0, 0.4, (k - 0.5) / nf);
+    x += Math.cos(th) * step;
+    y += Math.sin(th) * step;
+    hp.push([x, y]);
+  }
+  // the neck, up to under the strip's faded-in back
+  if (o.w0 !== undefined) {
+    const end = L - (HB - FADE - 2) * ls;
+    const n = Math.max(2, Math.round(end / 12));
+    const np: P[] = [];
+    for (let k = 0; k <= n; k++) np.push(at((end * k) / n));
+    const tex = neckTex();
+    const wa = o.w0 * (0.85 + 0.15 * o.s);
+    const wb = NE * ws;
+    ribbon(ctx, tex, { x: 0, y: 0, w: tex.width, h: tex.height * (o.texK ?? 1) }, np, { width: (u) => lerp(wa, wb, u), bleed: 0.25 });
+  }
+  // the hinge's frame: the head's heading just past it
+  const th1 = Math.atan2(hp[nb + 1][1] - hinge[1], hp[nb + 1][0] - hinge[0]);
+  const base = face > 0 ? th1 : th1 - Math.PI;
+  const ca = Math.cos(face * jawA);
+  const sa = Math.sin(face * jawA);
+  /** A point (dx along the head the way it faces, dy down it) on the lower jaw, swung open. */
+  const lower = (dx: number, dy: number): P => {
+    const lx = (face * dx * ca - dy * sa) * ls;
+    const ly = (face * dx * sa + dy * ca) * ws;
+    return [hinge[0] + lx * Math.cos(base) - ly * Math.sin(base), hinge[1] + lx * Math.sin(base) + ly * Math.cos(base)];
+  };
+  /** A point (u along the head, v down it) on the upper jaw, laid along the head's path. */
+  const upper = (u: number, v: number): P => {
+    const f = (u + HB) / DU;
+    const i0 = Math.max(0, Math.min(hp.length - 2, Math.floor(f)));
+    const [p0, p1] = [hp[i0], hp[i0 + 1]];
+    const tl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+    // (the strip's down: its right turned the way it faces)
+    const vx = (-face * (p1[1] - p0[1])) / tl;
+    const vy = (face * (p1[0] - p0[0])) / tl;
+    return [lerp(p0[0], p1[0], f - i0) + vx * v * ws, lerp(p0[1], p1[1], f - i0) + vy * v * ws];
+  };
+  // a little throat right back at the hinge, between the jaws (no more: the gap is see-through)
+  if (o.open > 0.2) {
+    const [ax, ay] = lower(2, 9);
+    const g = ctx.createRadialGradient(ax, ay, 0, ax, ay, 16 * ls);
+    g.addColorStop(0, rgba('#3a0a08', 0.9));
+    g.addColorStop(1, rgba('#3a0a08', 0));
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(face * 4, 9);
-    ctx.lineTo(face * tip, 3 - tip * Math.sin(jawA * 0.35));
-    ctx.lineTo(face * tip * Math.cos(jawA), 10 + tip * Math.sin(jawA));
+    ctx.moveTo(...lower(0, 8));
+    ctx.lineTo(...upper(16, 10 - (16 / HL) * 8));
+    ctx.lineTo(...lower(16, 10 - (16 / HL) * 8));
     ctx.closePath();
     ctx.fill();
   }
+  // the lower jaw, swung down from the hinge
   ctx.save();
+  ctx.translate(hinge[0], hinge[1]);
+  ctx.rotate(base);
+  ctx.scale(ls, ws);
   ctx.rotate(face * jawA);
-  ctx.drawImage(lo, -ox, -HY, HCW, HCH);
+  ctx.drawImage(jaw(face), face > 0 ? -HX : -(HCW - HX), -HY, HCW, HCH);
   ctx.restore();
-  if (open > 0.05) {
+  // strings of cheese across the gap, from the slice's underside to the lower jaw
+  if (o.open > 0.05) {
     ctx.strokeStyle = rgba('#f8d060', 0.9);
     ctx.lineCap = 'round';
     for (const k of [0.3, 0.55, 0.78]) {
-      const ux = HL * k;
-      const ax = face * ux;
-      const ay = 10 - k * 8 - ux * Math.sin(jawA * 0.35);
-      const bx = face * ux * Math.cos(jawA);
-      const by = 11 - k * 6 + ux * Math.sin(jawA);
-      ctx.lineWidth = 2.2 * (1 - open * 0.5);
+      const u = HL * k;
+      const a = upper(u, 10 - k * 8 + 2);
+      const b = lower(u, 11 - k * 6);
+      ctx.lineWidth = 2.2 * (1 - o.open * 0.5) * Math.min(1, ws);
       ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 6 * open, bx, by);
+      ctx.moveTo(a[0], a[1]);
+      ctx.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 6 * o.open * ws, b[0], b[1]);
       ctx.stroke();
     }
   }
-  ctx.save();
-  ctx.rotate(-face * jawA * 0.35);
-  ctx.drawImage(up, -ox, -HY, HCW, HCH);
-  ctx.restore();
-  ctx.restore();
+  // the head and the last of the neck, one strip along the path (a head alone: from its torn end)
+  const strip = headStrip(face);
+  const cut = o.w0 === undefined ? FADE / DU : 0;
+  ribbon(ctx, strip, { x: 0, y: 0, w: strip.width, h: strip.height * (1 - cut / (nb + nf)) }, hp.slice(cut), {
+    width: (u) => 2 * HV * ws * (1 - 0.3 * sq * sstep(0.2, 0.35, u)),
+    bleed: 0.3,
+  });
+  if (o.w0 === undefined) {
+    // the torn end: raw dough round the sauce, across the neck
+    const [ex, ey] = hp[cut];
+    const ta = Math.atan2(hp[cut + 1][1] - ey, hp[cut + 1][0] - ex);
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.rotate(ta);
+    ctx.fillStyle = '#f0d8a8';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 3.5 * ls, (NE / 2) * ws, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c8321a';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 2 * ls, NE * 0.3 * ws, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 /** A neck drawn along its spine (its crust skin laid along it), from the body up, narrowing. */
@@ -486,46 +674,52 @@ function regrowth(ctx: Ctx, stump: P, t: number, ang: number, s: number): void {
   const k = sstep(T.grow0, T.grow1, t);
   if (k <= 0) return;
   const snap = Math.max(0, Math.sin(sat((t - T.snap) / 0.7) * Math.PI));
-  const tips: P[] = [];
+  // the two necks in a V (wide enough that their heads stay apart)
+  const necks: { pts: P[]; tip: P; j: number; kj: number }[] = [];
   for (const [j, da] of [
-    [0, 0.05],
-    [1, 0.5],
+    [0, -0.12],
+    [1, 0.62],
   ] as [number, number][]) {
     const kj = sstep(T.grow0 + j * 0.25, T.grow1 + j * 0.2, t);
     if (kj <= 0) continue;
     const a = ang + da + Math.sin(t * w(1.3) + j * 2) * 0.08;
     const len = 52 * kj * s;
     const tip: P = [stump[0] + Math.cos(a) * len - 12 * snap, stump[1] + Math.sin(a) * len];
-    tips.push(tip);
     const mid: P = [stump[0] + Math.cos(a - da * 0.4) * len * 0.5, stump[1] + Math.sin(a - da * 0.4) * len * 0.5];
     const pts: P[] = [];
     for (let q = 0; q <= 6; q++) {
       const u = q / 6;
       pts.push([(1 - u) ** 2 * stump[0] + 2 * (1 - u) * u * mid[0] + u * u * tip[0], (1 - u) ** 2 * stump[1] + 2 * (1 - u) * u * mid[1] + u * u * tip[1]]);
     }
-    neck(ctx, pts, 22 * s * (0.6 + 0.4 * kj), s);
-    // the slice unfolding at its end: a bud, then a fan opening out to a head
+    necks.push({ pts, tip, j, kj });
+  }
+  // cheese stretched out of the stump to each new neck as it grows, thinning as it pulls and gone once they're grown
+  // (under the necks: it shows only where it sags off them)
+  const pull = sat(1 - k);
+  if (pull > 0.02) {
+    ctx.lineCap = 'round';
+    for (const { tip } of necks) {
+      ctx.strokeStyle = rgba('#ffe89a', 0.9 * pull ** 1.5);
+      ctx.lineWidth = 1.5 + 5 * pull;
+      ctx.beginPath();
+      ctx.moveTo(stump[0], stump[1] + 4);
+      ctx.quadraticCurveTo((stump[0] + tip[0]) / 2, (stump[1] + tip[1]) / 2 + 16 * pull, tip[0], tip[1] + 6);
+      ctx.stroke();
+    }
+    if (necks.length === 2) {
+      ctx.strokeStyle = rgba('#ffe89a', 0.85 * pull ** 1.5);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(necks[0].tip[0], necks[0].tip[1] + 6);
+      ctx.quadraticCurveTo((necks[0].tip[0] + necks[1].tip[0]) / 2, Math.max(necks[0].tip[1], necks[1].tip[1]) + 24, necks[1].tip[0], necks[1].tip[1] + 6);
+      ctx.stroke();
+    }
+  }
+  // the far one (up) first; the slice unfolding at each neck's end, the neck's own end: a bud, then a fan opening
+  // out to a head
+  for (const { pts, j, kj } of [...necks].reverse()) {
     const unf = sstep(T.grow0 + 0.25 + j * 0.25, T.grow1 + 0.1 + j * 0.2, t);
-    head(ctx, tip[0], tip[1], -1, s * 0.88 * (0.35 + 0.65 * unf), (j ? snap * 0.8 : snap) * 0.7 + 0.1, (a - Math.PI) * 0.35, unf);
-  }
-  // cheese stretched out of the stump to each new neck, thinning as it pulls, a drip hanging
-  ctx.lineCap = 'round';
-  for (const tip of tips) {
-    const pull = sat(1 - k * 0.8);
-    ctx.strokeStyle = rgba('#fff4c4', 0.9 * pull + 0.25);
-    ctx.lineWidth = 2 + 6 * pull;
-    ctx.beginPath();
-    ctx.moveTo(stump[0], stump[1] + 4);
-    ctx.quadraticCurveTo((stump[0] + tip[0]) / 2, (stump[1] + tip[1]) / 2 + 16 * pull, tip[0], tip[1] + 6);
-    ctx.stroke();
-  }
-  if (tips.length === 2 && k < 0.95) {
-    ctx.strokeStyle = rgba('#fff0b8', 0.85 * (1 - k));
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(tips[0][0], tips[0][1] + 6);
-    ctx.quadraticCurveTo((tips[0][0] + tips[1][0]) / 2, Math.max(tips[0][1], tips[1][1]) + 24, tips[1][0], tips[1][1] + 6);
-    ctx.stroke();
+    headNeck(ctx, pts, { face: -1, s: s * 0.88 * (0.35 + 0.65 * unf), open: (j ? snap * 0.8 : snap) * 0.7 + 0.1, unf, level: 0.15, w0: 22 * s * (0.6 + 0.4 * kj), texK: 0.77 });
   }
 }
 
@@ -558,42 +752,45 @@ function hydra(ctx: Ctx, t: number, still = false): void {
   for (const i of [2, 1, 3, 4, 0]) {
     const n = NECKS[i];
     const h = headAt(i, t);
-    const pts = spine(i, h.p);
+    const pts = spine(i, h.p, 36);
     ctx.save();
     if (duckK(i, t) > 0) {
       ctx.beginPath();
       ctx.rect(-40, -40, W + 80, WL + 40);
       ctx.clip();
     }
-    neck(ctx, pts, n.w0, n.s);
-    collar(ctx, n.base, n.w0);
     const end = pts[pts.length - 1];
-    const prev = pts[pts.length - 3];
-    const ang = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
     if (i === 0 && h.gone) {
+      neck(ctx, pts, n.w0, n.s);
+      collar(ctx, n.base, n.w0);
+      const prev = pts[pts.length - 4];
+      const ang = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
+      // (the raw end fading as the new necks grow out over it)
+      ctx.save();
+      ctx.globalAlpha = 1 - sstep(T.grow0, T.grow1, t);
       stumpEnd(ctx, end, n.s, t);
+      ctx.restore();
       regrowth(ctx, end, t, ang, n.s);
     } else {
-      const tilt = n.face > 0 ? ang * 0.35 : (ang - Math.PI) * 0.35;
-      // (squashed under Patty's stomp the instant before it comes away)
+      // the neck and its head as one form (squashed under Patty's stomp the instant before it comes away)
       const sq = i === 0 ? Math.max(0, 1 - Math.abs(t - T.hit + 0.02) / 0.06) : 0;
-      ctx.save();
-      ctx.translate(end[0], end[1]);
-      ctx.scale(1 + sq * 0.15, 1 - sq * 0.3);
-      ctx.translate(-end[0], -end[1]);
-      head(ctx, end[0], end[1], n.face, n.s, h.open, tilt);
-      ctx.restore();
+      headNeck(ctx, pts, { face: n.face, s: n.s, open: h.open, w0: n.w0, sq });
+      collar(ctx, n.base, n.w0);
     }
     // the smallest neck's bud: a short neck out of its middle, a small slice unfolding on it
     if (i === 4) {
       // (gone again while the neck's under the water, so it rises bare at the loop's start)
       const kb = sstep(T.bud0, T.bud1, t) * (1 - sstep(T.duck1 - 0.05, T.rise, t));
       if (kb > 0) {
-        const m = pts[6];
+        const m = pts[18];
         const snap = Math.max(0, Math.sin(sat((t - T.snap - 0.2) / 0.7) * Math.PI));
         const tip: P = [m[0] + 34 * kb + 10 * snap, m[1] - 30 * kb];
-        neck(ctx, [m, [m[0] + 14 * kb, m[1] - 20 * kb], tip], 14 * (0.5 + 0.5 * kb), 0.5);
-        head(ctx, tip[0], tip[1], 1, 0.42 * (0.4 + 0.6 * kb), 0.15 + snap, -0.2, sstep(T.bud0 + 0.3, T.bud1, t));
+        const bp: P[] = [];
+        for (let q = 0; q <= 6; q++) {
+          const u = q / 6;
+          bp.push([(1 - u) ** 2 * m[0] + 2 * (1 - u) * u * (m[0] + 14 * kb) + u * u * tip[0], (1 - u) ** 2 * m[1] + 2 * (1 - u) * u * (m[1] - 20 * kb) + u * u * tip[1]]);
+        }
+        headNeck(ctx, bp, { face: 1, s: 0.42 * (0.4 + 0.6 * kb), open: 0.15 + snap, unf: sstep(T.bud0 + 0.3, T.bud1, t), w0: 14 * (0.5 + 0.5 * kb), texK: 0.62 });
       }
     }
     ctx.restore();
@@ -609,7 +806,10 @@ function hydra(ctx: Ctx, t: number, still = false): void {
     ctx.beginPath();
     ctx.rect(-40, -40, W + 80, WL + 40);
     ctx.clip();
-    head(ctx, x, y, -1, NECKS[0].s, 0.6, -fu * 3.2);
+    // (torn off at its neck: tumbling as a whole, the stump of neck on it)
+    const a = Math.PI - fu * 3.2;
+    const hs = NECKS[0].s;
+    headNeck(ctx, [[x - Math.cos(a) * HB * hs, y - Math.sin(a) * HB * hs], [x, y]], { face: -1, s: hs, open: 0.6, heading: a });
     ctx.restore();
   }
   burst(ctx, still ? T.hit + 0.12 : t);
@@ -1025,11 +1225,12 @@ registerCardScene(ENDLESS_FEAST_CARD, (k) => {
     *prepare() {
       neckTex();
       yield;
-      for (const f of [1, -1] as const)
-        for (const u of [true, false]) {
-          jaw(f, u);
-          yield;
-        }
+      for (const f of [1, -1] as const) {
+        headStrip(f);
+        yield;
+        jaw(f);
+        yield;
+      }
       ripples();
       yield;
       // (the feet at the stances the story uses)
