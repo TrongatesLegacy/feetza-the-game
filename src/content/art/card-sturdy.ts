@@ -12,14 +12,16 @@
 // is only a faint red smear far back on the left.
 //
 // Far to near: the smithy, the anvil and its stump, the pizza (still); the clang's rings and the sparks (a sprite of
-// light); the sledge (a sprite that slams and rebounds). Live: the beat's flash and one ring running out (top).
+// light); the sledge (a sprite that slams and rebounds). Live: the beat's flash and one ring running out (top); and all
+// loop (the ambient) the pie's heat breathing, embers lifting off it into the dark, sparks still spitting where the
+// sledge struck, the clang dying down, the forge's red mouth flickering far back.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive, spring } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -962,6 +964,148 @@ const DROP = (() => {
   return HIT2[1] - (top[1] + 42);
 })();
 
+// ——— live: the iron never cools (the ambient) ———
+
+/** A fire's flicker (−1…1), whole cycles of the loop only: quick waves riding slow ones. */
+const flicker = (p: number, ph: number): number => 0.42 * Math.sin(TAU * (4 * p + ph)) + 0.28 * Math.sin(TAU * (9 * p + ph * 1.7)) + 0.18 * Math.sin(TAU * (17 * p + ph * 2.9)) + 0.08 * Math.sin(TAU * (29 * p + ph * 4.3));
+
+/** A light swelling (k > 0) or sinking (k < 0) round (x, y), out to r: it scales what's already lit there instead of
+ *  adding over it, so the soot-black stays black (card-double's flameLight). */
+function heatLight(ctx: Ctx, x: number, y: number, r: number, k: number, sy = 1): void {
+  if (Math.abs(k) < 0.005) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, sy);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  const col = k > 0 ? '#5a2a08' : '#7a6a70';
+  const a = Math.min(1, Math.abs(k));
+  g.addColorStop(0, rgba(col, a));
+  g.addColorStop(0.5, rgba(col, a * 0.6));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.globalCompositeOperation = k > 0 ? 'color-dodge' : 'multiply';
+  ctx.fillStyle = g;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** How much of a sprite covers a point on the card (0…1), from its baked image's alpha sampled once at a third of its
+ *  size, taken back through its live placing (Stampede's coverOf). */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 3): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+
+/** The clang's level at rest (the beat's end to its next start, s after the end): ringing on, dying down to a hum. */
+const BEAT_END = 3.2;
+const LOOP = 5;
+const clangLevel = (p: number): number => {
+  const s = (((p * LOOP - BEAT_END) % LOOP) + LOOP) % LOOP;
+  const d = Math.exp(-s / 0.7);
+  return 0.5 + 0.5 * d + 0.06 * Math.sin(TAU * 15 * p) * d;
+};
+
+/** The ambient (all loop, under the beat): the pie's heat breathing like iron at a yellow heat; embers lifting off it
+ *  and swaying up into the dark, kept off the sledge (in front); a few sparks still spitting off the strike, arcing out
+ *  and falling; the clang ringing on and dying down to a hum; the forge's red mouth far back flickering. A function of
+ *  the loop's phase p only, so the loop is seamless. */
+function sturdyAmbient(k: CardLive): RareAmbient {
+  const sl = k.sprite('sledge');
+  const cl = k.sprite('clang');
+  const cover = coverOf(k, 'sledge', sl);
+  // (a little round each point too: no ember clips the sledge's corner)
+  const onSledge = (x: number, y: number): number => Math.max(cover(x, y), cover(x - 3, y + 2), cover(x + 3, y + 2), cover(x, y - 3));
+  const NE = k.calm ? 18 : 56;
+  const embers = Array.from({ length: NE }, (_, i) => {
+    // from a point on the pie's top (its inner three quarters), in the world
+    const a = hash(i, 71) * TAU;
+    const r = Math.sqrt(hash(i, 72)) * PZ.r * 0.8;
+    const [x, y] = proj([PZ.x + Math.cos(a) * r, PZ.y + PZ.t + 4, PZ.z + Math.sin(a) * r]);
+    return { x, y, f0: hash(i, 73), c: 1 + Math.floor(hash(i, 74) * 2), rise: 120 + hash(i, 75) * 90, sway: 1 + Math.floor(hash(i, 76) * 3), amp: 4 + hash(i, 77) * 9, ph: hash(i, 78) * TAU, s: 1.8 + hash(i, 79) * 1.6 };
+  });
+  const NS = k.calm ? 4 : 10;
+  const spits = Array.from({ length: NS }, (_, i) => ({ f0: i / NS + hash(i, 81) * 0.05, ang: -Math.PI / 2 + (hash(i, 82) - 0.5) * 2.6, sp: 70 + hash(i, 83) * 60 }));
+  /** Spits a loop each (whole). */
+  const SPIT_C = 6;
+  return {
+    update(p, u) {
+      // (the beat's first part fades the still's clang as the sledge lifts: from where it has died down to)
+      if (u < 0 || u < SLAM) cl.alpha *= clangLevel(p);
+    },
+    draw(ctx, p) {
+      // the forge's mouth far back, flickering red in the dark
+      heatLight(ctx, 40, 114, 110, 0.32 * flicker(p, 0.3), 0.8);
+      // the pie's heat breathing, slow, with a little quiver
+      const br = 0.75 * Math.sin(TAU * 2 * p) + 0.25 * Math.sin(TAU * (7 * p + 0.4));
+      heatLight(ctx, PIE2[0], PIE2[1] - 6, 190, 0.17 * br, 0.55);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // embers lifting off the pie
+      for (const e of embers) {
+        const f = (e.f0 + e.c * p) % 1;
+        const x = e.x + Math.sin(TAU * e.sway * p + e.ph) * e.amp * f;
+        const y = e.y - f * e.rise;
+        const clear = 1 - onSledge(x, y);
+        // (in over the first tenth, out as it cools)
+        const life = Math.min(1, f / 0.1) * (1 - f) ** 1.3;
+        const fl = 0.7 + 0.3 * Math.sin(TAU * 11 * p + e.ph);
+        const a = life * fl * clear;
+        if (a < 0.02) continue;
+        glowFast(ctx, x, y, e.s * 8, f < 0.5 ? '#ffb040' : '#ff6a18', 0.75 * a);
+        ctx.fillStyle = rgba(f < 0.4 ? '#fff2c0' : '#ffc070', a);
+        ctx.beginPath();
+        ctx.arc(x, y, e.s, 0, TAU);
+        ctx.fill();
+      }
+      // sparks still spitting off the strike: streaks thrown up and out, falling as they cool
+      ctx.lineCap = 'round';
+      for (const s of spits) {
+        const f = (s.f0 + SPIT_C * p) % 1;
+        // (each flies for the first 60 % of its turn, then waits)
+        const t = f / 0.6;
+        if (t >= 1) continue;
+        const life = Math.min(1, t / 0.08) * (1 - t);
+        const at = (tt: number): [number, number] => [HIT2[0] + Math.cos(s.ang) * s.sp * tt, HIT2[1] - 8 + Math.sin(s.ang) * s.sp * tt * 0.8 + 70 * tt * tt];
+        const [x0, y0] = at(Math.max(0, t - 0.12));
+        const [x1, y1] = at(t);
+        const clear = 1 - onSledge(x1, y1);
+        if (life * clear < 0.02) continue;
+        for (const [w, c, al] of [[3.6, '#ff5a10', 0.4], [1.9, '#ffa040', 0.9], [1, '#fff2c0', 1]] as const) {
+          ctx.strokeStyle = rgba(c, al * life * clear);
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   STURDY_CARD,
   rareLive({
@@ -1028,5 +1172,6 @@ registerCardScene(
         },
       };
     },
+    ambient: sturdyAmbient,
   }),
 );
