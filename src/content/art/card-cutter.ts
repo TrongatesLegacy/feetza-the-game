@@ -13,16 +13,17 @@
 // cord and the wheel's shadow (a sprite, so the beat can carry them); the peel (traced and inked) with the cord's wrap;
 // a second copy of the wheel above the peel for when it passes in front. The beat (top): the wheel draws back, whips a
 // whole lap round the pole (the near side first, big and fast, its edge flaring), the cord sweeping with it, and eases
-// back to its place.
+// back to its place. Between strikes it coasts on its cord, light runs back along the tail and midges dance (the
+// ambient: loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, camera, cross, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise, spring } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -745,13 +746,137 @@ const DUR = 3.0;
 /** The wrap's spark (the cord snapping taut as the wheel swings round behind). */
 const WRAP_STAR = WRAP_PT;
 
+/** The loop (s) and the beat's start. */
+const LOOP = 5.8;
+const AT = 1.5;
+
+/** Where the loop's phase p is in the gap between strikes (0 as one ends … 1 as the next starts), or -1 in a strike. */
+function gapAt(p: number): number {
+  const s = ((((p * LOOP - (AT + DUR)) % LOOP) + LOOP) % LOOP) / (LOOP - DUR);
+  return s < 1 ? s : -1;
+}
+
+/** The ambient (all loop, under the beat): between strikes the wheel never hangs still: it coasts on its cord, easing
+ *  back along its path and swinging up to its place again, twice (the cord turning with it from the wrap, its shadow
+ *  and the comet's head riding with it, its edge catching the sun as it comes round); light keeps running back along
+ *  the comet's tail; and midges dance in the low sun over the yard. Each a whole number of times a loop. */
+function cutterAmbient(k: CardLive): RareAmbient {
+  const wb = k.sprite('wheel');
+  const cs = k.sprite('cord');
+  const hs = k.sprite('head');
+  const ss = k.sprite('shadow');
+  cs.pivot = [WRAP_PT[0], WRAP_PT[1]];
+  const rest = Math.atan2(REST_CROTCH[1] - WRAP_PT[1], REST_CROTCH[0] - WRAP_PT[0]);
+  const restL = len2(REST_CROTCH[0] - WRAP_PT[0], REST_CROTCH[1] - WRAP_PT[1]);
+  // the wheel's disc on screen at its rest (the tail's light passes under it)
+  const disc = new Path2D();
+  disc.rect(-40, -40, W + 80, H + 80);
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * Math.PI * 2;
+    const q = CAM.proj([HUB[0] + (A[0] * Math.cos(t) + B[0] * Math.sin(t)) * (R + 0.05), HUB[1] + (A[1] * Math.cos(t) + B[1] * Math.sin(t)) * (R + 0.05), HUB[2] + (A[2] * Math.cos(t) + B[2] * Math.sin(t)) * (R + 0.05)]);
+    if (i) disc.lineTo(q[0], q[1]);
+    else disc.moveTo(q[0], q[1]);
+  }
+  disc.closePath();
+  const midges = Array.from({ length: k.calm ? 5 : 14 }, (_, i) => ({
+    ax: 6 + hash(i, 61) * 18,
+    ay: 4 + hash(i, 62) * 12,
+    fx: 2 + Math.floor(hash(i, 63) * 4),
+    fy: 3 + Math.floor(hash(i, 64) * 4),
+    ph: hash(i, 65) * Math.PI * 2,
+    ph2: hash(i, 66) * Math.PI * 2,
+  }));
+  let d = 0;
+  return {
+    update(p) {
+      const g = gapAt(p);
+      d = 0;
+      if (g < 0) return;
+      // (back along the path and up to its place, twice; no speed at either end, where the strikes start and end)
+      d = -0.13 * (0.5 - 0.5 * Math.cos(Math.PI * 2 * 2 * g));
+      const th = THETA0 + d;
+      const c = orbitAt(th);
+      const [x, y] = CAM.proj(c);
+      const sc = scaleAt(th);
+      wb.x = x - HUB_S[0];
+      wb.y = y - HUB_S[1];
+      wb.scaleX = wb.scaleY = sc;
+      wb.rotation = -0.25 * Math.sin(d);
+      const sp = CAM.proj(shadowAt(c));
+      ss.x = sp[0] - SHADOW_S[0];
+      ss.y = sp[1] - SHADOW_S[1];
+      ss.scaleX = ss.scaleY = 0.7 + 0.3 * sc;
+      const h1 = CAM.proj(orbitAt(th - HEAD_K));
+      hs.x = h1[0] - HEAD_S[0];
+      hs.y = h1[1] - HEAD_S[1];
+      hs.scaleX = hs.scaleY = sc;
+      // the cord from the wrap to the fork where it is now
+      const cr = crotchAt(c);
+      const cl = len2(cr[0] - WRAP_PT[0], cr[1] - WRAP_PT[1]);
+      cs.rotation = Math.atan2(cr[1] - WRAP_PT[1], cr[0] - WRAP_PT[0]) - rest;
+      cs.scaleX = cs.scaleY = cl / restL;
+    },
+    draw(ctx, p, u) {
+      // (handed over to the strike's own comet as it starts, and back as it ends)
+      const live = u < 0 ? 1 : 1 - rise(u, 0.05) + rise(u - 0.95, 0.05);
+      // light running back along the comet's tail: three soft pulses, each from the head round to the tail's end,
+      // under the wheel and behind the pole where the tail goes behind them
+      if (live > 0.01) {
+        ctx.save();
+        {
+          // (the disc where the wheel is now: its sprite's placing)
+          const m = ctx.getTransform();
+          ctx.translate(wb.pivot[0] + wb.x, wb.pivot[1] + wb.y);
+          ctx.rotate(wb.rotation);
+          ctx.scale(wb.scaleX, wb.scaleY);
+          ctx.translate(-wb.pivot[0], -wb.pivot[1]);
+          ctx.clip(disc, 'evenodd');
+          ctx.setTransform(m);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        for (let j = 0; j < 3; j++) {
+          const f = (3 * p + j / 3) % 1;
+          const t = THETA0 - 0.5 - f * (ARC_LEN - 0.9);
+          const [x, y] = CAM.proj(orbitAt(t));
+          const behind = Math.sin(t) > 0 && Math.abs(x - POLE_SX) < 10;
+          if (behind) continue;
+          const a = live * Math.sin(Math.PI * f) * (1 - f) ** 0.6 * 0.75;
+          const sc = scaleAt(t);
+          glowFast(ctx, x, y, 26 * sc, '#ffb040', a * 0.7);
+          glowFast(ctx, x, y, 9 * sc, '#fff4c8', a);
+        }
+        ctx.restore();
+      }
+      // the edge catching the sun as the wheel swings up to its place
+      if (d < 0) {
+        const c = orbitAt(THETA0 + d);
+        const [ex, ey] = CAM.proj([c[0] + RIM_SUN[0], c[1] + RIM_SUN[1], c[2] + RIM_SUN[2]]);
+        const gl = Math.sin((-d / 0.13) * Math.PI) * 0.35;
+        glowFast(ctx, ex, ey, 24, '#ffd890', 0.5 * gl);
+      }
+      // midges dancing high in the low sun, over the yard to the right
+      ctx.save();
+      for (const m of midges) {
+        const x = 470 + Math.sin(Math.PI * 2 * m.fx * p + m.ph) * m.ax + Math.sin(Math.PI * 2 * 7 * p + m.ph2) * 2;
+        const y = 92 + Math.sin(Math.PI * 2 * m.fy * p + m.ph2) * m.ay + Math.cos(Math.PI * 2 * 5 * p + m.ph) * 1.5;
+        ctx.fillStyle = rgba('#2a1e34', 0.85);
+        ctx.fillRect(x - 1.1, y - 1.1, 2.2, 2.2);
+        ctx.fillStyle = rgba('#ffe0b0', 0.9);
+        ctx.fillRect(x + 0.3, y - 1.1, 1, 1);
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   CUTTER_CARD,
   rareLive({
-    loop: 5.8,
-    at: 1.5,
+    loop: LOOP,
+    at: AT,
     dur: DUR,
     sprites: { wheel: 1, cord: 1, head: 1, shadow: 1, peel: 1 },
+    ambient: cutterAmbient,
     setup(k) {
       const wb = k.sprite('wheel');
       const cs = k.sprite('cord');
