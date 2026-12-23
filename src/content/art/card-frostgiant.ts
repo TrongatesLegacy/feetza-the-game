@@ -112,7 +112,7 @@ const landAt = (f: Hopper, i: number) => {
   return (n - f.ph / Math.PI) * per;
 };
 /** A foot at t: how high it is, how frozen (0…1, the rime up it from the toes), and how far its ice has cracked off. */
-function footAt(f: Hopper, i: number, t: number): { lift: number; ice: number; shatter: number } {
+function footAt(f: Hopper, i: number, t: number): { lift: number; ice: number; shatter: number; coat?: number } {
   const tf = FREEZE[i];
   const tc = crackAt(i);
   const tl = landAt(f, i);
@@ -121,7 +121,9 @@ function footAt(f: Hopper, i: number, t: number): { lift: number; ice: number; s
   if (t < tc) return { lift: held, ice: sstep(tf, tf + 0.3, t), shatter: 0 };
   // (cracked free: it drops to the ice)
   const k = (t - tc) / (tl - tc);
-  return { lift: held * (1 - k * k), ice: 0, shatter: (t - tc) / 0.6 };
+  // (its coat of rime breaking up over a few frames as the shards fly, not gone in one)
+  const coat = 1 - sat((t - tc) / 0.15);
+  return { lift: held * (1 - k * k), ice: coat > 0 ? 1 : 0, shatter: (t - tc) / 0.6, coat };
 }
 
 // ——— the pictures ———
@@ -733,7 +735,8 @@ function front(ctx: Ctx, puffs: HTMLCanvasElement[], y: number, a: number, after
     ctx.fillStyle = g;
     ctx.fillRect(0, SHORE, W, yb - SHORE);
   }
-  if (a <= 0 || y > H + 60) return;
+  // (no cut-off once its crest is past the card's foot: its body still lies over the near ice, and goes as it fades)
+  if (a <= 0) return;
   // the front: a wave of white rolling across the card, its crest bright, billows of frost and snow thrown up off it
   // and curling over (each turns over on itself as it goes)
   const z = (H - GROUND.horizon) / Math.max(4, y - GROUND.horizon);
@@ -772,7 +775,7 @@ function front(ctx: Ctx, puffs: HTMLCanvasElement[], y: number, a: number, after
 
 /** A foot at its moment: its shadow on the ice, the foot (frozen from the toes up as far as `ice` says), its ice
  *  cracking off in shards. */
-function hopper(ctx: Ctx, f: Hopper, img: HTMLCanvasElement, iced: HTMLCanvasElement, s: { lift: number; ice: number; shatter: number }): void {
+function hopper(ctx: Ctx, f: Hopper, img: HTMLCanvasElement, iced: HTMLCanvasElement, s: { lift: number; ice: number; shatter: number; coat?: number }): void {
   const b = fbox(f);
   // its reflection in the black ice under it, faint and blurred
   const kr = 1 / (1 + s.lift / (f.w * 0.5));
@@ -797,7 +800,10 @@ function hopper(ctx: Ctx, f: Hopper, img: HTMLCanvasElement, iced: HTMLCanvasEle
   if (s.ice > 0) {
     // (the rime from the toes up: the iced picture's lower rows)
     const rows = img.height * Math.min(1, s.ice * 1.05);
+    const al = ctx.globalAlpha;
+    ctx.globalAlpha = al * (s.coat ?? 1);
     ctx.drawImage(iced, 0, img.height - rows, img.width, rows, f.x - dw / 2, dy + dh * (1 - rows / img.height), dw, (dh * rows) / img.height);
+    ctx.globalAlpha = al;
   }
   if (s.shatter > 0 && s.shatter < 1) {
     // its shell in shards: flung out and falling, turning, fading

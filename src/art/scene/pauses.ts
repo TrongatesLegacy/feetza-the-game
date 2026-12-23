@@ -22,7 +22,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
 // and take it off. The list only shrinks.
 export const SNAP_ALLOWED: Readonly<Record<string, number>> = {
   freeze: 5.37, // the screen's colour drained to grey in one frame (a freeze-frame: declare it if it's meant)
-  frostgiant: 5.2, // the frost-mist over the ice cut out
   midas: 3.2, // the white flash cut straight back to the scene
   midascurse: 3.17, // the golden glow round the dandelion dimmed at once
   midnightoil: 1.5, // the lamp's flame and its glow put out in one frame
