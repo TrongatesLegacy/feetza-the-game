@@ -944,6 +944,13 @@ export function cartLoop(el: HTMLElement): number | undefined {
   return s?.hooks?.loop;
 }
 
+/** Dev: a card's intended sudden moments (CardHooks.beats, the snap check leaves them be), once its live code is up. */
+export function cartBeats(el: HTMLElement): readonly (readonly [number, number])[] | undefined {
+  const s = byEl.get(el);
+  if (s) goNow(s);
+  return s?.hooks?.beats;
+}
+
 /** Dev: whether a card is at rest at t (CardHooks.resting: a Rare's beat, rareLive), once its live code is up. */
 export function cartResting(el: HTMLElement): ((t: number) => boolean) | undefined {
   const s = byEl.get(el);

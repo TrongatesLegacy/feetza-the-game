@@ -15,10 +15,10 @@
 //   npm run cardloop -- sheet:loops --once [--only a,b]  the loop audit: every moving card's frames either side of its
 //                                              loop point, and a line a card flagging a jump there or a motion that
 //                                              isn't the same a whole loop later (and a Rare's jump at its beat's
-//                                              start or end), and its pause check (below); it exits 1 if any card
-//                                              jumps, or pauses and isn't on the pause list. All the cards take a few
+//                                              start or end), and its pause and snap checks (below); it exits 1 if
+//                                              any card jumps, or pauses or snaps and isn't on the list. All the cards take a few
 //                                              minutes: run it in the background (--timeout 900); --noPauses skips
-//                                              the pause check
+//                                              the pause and snap checks
 //
 // The pause check (loops never pause, Tron's rule; the animation audit of 2026-12-22): each moving card's live code is
 // stepped at 1/30 s through a loop (after a loop to warm up) and every frame compared with the one before on a copy
@@ -29,6 +29,13 @@
 // in a card's own --once and --next, so no new card ships with a pause. A card on the list that no longer pauses is
 // named, to take off it. (npm run check holds the part it can without measuring: a Rare with no ambient, rareLive's,
 // pauses by design and must be on the list: cardArtProblems.)
+//
+// The snap check (the final animation review, 2026-12-23: Wood-Fired's lanterns all went dark in one frame 0.12 s
+// before its loop point, where the loop point's check and a Rare's beat edges don't look): from the same walk, each
+// frame's share of pixels going sharply darker (a channel by more than 24, as a jump) against all the sharp change in
+// the frames either side. Over 1 % of the picture at 6× or more is a snap (a light cut out, a cloud gone, a reset),
+// `← a snap`: it fails as a pause does, and src/art/scene/pauses.ts's SNAP_ALLOWED lists the ones main had. A beat a
+// card declares (CardHooks.beats; a Rare's rareLive beat is declared) is left alone.
 //
 // It starts one Vite (a port in 5600-5700, its own dependency cache in .cache/cardloop/vite) and one headless Chrome
 // (CDP in 9400-9800, never 9444), and they stay up for the session. The page (src/devCardLoop.ts) loads only the art
@@ -60,8 +67,10 @@ const STATE = join(ROOT, '.cache/cardloop/state.json');
 const JUMPED = '← a jump';
 /** And of a pause off the pause list (devCardLoop.ts: pauseLine). */
 const PAUSED = '← a pause';
+/** And of a snap mid-loop (devCardLoop.ts: snapLine). */
+const SNAPPED = '← a snap';
 /** A line that fails --once and --next. */
-const failed = (t) => t.includes(JUMPED) || t.includes(PAUSED);
+const failed = (t) => t.includes(JUMPED) || t.includes(PAUSED) || t.includes(SNAPPED);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** A file's modified time (0 if it went between the listing and the look: an editor's temp file). */
 const mtime = (f) => {

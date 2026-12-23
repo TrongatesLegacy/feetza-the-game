@@ -109,6 +109,7 @@ export function rareLive(o: RareBeat & { sprites?: Record<string, number>; setup
           if (u >= 0 && parts.draw) parts.draw(ctx, u);
         },
         resting: (t) => at(t) < 0,
+        beats: [[o.at, o.dur]],
       };
     }
     /** The loop's phase at t (0…1). */
@@ -128,6 +129,7 @@ export function rareLive(o: RareBeat & { sprites?: Record<string, number>; setup
         amb.draw?.(ctx, p, u);
         if (u >= 0 && parts.draw) parts.draw(ctx, u);
       },
+      beats: [[o.at, o.dur]],
     };
   };
   return Object.assign(fn, { rarePauses: !o.ambient });

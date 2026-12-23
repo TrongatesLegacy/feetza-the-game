@@ -74,6 +74,10 @@ export interface CardHooks {
   /** At rest at t: the frame is the same picture as the last one at rest, so the page doesn't draw it again (a Rare's
    *  idle beat, src/art/scene/rare.ts: still between its beats). */
   resting?(t: number): boolean;
+  /** Its beats, [start, length] in seconds into the loop: where a big share of the picture may change at once on
+   *  purpose (a flash, a strike). The loop audit's snap check (src/devCardLoop.ts) flags any other frame where it does
+   *  (a reset, a pop, lights going out in one frame). A Rare's beat (rareLive) is declared for it. */
+  beats?: readonly (readonly [number, number])[];
 }
 
 export type CardLiveFn = (k: CardLive) => CardHooks;

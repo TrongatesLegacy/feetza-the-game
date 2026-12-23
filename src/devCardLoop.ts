@@ -5,16 +5,18 @@
 // Nothing else of the game loads: no Phaser, no boot, so a save is new pictures in about a second.
 //
 // The loop checks (one card's run and sheet:loops): the jump across the loop point, the same a loop later, a Rare's
-// beat edges, and the pause check (longestStill: the card's longest run of near-still frames, under PAUSE_SHARE of
+// beat edges, the pause check (longestStill: the card's longest run of near-still frames, under PAUSE_SHARE of
 // its pixels changing a 1/30 s frame, PAUSE_S or longer, is a pause; on PAUSE_ALLOWED, src/art/scene/pauses.ts, it
-// only warns, off it it fails, so no new card ships with a pause).
+// only warns, off it it fails, so no new card ships with a pause), and the snap check (snapCheck: a frame anywhere in
+// the loop where a big share of the picture goes dark at once and the frames either side hardly change, a light cut
+// out or a reset; SNAP_ALLOWED the same way). Both from one walk through the loop (walkLoop), frame by frame.
 
 import { CARD_SAFE, cardBandProblem, frameOf } from './art/scene/card';
 import { cardCacheBytes } from './art/scene/cardCache';
-import { PAUSE_ALLOWED } from './art/scene/pauses';
+import { PAUSE_ALLOWED, SNAP_ALLOWED } from './art/scene/pauses';
 import { type HeroEllipse, cardValues, valueLines } from './art/scene/values';
 import { cardScene, letCachesGo, paintCardArtNow } from './game/cardArt';
-import { type CardArtMode, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, cartResting, toppingArt } from './ui/cardArt';
+import { type CardArtMode, cartBeats, cartFrameStats, cartFrames, cartGoLiveLog, cartLoop, cartResting, toppingArt } from './ui/cardArt';
 
 const q = new URLSearchParams(location.search);
 const id = q.get('id') ?? '';
@@ -366,23 +368,45 @@ const PAUSE_PX = 3;
 const PAUSE_SHARE = 0.002;
 const PAUSE_S = 0.3;
 
-/** The card's longest near-still run (s) and where it starts in the loop: its live code stepped at DT through a loop
- *  (after a loop to warm up, as a card that's been on screen a while is: particles in the air), each frame against the
- *  one before; the run wraps round the loop point. */
-function longestStill(el: HTMLElement, L: number): { s: number; at: number } {
+/** One loop of a card frame by frame (the pause check and the snap check share it: one walk, no frame drawn twice): its
+ *  live code stepped at DT through a loop (after a loop to warm up, as a card that's been on screen a while is: particles
+ *  in the air), each frame against the one before; `still[i]`, frame i is near-still (PAUSE_PX, PAUSE_SHARE), and
+ *  `big[i]`, the share of its pixels that changed sharply (a channel by more than SNAP_PX, as a jump does). Frame i is
+ *  at L + (i + 1) × dt, against the frame a dt before it. */
+function walkLoop(el: HTMLElement, L: number): { dt: number; still: boolean[]; big: number[]; dark: number[] } {
   const n = Math.max(2, Math.round(L / DT));
   const dt = L / n;
   // (the warm-up loop, its frames not looked at)
   cartFrames(el, [L], { dt });
   let prev = auditPx(cartFrames(el, [L], { from: L, dt })[0]);
   const still: boolean[] = [];
+  const big: number[] = [];
+  const dark: number[] = [];
   for (let i = 1; i <= n; i++) {
     const cur = auditPx(cartFrames(el, [L + i * dt], { from: L + (i - 1) * dt, dt })[0]);
     let moved = 0;
-    for (let j = 0; j < cur.length; j += 4) if (Math.abs(cur[j] - prev[j]) > PAUSE_PX || Math.abs(cur[j + 1] - prev[j + 1]) > PAUSE_PX || Math.abs(cur[j + 2] - prev[j + 2]) > PAUSE_PX) moved++;
+    let sharp = 0;
+    let darker = 0;
+    for (let j = 0; j < cur.length; j += 4) {
+      const d = Math.max(Math.abs(cur[j] - prev[j]), Math.abs(cur[j + 1] - prev[j + 1]), Math.abs(cur[j + 2] - prev[j + 2]));
+      if (d > PAUSE_PX) moved++;
+      if (d > SNAP_PX) {
+        sharp++;
+        if (cur[j] + cur[j + 1] + cur[j + 2] < prev[j] + prev[j + 1] + prev[j + 2]) darker++;
+      }
+    }
     still.push(moved / (cur.length / 4) < PAUSE_SHARE);
+    big.push(sharp / (cur.length / 4));
+    dark.push(darker / (cur.length / 4));
     prev = cur;
   }
+  return { dt, still, big, dark };
+}
+
+/** The card's longest near-still run (s) and where it starts in the loop; the run wraps round the loop point. */
+function longestStill(w: { dt: number; still: boolean[] }): { s: number; at: number } {
+  const { dt, still } = w;
+  const n = still.length;
   // (round the loop point: the array twice over, a run no longer than the loop)
   let best = 0;
   let bestAt = 0;
@@ -395,6 +419,51 @@ function longestStill(el: HTMLElement, L: number): { s: number; at: number } {
     }
   }
   return { s: best * dt, at: bestAt * dt };
+}
+
+/** The snap check's thresholds: a pixel changed sharply if a channel moves more than SNAP_PX (the jump's own 24); a
+ *  frame snaps if over SNAP_SHARE of its pixels go sharply darker at once (a light out, a thing gone: a beat's flash or
+ *  strike comes on brighter, so it isn't one) and that's SNAP_RATIO times or more all the sharp change of the frame
+ *  either side (a one-frame cut stands out of them; a fade, a fast motion or a flash dying down doesn't; frames either
+ *  side quieter than near-still count as near-still, PAUSE_SHARE). Tuned on every
+ *  card on main, 2026-12-23: Wood-Fired's lanterns measured 3.1 % at 15× the frames either side; the next cards down,
+ *  never a cut by eye, under 5.8×. */
+const SNAP_PX = 24;
+const SNAP_SHARE = 0.01;
+const SNAP_RATIO = 6;
+
+type Snap = { at: number; share: number; base: number; snaps: boolean };
+
+/** The snap check (the final animation review, 2026-12-23: Wood-Fired's lanterns all went dark in one frame 0.12 s
+ *  before its loop point, where neither the loop point's check nor a Rare's beat edges look): every frame of the loop
+ *  against the frames either side of it, a big share of the picture going dark at once where they hardly change is a
+ *  snap (a reset, a light switched off, a cloud or a glow cut out). Not inside an intended beat (CardHooks.beats: a
+ *  Rare's beat, a moment a card declares). The worst frame, a snap or not. */
+function snapCheck(w: { dt: number; big: number[]; dark: number[] }, beats: readonly (readonly [number, number])[] = []): Snap {
+  const { dt, big, dark } = w;
+  const n = big.length;
+  const L = n * dt;
+  // (a frame's moment in the loop, 0…L: the end of its step; a beat's frames from a frame before it to two after)
+  const inBeat = (t: number) => beats.some(([a, d]) => ((((t - a) % L) + L) % L) <= d + 2 * dt || ((((a - t) % L) + L) % L) <= dt);
+  let worst = { at: 0, share: 0, base: 0, score: -1, snaps: false };
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 1) * dt) % L;
+    if (inBeat(t)) continue;
+    const base = Math.max(big[(i - 1 + n) % n], big[(i + 1) % n]);
+    const score = dark[i] / Math.max(base, PAUSE_SHARE);
+    if (score > worst.score) worst = { at: t, share: dark[i], base, score, snaps: dark[i] > SNAP_SHARE && dark[i] >= SNAP_RATIO * base };
+  }
+  return worst;
+}
+
+/** The snap check's line: the worst frame against its neighbours; a snap off SNAP_ALLOWED's list fails, on it warns. */
+function snapLine(cid: string, r: Snap): { line: string; fails: boolean } {
+  const listed = cid in SNAP_ALLOWED;
+  const what = `sharpest dark frame ${(r.share * 100).toFixed(2)} % at ${r.at.toFixed(2)} s (the frames either side ${(r.base * 100).toFixed(2)} %)`;
+  if (r.snaps && !listed) return { line: `${what}  ← a snap (over ${SNAP_SHARE * 100} % of the picture going dark in one frame, ${SNAP_RATIO}× the frames either side: a reset or a cut mid-loop; not on src/art/scene/pauses.ts's snap list)`, fails: true };
+  if (r.snaps) return { line: `${what}  (a snap: on the snap list for now, ${SNAP_ALLOWED[cid]} s in the audit)`, fails: false };
+  if (listed) return { line: `${what}  (no longer snaps: take ${cid} off src/art/scene/pauses.ts's snap list)`, fails: false };
+  return { line: what, fails: false };
 }
 
 /** The pause check's line for a card: its longest near-still run, and what the check makes of it (a pause off the
@@ -448,6 +517,10 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
   const pauses: string[] = [];
   const warned: string[] = [];
   const stale: string[] = [];
+  /** The snap check's: the cards that snap somewhere mid-loop (fails). */
+  const snaps: string[] = [];
+  const snapWarned: string[] = [];
+  const snapStale: string[] = [];
   for (const cid of ids) {
     const painted = await paintCardArtNow(cid);
     if (!painted) continue;
@@ -485,12 +558,24 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
         }
       }
       // and it never pauses (--noPauses: skip it, for a quick look at the joins only)
+      // (and no snap anywhere in it: the same walk through the loop)
       if (!q.has('noPauses')) {
-        const p = pauseLine(cid, longestStill(art, L));
+        const w = walkLoop(art, L);
+        const p = pauseLine(cid, longestStill(w));
         lines.push(`${''.padEnd(16)} ${p.line}`);
         if (p.fails) pauses.push(cid);
         else if (p.line.includes('(a pause')) warned.push(cid);
         else if (p.line.includes('no longer pauses')) stale.push(cid);
+        const sr = snapCheck(w, cartBeats(art));
+        const sl = snapLine(cid, sr);
+        lines.push(`${''.padEnd(16)} ${sl.line}`);
+        if (!sl.fails && sl.line.includes('(a snap')) snapWarned.push(cid);
+        else if (sl.line.includes('no longer snaps')) snapStale.push(cid);
+        if (sl.fails) {
+          snaps.push(cid);
+          const [a, b] = cartFrames(art, [L + sr.at - w.dt, L + sr.at], { dt: w.dt });
+          cells.push({ cid: `${cid} snap at ${sr.at.toFixed(2)} s`, a, b, map: jumpMap(a, b).map, bad: true });
+        }
       }
     } else lines.push(`${cid.padEnd(16)} no loop`);
     box.remove();
@@ -500,6 +585,8 @@ async function loopsSheet(only?: string[]): Promise<{ sheet: HTMLCanvasElement; 
   if (!q.has('noPauses'))
     lines.push(
       `pauses: ${pauses.length} off the list${pauses.length ? ` (${pauses.join(', ')})  ← a pause` : ''}; ${warned.length} on the list still pausing (warnings)${stale.length ? `; ${stale.length} on the list no longer pausing, to take off: ${stale.join(', ')}` : ''}`,
+
+      `snaps: ${snaps.length} off the list${snaps.length ? ` (${snaps.join(', ')})  ← a snap` : ''}; ${snapWarned.length} on the list still snapping (warnings)${snapStale.length ? `; ${snapStale.length} on the list no longer snapping, to take off: ${snapStale.join(', ')}` : ''}`,
     );
   const fh = Math.round(fw * 0.62);
   const cellW = fw * 3 + pad * 4;
@@ -598,7 +685,9 @@ async function run(): Promise<Record<string, unknown>> {
       return `its beat's ${e.kind} at ${e.t.toFixed(3)} s: jump ${n} px${n > JUMP_FLAG ? `  ← a jump at the beat's ${e.kind}` : ''}`;
     });
     // the pause check (a pause off the list fails --once and --next, as a jump does)
-    beatLines.push(pauseLine(id, longestStill(big, L)).line);
+    // and the snap check (a snap fails them too), from the same walk through the loop
+    const w = walkLoop(big, L);
+    beatLines.push(pauseLine(id, longestStill(w)).line, snapLine(id, snapCheck(w, cartBeats(big))).line);
     // --at: one moment of it at full size (its frame alone)
     const atT = Number(q.get('at'));
     if (q.get('at') && atT >= 0) at1 = cartFrames(big, [atT], { from: 0, dt: DT })[0];
