@@ -1,28 +1,30 @@
 // Bird Feeder's card (Rare: a still and one idle beat; pick BF5 from the feet budget re-gate, the bird table; painted in
 // Rare batch 35, 2026-12-17). The card brings more flyers, and a seagull that drops a crust, so: a garden bird table on
-// a spring morning; the sparrows burst off it as a golden seagull lands, far too big for the table, which tips, a crust
-// sliding off its low end. No foot.
+// a spring morning; the sparrows burst off it as a golden seagull lands, far too big for the table, which tips, the
+// crust end of a pizza slice sliding off its low end. No foot.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the gull itself, molten gold, glowing from within; its
 // light warms the table's top, the sparrows' near sides, the blossom and the hedge's crown round it. The low sun is just
 // behind the table, half hidden by the hedge: it rims the gull's wings along their trailing edges and backlights the
 // feather tips, and throws the table's and the post's shade towards us over the dewy lawn. The rest is a soft green
 // shade: a hedge, the garden's trees in haze, a blossom bough at the top corners.
-// The gull is painted pixel by pixel: its body, neck, head and tail melted together as one form, its wings feather by
+// The gull is painted pixel by pixel: its body, neck, head, bill and tail melted together as one form (the bill grown
+// out of the face, closed, a gape line on its near side only), its wings feather by
 // feather (coverts, secondaries, primaries spread as fingers), all of it molten gold (a gold mirror of the garden and
 // the morning sky, hot seams glowing through, the sun's white-gold rim).
 //
 // Far to near: the garden in haze, the sun, the hedge, the lawn, the post (still); the far wing (a sprite); the tray (a
 // sprite); the gull's body, legs and head (still, over the tray); the near wing (a sprite); the crust and the four
 // sparrows (sprites). Live: the gull's wings beat once, hard, as it lands; the table tips further and wobbles back; the
-// crust slides off and drops; the sparrows scatter.
+// crust slides off and drops; the sparrows scatter. All loop under it (the ambient: loops never pause), blossom
+// petals flutter down from the boughs either side and the sparrows hover on beating wings (blossomAmbient).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, spring } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -530,68 +532,160 @@ function tray(ctx: Ctx): void {
   trayLip(ctx);
 }
 
-/** The crust: the puffed, pale-gold crust end of a slice, blistered, tipping off the tray's low end, crumbs and seed
- *  going with it; the gull's light along its top. */
-const CRUST = { x: 214, y: 235, rot: -Math.PI / 2 - 0.45 };
+/** The crust: the gull's dropped pizza, the crust end of a slice (the gull has had the point), lying on the tray's
+ *  low end and tipping over it, its crust hanging off. Seen a little from above like the tray: a puffed, golden-brown
+ *  crust, blistered, round the slice's outer end; inside it a red rim of sauce, then melted cheese (blistered gold,
+ *  stringy at the bitten end) with two slices of pepperoni; the bite's scallops at its inner end; its near edge's
+ *  thickness (pale dough) underneath. The gull's light warms its top. Drawn in its own frame: x from the crust (0) to
+ *  the bite (41), y across (±20 at the crust), squashed across by the tray's depth and turned to its tilt.
+ *  `CRUST` is its middle (it turns round it as it tumbles). */
+const CRUST = { x: 212, y: 241, rot: TILT - 0.32, squash: 0.62 };
 function crust(ctx: Ctx): void {
-  const { x, y, rot } = CRUST;
+  const { x, y, rot, squash } = CRUST;
+  /** the slice's half-width at x (a wedge narrowing to the bite) */
+  const hw = (u: number): number => 20 - u * 0.36;
+  const outline = new Path2D();
+  outline.moveTo(1, -hw(1));
+  outline.lineTo(39, -hw(39));
+  // the bite: two scallops in from the point
+  outline.quadraticCurveTo(33, -3.6, 36, -0.4);
+  outline.quadraticCurveTo(32.5, 3.2, 40, hw(40));
+  outline.lineTo(1, hw(1));
+  // the crust's outer end, bowed out
+  outline.quadraticCurveTo(-8, 0, 1, -hw(1));
+  outline.closePath();
+  /** the crust's inner edge (bowed out like its outer end, about 8 in) */
+  const crustBand = new Path2D();
+  crustBand.moveTo(1, -hw(1));
+  crustBand.quadraticCurveTo(-8, 0, 1, hw(1));
+  crustBand.lineTo(10, hw(10));
+  crustBand.quadraticCurveTo(3, 0, 10, -hw(10));
+  crustBand.closePath();
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  ctx.scale(1.55, 1.55);
-  // in its own frame: the crust's arc round (C, 0), its outer edge at the left; the slice runs right from it
-  const C = 44;
-  const R0 = 44;
-  const R1 = 31;
-  const A = 0.44;
-  const outer = new Path2D();
-  outer.arc(C, 0, R0, Math.PI - A, Math.PI + A);
-  outer.arc(C, 0, R1, Math.PI + A, Math.PI - A, true);
-  outer.closePath();
-  // the crust: puffed, gold-brown, its top lit by the gull
-  const g = ctx.createLinearGradient(0, -16, 12, 16);
-  g.addColorStop(0, '#5a2a0a');
-  g.addColorStop(0.25, '#a8581a');
-  g.addColorStop(0.55, '#f0b868');
-  g.addColorStop(1, '#fff0c8');
-  ctx.fillStyle = g;
-  ctx.fill(outer);
+  ctx.scale(1, squash);
+  ctx.translate(-20, 0);
+  ctx.lineJoin = 'round';
+  // its thickness: the dough's near edge, under the top (pale, in shade)
   ctx.save();
-  ctx.clip(outer);
-  for (let i = 0; i < 9; i++) {
-    const a = Math.PI - A + (i / 8) * A * 2;
-    const r = R1 + 3 + hash(i, 4) * 8;
-    ctx.fillStyle = rgba('#5a2a0c', 0.5);
+  ctx.translate(0, 4.2);
+  ctx.fillStyle = '#9a6a34';
+  ctx.fill(outline);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.stroke(outline);
+  ctx.restore();
+  // the top: sauce first, all over (it shows as a rim inside the crust and along the cut sides)
+  ctx.fillStyle = '#b8281a';
+  ctx.fill(outline);
+  ctx.save();
+  ctx.clip(outline);
+  // the cheese, melted over the sauce, its edge wavy a little in from the crust and the sides
+  const cheese = new Path2D();
+  const N = 14;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const u = 12 + t * 26;
+    const yy = -hw(u) + 1.8 + Math.sin(i * 2.1) * 0.6;
+    if (i === 0) cheese.moveTo(u, yy);
+    else cheese.lineTo(u, yy);
+  }
+  cheese.lineTo(42, 0);
+  for (let i = N; i >= 0; i--) {
+    const t = i / N;
+    const u = 12 + t * 26;
+    cheese.lineTo(u, hw(u) - 1.8 - Math.sin(i * 1.7) * 0.6);
+  }
+  for (let i = 0; i <= 8; i++) {
+    const yy = hw(12) - 1.8 - (i / 8) * (hw(12) * 2 - 3.6);
+    cheese.lineTo(12.5 - 6 * (1 - (yy / hw(12)) ** 2) * 0.7 + Math.sin(i * 2.7) * 0.8, yy);
+  }
+  cheese.closePath();
+  const cg = ctx.createLinearGradient(0, -20, 30, 20);
+  cg.addColorStop(0, '#fff2b0');
+  cg.addColorStop(0.5, '#ffd25a');
+  cg.addColorStop(1, '#e8a030');
+  ctx.fillStyle = cg;
+  ctx.fill(cheese);
+  // the cheese's browned blisters
+  for (let i = 0; i < 6; i++) {
+    const u = 15 + hash(i, 31) * 20;
+    const v = (hash(i, 32) - 0.5) * hw(u) * 1.4;
+    ctx.fillStyle = rgba('#c07020', 0.55);
     ctx.beginPath();
-    ctx.ellipse(C + Math.cos(a) * r, Math.sin(a) * r, 2.6, 1.8, a, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = rgba('#fff2c8', 0.55);
-    ctx.beginPath();
-    ctx.ellipse(C + Math.cos(a) * r - 0.6, Math.sin(a) * r - 1, 1.3, 0.8, a, 0, TAU);
+    ctx.ellipse(u, v, 1.6 + hash(i, 33), 1.2, 0, 0, TAU);
     ctx.fill();
   }
-  ctx.restore();
-  ctx.strokeStyle = rgba('#fff0b0', 0.9);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(C, 0, R0 - 1.5, Math.PI + 0.1, Math.PI + A - 0.04);
-  ctx.stroke();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.2;
-  ctx.stroke(outer);
-  ctx.restore();
-  // crumbs and seed dropping off the edge with it
-  for (let i = 0; i < 8; i++) {
-    const cx = x - 14 + hash(i, 21) * 20;
-    const cy = y + 16 + hash(i, 23) * 30;
-    ctx.fillStyle = i % 2 ? '#c88a40' : '#e8d0a0';
+  // two slices of pepperoni: red, darker rims, cupped (lit on the far side of the cup), spots of fat
+  for (const [px, py, r] of [[19, -6.5, 5.6], [28.5, 5, 4.6]] as const) {
+    ctx.fillStyle = '#7a1408';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 1.3 + hash(i, 25) * 1.2, 1, hash(i, 27) * 3, 0, TAU);
+    ctx.arc(px, py + 0.6, r, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 0.5;
+    const pg = ctx.createRadialGradient(px - r * 0.3, py - r * 0.3, 0, px, py, r);
+    pg.addColorStop(0, '#e0503a');
+    pg.addColorStop(0.75, '#b82818');
+    pg.addColorStop(1, '#8a1a0c');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.arc(px, py, r * 0.9, 0, TAU);
+    ctx.fill();
+    for (let j = 0; j < 3; j++) {
+      ctx.fillStyle = rgba('#ff9a80', 0.5);
+      ctx.beginPath();
+      ctx.arc(px + (hash(j, px) - 0.5) * r, py + (hash(j, py + 9) - 0.5) * r, 0.7, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = rgba('#ffe0c0', 0.6);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(px, py, r * 0.75, Math.PI * 1.1, Math.PI * 1.6);
     ctx.stroke();
   }
+  // a string of cheese pulled at the bite
+  ctx.strokeStyle = rgba('#fff0b0', 0.9);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(34.5, -1.5);
+  ctx.quadraticCurveTo(38, -1, 40.5, 1.2);
+  ctx.stroke();
+  ctx.restore();
+  // the crust: puffed, golden-brown, its ridge lit, darker where it meets the sauce, blistered
+  const kg = ctx.createLinearGradient(-6, 0, 10, 0);
+  kg.addColorStop(0, '#7a3a0c');
+  kg.addColorStop(0.35, '#d08a34');
+  kg.addColorStop(0.6, '#eab060');
+  kg.addColorStop(1, '#94501a');
+  ctx.fillStyle = kg;
+  ctx.fill(crustBand);
+  ctx.save();
+  ctx.clip(crustBand);
+  for (let i = 0; i < 7; i++) {
+    const v = -16 + i * 5.3 + (hash(i, 41) - 0.5) * 2;
+    const u = -2.5 + 4.5 * (v / 20) ** 2 + 4 + (hash(i, 42) - 0.5) * 2.5;
+    ctx.fillStyle = rgba('#6a3008', 0.5);
+    ctx.beginPath();
+    ctx.ellipse(u, v, 1.5 + hash(i, 43) * 0.8, 1.9, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#fff0c8', 0.6);
+    ctx.beginPath();
+    ctx.ellipse(u - 0.5, v - 0.7, 0.8, 0.8, 0, 0, TAU);
+    ctx.fill();
+  }
+  // the ridge's light
+  ctx.strokeStyle = rgba('#fff4d0', 0.75);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(4, -hw(4) + 1.5);
+  ctx.quadraticCurveTo(-3, 0, 4, hw(4) - 1.5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.1;
+  ctx.stroke(crustBand);
+  ctx.stroke(outline);
+  ctx.restore();
 }
 
 // ——— the gull ———
@@ -794,17 +888,54 @@ function gold(n: V3, heat: number, shade: number, tint: number, out: Float32Arra
 /** Where the back's deeper gold (the gull's grey mantle) starts: above a line from the nape down to the tail. */
 const mantle = (x: number, y: number): number => smooth(4, -4, y - (128 + (x - 280) * 0.42));
 
-/** The body, neck, head and tail pixel by pixel from the outline's height field: one form in molten gold, the head,
- *  breast and belly paler (the gull's white), the back deeper (its grey mantle), small feather scallops over it, a slow
- *  ripple of the melt, the heat strongest in the breast; an ink line of dark bronze at the silhouette. */
+// ——— the bill: grown out of the head's outline (one silhouette with it), closed, a gape line on the near side only ———
+
+/** The bill along its length: s 0 at its root on the face (x0) … 1 at its tip (x1, kept inside the gull's layer). */
+const BILL = { x0: 237, x1: 201 };
+const billS = (x: number): number => (BILL.x0 - x) / (BILL.x0 - BILL.x1);
+/** The culmen (the bill's top edge) at s: running on from the forehead, curving down into the hook at the tip. */
+const billTop = (s: number): number => 104.4 + 1.6 * s - 0.7 * (1 - s) ** 2 + 7.4 * Math.max(0, (s - 0.7) / 0.3) ** 2;
+/** The bill's underside at s: the lower mandible thinning to the gonys' angle (its bulge), then the hook's underside
+ *  overhanging its tip. */
+function billBot(s: number): number {
+  const lower = (q: number) => 116.6 - 3 * q + 0.7 * (1 - q) ** 2 + 2 * Math.exp(-(((q - 0.74) / 0.07) ** 2));
+  return s <= 0.88 ? lower(s) : lower(0.88) + (115.4 - lower(0.88)) * ((s - 0.88) / 0.12);
+}
+/** The gape: the line between the mandibles, on the near side only (the bill's closed), from the mouth's corner back
+ *  under the eye to where the hook closes over the lower mandible's tip. */
+const billGape = (s: number): number => 111.2 + 1.2 * s;
+const GAPE_END = 0.86;
+/** The bill's height field: twice the distance in from its edge (so the silhouette's ink is a fine line round it, as
+ *  the old bill's was), negative outside. */
+function billH(x: number, y: number): number {
+  const s = billS(x);
+  if (s < -0.2 || x < BILL.x1 - 2) return -9;
+  const q = Math.max(0, s);
+  const d = Math.min(y - billTop(q), billBot(q) - y, (x - (BILL.x1 - 1.2)) * 0.9);
+  return d > 0 ? 2 * d : d;
+}
+/** A smooth max (the bill and the head melted into one outline where they meet). */
+const smax = (a: number, b: number, k: number): number => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + h * h * k * 0.25;
+};
+
+/** The body, neck, head, bill and tail pixel by pixel from the outline's height field: one form in molten gold, the
+ *  head, breast and belly paler (the gull's white), the back deeper (its grey mantle), small feather scallops over it, a
+ *  slow ripple of the melt, the heat strongest in the breast; the bill grown out of the face, paler and smooth (no
+ *  feathers), a ruby spot at its gonys and a gape line on its near side; an ink line of dark bronze at the silhouette
+ *  only (none where the bill meets the face). */
 function bodyPx(g: Grid): (x: number, y: number, o: Float32Array) => void {
   return (x, y, o) => {
-    const h = sampleGrid(g, x, y);
+    const hb = billH(x, y);
+    const h = smax(sampleGrid(g, x, y), hb, 3);
     if (h <= -0.8) return;
     const e = 0.7;
     const gx = (Math.max(0, sampleGrid(g, x + e, y)) - Math.max(0, sampleGrid(g, x - e, y))) / (2 * e);
     const gy = (Math.max(0, sampleGrid(g, x, y + e)) - Math.max(0, sampleGrid(g, x, y - e))) / (2 * e);
-    // feathers: small scallops in rows following the body's slope (finer on the head)
+    // the bill's share: none behind the face, all of it past the root (the gold runs on unbroken from feathers to bill)
+    const b = smooth(239, 233.5, x) * smooth(-0.8, 0.6, hb);
+    // feathers: small scallops in rows following the body's slope (finer on the head; none on the bill)
     const fine = Math.hypot(x - HEAD.x, y - HEAD.y) < 22 ? 1.7 : 0.8;
     const sy = 0.12 * fine;
     const sx = 0.13 * fine;
@@ -813,20 +944,54 @@ function bodyPx(g: Grid): (x: number, y: number, o: Float32Array) => void {
     const cc = cu - Math.floor(cu) - 0.5;
     const fv = y * sy - x * 0.04 * fine - 0.55 * Math.sqrt(Math.max(0, 1 - 4 * cc * cc));
     const ff = fv - Math.floor(fv);
-    const tip = smooth(0, 0.25, ff) * (1 - smooth(0.85, 1, ff));
+    const tip = 1 - (1 - smooth(0, 0.25, ff) * (1 - smooth(0.85, 1, ff))) * (1 - b);
     const rip = fbm(x * 0.05 + y * 0.02, y * 0.045, 3);
-    const m = mantle(x, y);
+    const m = mantle(x, y) * (1 - b);
     const fk = 0.6 + 0.4 * m;
-    const n = norm3([-gx * 0.95 + (rip - 0.5) * 0.12, -gy * 0.95 - (1 - tip) * 0.1 * fk, 1]);
+    let n = norm3([-gx * 0.95 + (rip - 0.5) * 0.12, -gy * 0.95 - (1 - tip) * 0.1 * fk, 1]);
+    if (b > 0) {
+      // the bill rounded across its depth (a horn's smooth curve, lit from above, its underside turned down)
+      const s = Math.max(0, billS(x));
+      const t = billTop(s);
+      const v = Math.max(-1, Math.min(1, (y - (t + billBot(s)) / 2) / Math.max(0.8, (billBot(s) - t) / 2)));
+      const nb = norm3([-0.12, v * 0.45 - 0.2, Math.sqrt(Math.max(0.05, 1 - v * v))]);
+      n = norm3([n[0] + (nb[0] - n[0]) * b, n[1] + (nb[1] - n[1]) * b, n[2] + (nb[2] - n[2]) * b]);
+    }
     // the tail's tip deeper (a bronze band)
     const tailTip = smooth(378, 398, x);
     // the belly's underside turned from the sky: deeper
     const belly = smooth(178, 198, y + (x - 300) * 0.25);
-    const tint = 1.05 * (1 - m) - 0.25 * m - 1.2 * tailTip - 1.3 * belly;
+    const tint = (1.05 * (1 - m) - 0.25 * m - 1.2 * tailTip - 1.3 * belly) * (1 - b) + 0.95 * b;
     const core = Math.exp(-Math.hypot(x - 296, (y - 168) * 1.2) / 36);
     const seam = smooth(0.62, 0.68, rip) * (1 - smooth(0.68, 0.74, rip));
-    const heat = Math.min(1, core * 0.32 + seam * 0.22 + 0.1);
-    gold(n, heat, (1 - tip) * 0.2 * fk + belly * 0.25, tint, o);
+    const heat = Math.min(1, core * 0.32 + seam * 0.22 + 0.1) * (1 - b) + 0.32 * b;
+    gold(n, heat, ((1 - tip) * 0.2 * fk + belly * 0.25) * (1 - b), tint, o);
+    if (b > 0) {
+      const s = billS(x);
+      // the bill's own yellow-gold (a gull's), pale along the culmen, deeper towards the underside, over the gold's
+      // mirror: the colour runs on from the face's gold over the root (b), never a line
+      const q = Math.max(0, s);
+      const t = billTop(q);
+      const v = sat((y - t) / Math.max(1, billBot(q) - t));
+      const by = v < 0.45 ? lerp3(hex('#fff0b0'), hex('#ffc840'), v / 0.45) : lerp3(hex('#ffc840'), hex('#c07a18'), (v - 0.45) / 0.55);
+      const k = 0.7 * b;
+      o[0] += (by[0] - o[0]) * k;
+      o[1] += (by[1] - o[1]) * k;
+      o[2] += (by[2] - o[2]) * k;
+      // the red spot on the lower mandible at the gonys
+      const sb = billBot(0.74);
+      const spot = smooth(1, 0.6, Math.hypot(((s - 0.74) * (BILL.x0 - BILL.x1)) / 2.6, (y - (sb - 2.7)) / 1.3)) * b * smooth(1, 2.2, hb);
+      o[0] += (216 - o[0]) * spot;
+      o[1] += (30 - o[1]) * spot;
+      o[2] += (20 - o[2]) * spot;
+      // the gape: a fine dark line between the mandibles, near side only, in from the mouth's corner and out to where
+      // the hook closes over the lower mandible's tip
+      const gw = smooth(-0.15, 0.05, s) * smooth(GAPE_END, GAPE_END - 0.06, s);
+      const gp = smooth(1, 0.4, Math.abs(y - billGape(Math.max(0, s)))) * gw * b;
+      o[0] += (40 - o[0]) * gp;
+      o[1] += (16 - o[1]) * gp;
+      o[2] += (4 - o[2]) * gp;
+    }
     const ink = 1 - smooth(-0.2, 2.2, h);
     o[0] = o[0] * (1 - ink) + 40 * ink;
     o[1] = o[1] * (1 - ink) + 16 * ink;
@@ -1005,7 +1170,8 @@ function wingPx(wg: Wing): (x: number, y: number, o: Float32Array) => void {
     o[2] = tone(o[2] + 70 * thru);
     // the white mirror near the dark tip
     if (fe.mirror) {
-      const m = 1 - smooth(0.25, 0.4, Math.hypot((t - 0.86) * 3.2, s * 0.9));
+      // (soft: at full white it read as a detached tick at the small sizes)
+      const m = (1 - smooth(0.25, 0.4, Math.hypot((t - 0.86) * 3.2, s * 0.9))) * 0.7;
       o[0] = o[0] * (1 - m) + 255 * m;
       o[1] = o[1] * (1 - m) + 246 * m;
       o[2] = o[2] * (1 - m) + 220 * m;
@@ -1076,52 +1242,9 @@ function wing(ctx: Ctx, wg: Wing, box: { x: number; y: number; w: number; h: num
   ctx.restore();
 }
 
-/** The beak: a stout hooked gull's bill, pale gold, a ruby spot at the gonys; the eye: a pale gold iris round a black
- *  pupil, a red ring, a glint. */
-function beakAndEye(ctx: Ctx): void {
-  const bx = HEAD.x - HEAD.r * 1.12;
-  const by = HEAD.y + 3;
-  ctx.save();
-  ctx.translate(bx, by);
-  ctx.scale(1.15, 0.74);
-  ctx.translate(-bx, -by);
-  const p = new Path2D();
-  p.moveTo(bx + 3, by - 6);
-  p.bezierCurveTo(bx - 10, by - 7, bx - 22, by - 5, bx - 28, by + 1);
-  p.quadraticCurveTo(bx - 30, by + 5, bx - 26, by + 6);
-  p.lineTo(bx - 24, by + 3);
-  p.quadraticCurveTo(bx - 20, by + 5, bx - 16, by + 7);
-  p.quadraticCurveTo(bx - 8, by + 7, bx + 3, by + 5);
-  p.closePath();
-  const g = ctx.createLinearGradient(bx, by - 7, bx, by + 7);
-  g.addColorStop(0, '#fff6c8');
-  g.addColorStop(0.45, '#ffcc48');
-  g.addColorStop(1, '#a8640e');
-  ctx.fillStyle = g;
-  ctx.fill(p);
-  // the gape
-  ctx.strokeStyle = rgba(INK, 0.8);
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  ctx.moveTo(bx + 2, by + 0.5);
-  ctx.quadraticCurveTo(bx - 12, by + 1.5, bx - 24, by + 2.6);
-  ctx.stroke();
-  // the red spot on the lower mandible
-  ctx.fillStyle = '#d81e14';
-  ctx.beginPath();
-  ctx.ellipse(bx - 18, by + 5, 2.8, 1.7, 0.1, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.1;
-  ctx.stroke(p);
-  // a glint along the culmen
-  ctx.strokeStyle = rgba('#ffffff', 0.85);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(bx - 2, by - 5.2);
-  ctx.quadraticCurveTo(bx - 12, by - 5.6, bx - 20, by - 3.6);
-  ctx.stroke();
-  ctx.restore();
+/** The eye (the bill is the body's, grown out of the face: bodyPx): a pale gold iris round a black pupil, a red ring, a
+ *  glint, the brow's shadow over it. */
+function eye(ctx: Ctx): void {
   // the eye
   const ex = HEAD.x - HEAD.r * 0.5;
   const ey = HEAD.y - HEAD.r * 0.2;
@@ -1150,59 +1273,99 @@ function beakAndEye(ctx: Ctx): void {
   ctx.stroke();
 }
 
-/** A leg and webbed foot thrust out to land: the shank from the belly, the foot spread, three toes and the webs between
- *  them reaching for the tray, gold, a darker orange-gold, inked. */
-function legAndFoot(ctx: Ctx, hip: [number, number], ankle: [number, number], spread: number, a: number): void {
+/** How flat the tray's top is seen (its depth on the screen against its real depth: the table seen a little from
+ *  above). A foot laid on the top is squashed by this across the board. */
+const TRAY_DEPTH = 0.5;
+
+/** A leg standing on the tray: the shank (tarsus) down from the belly to the foot, and the webbed foot laid flat on
+ *  the boards in the tray's own plane and tilt: three toes spread forward (the gull faces left: −u along the tray),
+ *  the near and far toes fanned across the board (foreshortened), the webs between them scalloped, claws at their
+ *  tips, the toes' knuckles a little raised, the foot's near edge showing its thickness. `foot` is where the shank
+ *  meets the board, in the tray's frame (u along it, v its depth: −TOP_D at the back, 0 the front). */
+function legAndFoot(ctx: Ctx, hip: [number, number], foot: [number, number]): void {
+  const [fu, fv] = foot;
+  const at = fromTray(fu, fv);
+  /** a point on the board `along` forward of the foot and `across` towards us (real units, foreshortened) */
+  const onBoard = (along: number, across: number): [number, number] => fromTray(fu - along, fv + across * TRAY_DEPTH);
+  const toes = [-0.62, 0, 0.62].map((phi, i) => {
+    const len = i === 1 ? 20 : 17;
+    return onBoard(Math.cos(phi) * len, Math.sin(phi) * len);
+  });
+  const heel = onBoard(-2.6, 0);
+  const web = new Path2D();
+  const start = onBoard(0, -3);
+  web.moveTo(heel[0], heel[1]);
+  web.lineTo(start[0], start[1]);
+  web.lineTo(toes[0][0], toes[0][1]);
+  // the webs' trailing edges, scalloped back between the toes
+  for (let i = 0; i < 2; i++) {
+    const m = onBoard(Math.cos((i - 0.5) * 0.62) * 12.5, Math.sin((i - 0.5) * 0.62) * 12.5);
+    web.quadraticCurveTo(m[0], m[1], toes[i + 1][0], toes[i + 1][1]);
+  }
+  const end = onBoard(0, 3);
+  web.lineTo(end[0], end[1]);
+  web.closePath();
   ctx.save();
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // the foot's thickness along its near edge (seen from a little above: a sliver under it, in the shade)
+  ctx.save();
+  ctx.translate(0, 1.4);
+  ctx.fillStyle = '#8a3c0c';
+  ctx.fill(web);
+  ctx.restore();
+  // the web: orange-gold, lit by the gull from above and behind it, deeper towards the toes' tips
+  const g = ctx.createLinearGradient(at[0], at[1], toes[1][0], toes[1][1]);
+  g.addColorStop(0, '#ffc050');
+  g.addColorStop(1, '#ec8a28');
+  ctx.fillStyle = g;
+  ctx.fill(web);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 6.4;
+  ctx.lineWidth = 0.9;
+  ctx.stroke(web);
+  // the toes: raised ridges along the web from the foot to the claws, lit along their tops
+  for (const [tx, ty] of toes) {
+    ctx.strokeStyle = '#b85a14';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(at[0], at[1]);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#ffe0a0', 0.75);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(at[0], at[1] - 0.6);
+    ctx.lineTo(tx, ty - 0.6);
+    ctx.stroke();
+    // a claw, gripping the board
+    ctx.fillStyle = '#2a1404';
+    ctx.beginPath();
+    ctx.ellipse(tx - 1, ty + 0.2, 1.6, 0.8, TILT, 0, TAU);
+    ctx.fill();
+  }
+  // the shank: down from the belly to the foot, a little forward of plumb (the weight on it), swelling at the joint
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6.2;
   ctx.beginPath();
   ctx.moveTo(hip[0], hip[1]);
-  ctx.lineTo(ankle[0], ankle[1]);
+  ctx.lineTo(at[0], at[1] - 1);
   ctx.stroke();
   ctx.strokeStyle = '#e8962a';
-  ctx.lineWidth = 4.4;
+  ctx.lineWidth = 4.2;
+  ctx.stroke();
+  ctx.fillStyle = '#e8962a';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.ellipse(at[0], at[1] - 0.6, 3.3, 2.2, TILT, 0, TAU);
+  ctx.fill();
   ctx.stroke();
   ctx.strokeStyle = rgba('#fff0b0', 0.8);
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(hip[0] - 1, hip[1]);
-  ctx.lineTo(ankle[0] - 1, ankle[1]);
+  ctx.lineTo(at[0] - 1, at[1] - 2);
   ctx.stroke();
-  // the toes: three, splayed forward and down, the webs between them
-  const toes: [number, number][] = [];
-  for (let i = 0; i < 3; i++) {
-    const ang = a + (i - 1) * spread;
-    toes.push([ankle[0] + Math.cos(ang) * 17, ankle[1] + Math.sin(ang) * 17]);
-  }
-  const web = new Path2D();
-  web.moveTo(ankle[0], ankle[1]);
-  web.lineTo(toes[0][0], toes[0][1]);
-  web.quadraticCurveTo((toes[0][0] + toes[1][0]) / 2 - Math.cos(a) * 3, (toes[0][1] + toes[1][1]) / 2 - Math.sin(a) * 3, toes[1][0], toes[1][1]);
-  web.quadraticCurveTo((toes[1][0] + toes[2][0]) / 2 - Math.cos(a) * 3, (toes[1][1] + toes[2][1]) / 2 - Math.sin(a) * 3, toes[2][0], toes[2][1]);
-  web.closePath();
-  const g = ctx.createLinearGradient(ankle[0], ankle[1], toes[1][0], toes[1][1]);
-  g.addColorStop(0, '#f0a030');
-  g.addColorStop(1, '#b85a12');
-  ctx.fillStyle = g;
-  ctx.fill(web);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1;
-  ctx.stroke(web);
-  for (const [tx, ty] of toes) {
-    ctx.strokeStyle = '#7a3a0a';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(ankle[0], ankle[1]);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    // a claw
-    ctx.fillStyle = '#2a1404';
-    ctx.beginPath();
-    ctx.arc(tx, ty, 1.3, 0, TAU);
-    ctx.fill();
-  }
   ctx.restore();
 }
 
@@ -1222,17 +1385,36 @@ const TAIL: Wing = {
   }).reverse(),
 };
 
+/** Where the gull's feet stand on the tray (its frame: u along, v the depth), the far foot and the near. */
+const FEET: [number, number][] = [[-5, -15], [15, -6]];
+
 function gullBody(ctx: Ctx): void {
-  // the legs first (under the belly)
-  legAndFoot(ctx, [298, 194], [276, 212], 0.55, 1.95);
-  legAndFoot(ctx, [314, 196], [298, 216], 0.55, 1.7);
+  // the feet's contact on the tray (under them), and the gull's warm light bouncing off it
+  for (const [u, v] of FEET) {
+    const [x, y] = fromTray(u - 8, v + 5);
+    L.contact(ctx, x, y, 14, 3.4, 0.9);
+    // (and a firm core right under the web, in the board's tilt: the weight on it)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(TILT);
+    ctx.scale(1.25, 0.42);
+    const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 13);
+    sg.addColorStop(0, rgba('#2a1404', 0.7));
+    sg.addColorStop(0.6, rgba('#2a1404', 0.4));
+    sg.addColorStop(1, rgba('#2a1404', 0));
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  // the legs (under the belly), standing on the boards: the far one first
+  legAndFoot(ctx, [298, 194], FEET[0]);
+  legAndFoot(ctx, [314, 196], FEET[1]);
   // the tail: a short fan of feathers, squared at its end, under the body's rump
   pixels(ctx, { x: 352, y: 150, w: 64, h: 52 }, wingPx(TAIL), 2);
-  pixels(ctx, GULL_BOX, bodyPx(bodyGrid(GULL_BOX)), 2);
-  beakAndEye(ctx);
-  // the feet's contact on the tray, and the gull's warm light bouncing off it
-  L.contact(ctx, 268, 230, 12, 3, 0.55);
-  L.contact(ctx, 290, 234, 12, 3, 0.55);
+  pixels(ctx, { x: BILL.x1 - 2, y: GULL_BOX.y, w: GULL_BOX.x + GULL_BOX.w - BILL.x1 + 2, h: GULL_BOX.h }, bodyPx(bodyGrid(GULL_BOX)), 2);
+  eye(ctx);
 }
 
 // ——— the sparrows ———
@@ -1242,15 +1424,20 @@ function gullBody(ctx: Ctx): void {
  *  facing the gull warmed gold. Drawn at (x, y), `s` its size (1: about 26 units nose to tail), heading `ang`. */
 function sparrow(ctx: Ctx, x: number, y: number, s: number, ang: number, flap: number): void {
   const [lx, ly] = L.towards(x, y);
+  // (a bird heading left is drawn mirrored, never turned past the vertical: turned, it would fly on its back. Its
+  // frame's x still runs along its heading, and its back stays up.)
+  const m = Math.cos(ang) < 0 ? -1 : 1;
+  const turn = m < 0 ? Math.PI - ang : ang;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(ang);
+  ctx.scale(m, 1);
+  ctx.rotate(turn);
   ctx.scale(s, s);
   // the turned light: L's direction in the bird's frame
-  const c = Math.cos(-ang);
-  const sn = Math.sin(-ang);
-  const llx = lx * c - ly * sn;
-  const lly = lx * sn + ly * c;
+  const c = Math.cos(-turn);
+  const sn = Math.sin(-turn);
+  const llx = m * lx * c - ly * sn;
+  const lly = m * lx * sn + ly * c;
   const wingF = (up: boolean, far: boolean) => {
     const k = far ? 0.75 : 1;
     const dir = up ? -1 : 1;
@@ -1397,11 +1584,14 @@ const SP_BOX = (i: number) => {
 // ——— the picture ———
 
 const GULL_BOX = { x: 228, y: 86, w: 156, h: 118 };
-const NEAR_BOX = { x: 306, y: 34, w: 182, h: 150 };
-const FAR_BOX = { x: 160, y: 32, w: 148, h: 122 };
+// (each wing's box holds the whole wing, feather tip to feather tip and the sun's rim on them: the outer primaries
+// reach far past the leading edge's tip (the near wing's outer ones are 85 units long), so a box drawn round the
+// leading edge cut them square. The sprite turns as a whole in the beat, so the box needs only the wing at rest.)
+const NEAR_BOX = { x: 306, y: 42, w: 238, h: 122 };
+const FAR_BOX = { x: 130, y: 41, w: 180, h: 107 };
 const TRAY_BOX = { x: 196, y: 196, w: 196, h: 70 };
 const TRAY_SPRITE = { x: 194, y: 194, w: 200, h: 74 };
-const CRUST_BOX = { x: 172, y: 195, w: 72, h: 98 };
+const CRUST_BOX = { x: 170, y: 208, w: 78, h: 62 };
 
 function world(ctx: Ctx): void {
   pixels(ctx, { x: 0, y: 0, w: W, h: H }, gardenPx);
@@ -1438,7 +1628,7 @@ export const BIRDFEEDER_CARD: CardSceneSpec = {
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'far', motion: 'sprite', box: FAR_BOX, draw: (ctx) => wing(ctx, FAR, FAR_BOX) },
     { id: 'tray', motion: 'sprite', box: TRAY_SPRITE, draw: (ctx) => tray(ctx) },
-    { id: 'gull', box: { x: 200, y: 84, w: 216, h: 156 }, draw: (ctx) => {
+    { id: 'gull', box: { x: 200, y: 86, w: 216, h: 153 }, draw: (ctx) => {
       gullBody(ctx);
     } },
     { id: 'near', motion: 'sprite', box: NEAR_BOX, draw: (ctx) => wing(ctx, NEAR, NEAR_BOX) },
@@ -1449,6 +1639,122 @@ export const BIRDFEEDER_CARD: CardSceneSpec = {
   grade: L.grade({ w: W, h: H }, { warm: 0.14, cool: 0.22, sat: 0.1 }),
   shade: L.shade({ w: W, h: H }, 0.6, 0.35),
 };
+
+// ——— live: blossom falling, the sparrows on the wing (the ambient) ———
+
+/** The boughs' lower edge at x (where a petal lets go): along the left bough, or the right. */
+function boughY(x: number): number {
+  const pts: [number, number][] = x < W / 2 ? [[-10, 86], [30, 62], [70, 50], [110, 30], [150, 22]] : [[462, -4], [480, 14], [506, 34], [540, 54], [574, 70]];
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    if ((x - x0) * (x - x1) <= 0) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) + 14;
+  }
+  return pts[pts.length - 1][1] + 14;
+}
+
+/** One petal: a little cupped oval, blush pink at its base, white at its lip; `flip` its face turning (−1…1). */
+function petal(ctx: Ctx, x: number, y: number, r: number, rot: number, flip: number, warm: number, a: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(1, flip);
+  ctx.globalAlpha = a;
+  const g = ctx.createLinearGradient(-r, 0, r, 0);
+  g.addColorStop(0, '#e48aa6');
+  g.addColorStop(0.5, '#f8dce4');
+  g.addColorStop(1, warm > 0.3 ? '#fff0d4' : '#f6eef2');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r, r * 0.62, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#8a4a5a', 0.4);
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  ctx.restore();
+  if (warm > 0.05) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, x, y, r * 2.2, '#ffb040', 0.3 * warm * a);
+    ctx.restore();
+  }
+}
+
+/** The ambient, a function of the loop's phase p (whole cycles a loop): blossom petals letting go of the two boughs and
+ *  fluttering down to the lawn either side of the table (never across the gull or the sparrows, and hidden behind a
+ *  wing whose beat sweeps across one), tumbling
+ *  and swaying, warmed by the gull's light as they pass near it; and the four sparrows beating their wings as they hover
+ *  round the table (a quick flutter and a bob, each its own), the beat's burst riding on top. */
+function blossomAmbient(k: CardLive): RareAmbient {
+  const n = k.calm ? 6 : 18;
+  const petals = Array.from({ length: n }, (_, i) => {
+    const left = i % 3 !== 2;
+    // (clear of the wings at rest; the near wing's downstroke sweeps its tip across the right-hand ones: hidden())
+    const x0 = left ? 6 + hash(i, 71) * 104 : 518 + hash(i, 71) * 40;
+    return {
+      x0,
+      y0: boughY(x0),
+      f0: hash(i, 72),
+      c: hash(i, 73) < 0.3 ? 2 : 1,
+      drift: (left ? -1 : 1) * (4 + hash(i, 74) * 10),
+      sway: 2 + Math.floor(hash(i, 75) * 3),
+      amp: 3 + hash(i, 76) * 4,
+      spin: 3 + Math.floor(hash(i, 77) * 4),
+      ph: hash(i, 78) * TAU,
+      r: 2.2 + hash(i, 79) * 1.2,
+    };
+  });
+  const sps = SPARROWS.map((_, i) => k.sprite(`sp${i}`));
+  const nearS = k.sprite('near');
+  const farS = k.sprite('far');
+  /** How much of a petal (at x, y, radius r) a wing hides as it beats (0…1): the petals fall behind the gull, and the
+   *  near wing's downstroke sweeps its tip past the right-hand ones near the card's edge. The point turned back into the
+   *  wing at rest (its sprite turns round its shoulder), nine samples over the petal and a little round it (so it's gone
+   *  before it reaches the feathers' rim glow, and fades out over a few steps rather than popping). */
+  const hidden = (x: number, y: number, r: number): number => {
+    let n = 0;
+    for (const [wg, s] of [[NEAR, nearS], [FAR, farS]] as const) {
+      if (!s.rotation) continue;
+      const c = Math.cos(-s.rotation);
+      const sn = Math.sin(-s.rotation);
+      const e = r + 2.5;
+      for (const [ox, oy] of [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e], [e * 0.7, e * 0.7], [-e * 0.7, e * 0.7], [e * 0.7, -e * 0.7], [-e * 0.7, -e * 0.7]]) {
+        const dx = x + ox - wg.s[0];
+        const dy = y + oy - wg.s[1];
+        const X = wg.s[0] + dx * c - dy * sn;
+        const Y = wg.s[1] + dx * sn + dy * c;
+        if (wg.feathers.some((f) => inFeather(f, X, Y))) n++;
+      }
+    }
+    return Math.min(1, n / 9);
+  };
+  /** Each sparrow's wingbeats (whole cycles a loop: about four a second) and its bob. */
+  const wing = SPARROWS.map((_, i) => ({ beats: 19 + i * 2, bob: 2 + (i % 2), ph: i * 1.7 }));
+  return {
+    update(p) {
+      for (let i = 0; i < sps.length; i++) {
+        const w = wing[i];
+        // (the body lifts a little on each downstroke)
+        const wb = Math.sin(TAU * w.beats * p + w.ph);
+        sps[i].y += 1.6 * Math.sin(TAU * w.bob * p + w.ph) - 0.5 * wb;
+        sps[i].scaleY *= 1 + 0.045 * wb;
+      }
+    },
+    draw(ctx, p) {
+      for (const q of petals) {
+        const f = (q.f0 + q.c * p) % 1;
+        const y = q.y0 + f * (H + 12 - q.y0);
+        const x = q.x0 + q.drift * f + Math.sin(TAU * q.sway * p + q.ph) * q.amp;
+        const c = Math.cos(TAU * q.spin * p + q.ph);
+        const flip = Math.sign(c || 1) * Math.max(0.25, Math.abs(c));
+        // (in at nothing as it lets go of the bough)
+        const a = Math.min(1, f * 10) * (1 - hidden(x, y, q.r));
+        if (a <= 0) continue;
+        petal(ctx, x, y, q.r, q.ph + Math.sin(TAU * q.sway * p) * 0.8, flip, gullLight(x, y) * 1.4, a);
+      }
+    },
+  };
+}
 
 /** The beat (0…1): the wings beat down hard and back up (the landing), the table tips further and wobbles back, the
  *  crust slides off and drops, the sparrows scatter, fading as they go; crust and sparrows fade back in at rest. */
@@ -1477,14 +1783,18 @@ registerCardScene(
           near.rotation = 0.32 * w;
           far.rotation = -0.27 * w;
           trayS.rotation = -0.09 * bump(u, 0.22) + 0.03 * spring(sat((u - 0.22) / 0.78), 3);
-          // the crust slides off and drops, then fades back in at rest
+          // the pizza crust slides off and tumbles down, then fades back in at rest
           const q = sat(u / 0.6);
           crustS.x = -26 * q * q;
           crustS.y = 70 * q * q;
-          crustS.rotation = -0.9 * q;
-          crustS.alpha = u < 0.6 ? 1 - smooth(0.3, 0.6, u) : smooth(0.82, 1, u);
-          if (u >= 0.6) {
-            crustS.x = crustS.y = crustS.rotation = 0;
+          crustS.rotation = -2.6 * q * q;
+          crustS.alpha = u < 0.62 ? 1 - smooth(0.38, 0.62, u) : smooth(0.72, 1, u);
+          if (u >= 0.62) {
+            // (the next one settles into place as it fades in, sliding down the tipped tray a little)
+            const settle = 1 - smooth(0.72, 1, u);
+            crustS.x = 7 * settle;
+            crustS.y = -1.6 * settle;
+            crustS.rotation = 0;
           }
           for (let i = 0; i < SPARROWS.length; i++) {
             const p = SPARROWS[i];
@@ -1509,5 +1819,6 @@ registerCardScene(
         },
       };
     },
+    ambient: blossomAmbient,
   }),
 );

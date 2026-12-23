@@ -1,29 +1,46 @@
-// Second Look's card (Rare: a still and one idle beat; the gate's SL1, the double take, with the pilot's re-check: the
-// mimic's opening eye glowing as the payoff, no feet; painted in Rare batch 13, 2026-12-15). The card brings a missed
-// wave event back once: look again. A park bench on an autumn path at dusk that is really a chest (an oak chest with a
-// slatted seat for its lid, a slatted back and cast-iron ends); its seat has lifted, and in the dark mouth under it a
-// big eye has opened and is looking straight at us between the fangs on the lid's lip and the rim, the mimic's green
-// light spilling over the leaves drifted against it. Every few seconds it blinks: the lid comes down, the light dims,
-// and it opens again, wider (the second look).
+// Second Look's card (Rare: a still, one beat and an ambient; the gate's SL1, the double take, no feet; painted in Rare
+// batch 13, 2026-12-15, redrawn as a plain chest to Tron's note on t1, 2026-12-22, its inside made a living mouth to his
+// note on t2, 2026-12-22). The card brings a missed wave event back once: look again. A mimic: an oak chest in an autumn
+// park at dusk, bound in iron (straps, corner brackets, bands along its top edge and foot, studs), a brass lock plate
+// and keyhole, ring handles on its ends, a domed lid of staves on hinges at the back; it stands on the leaf-strewn path
+// with a contact shadow. Its lid has lifted a crack and in the dark gap a big eye has opened and is looking straight at
+// us between teeth on the lid's lip and the rim. Every few seconds it blinks: an eyelid comes down, the light dims, and
+// it opens again, wider (the second look).
+//
+// The chest is the creature: inside the crack is its mouth, not a lining or a fill. The flesh (the inside walls and the
+// lid's underside, its palate) is deep plum-black, ridged across like the roof of a mouth, wet; the only light on it is
+// the eye's, green, falling off fast with distance from the eye and darker the deeper into the chest, so the crack's
+// ends and its back are black. The green is light: the eye glows, and the flesh, the teeth (bright beside the eye,
+// falling into the dark towards the ends), the strings of spit between the jaws and the wet glints on the folds catch
+// it. A faint green mist (its breath) curls out from under the lid's lip and drifts up and away all loop.
+//
+// Solid: the eye, the teeth and the lid's shadow over them are clipped to the crack (GAP: the lid's lip above, the inner
+// edge of the body's rim below, the inner walls at the ends), so the lip and the rim are always in front of them; the
+// crack's ends are closed by the mimic's dark flesh inside the end walls, so nothing is seen through the chest. The
+// mist is drawn outside the crack only (it comes out of it, never over the eye).
 //
 // Lit with the kit's lighting pass (keyLight): the eye and the mouth are the one light, an eerie lime green; the park
-// falls away from it into a violet dusk, a far park lamp only a cool speck. The bench-chest and the leaf-strewn path are
-// traced pixel by pixel as one scene of rounded boxes (planks with grain, knots, bevels and nails, iron straps with
-// rivets, the lid hinged up at the back), lit by the mouth's light with soft shadows, occlusion and a contact pocket,
-// the dusk's fill from above, the afterglow a cool edge from behind, the leaves' warm bounce up the planks.
+// falls away from it into a violet dusk, a far park lamp only a cool speck. The chest and the path are traced pixel by
+// pixel as one scene of rounded boxes (planks and staves with grain, knots and bevels, iron with studs, the mimic's
+// flesh), lit by the mouth's light with soft shadows, occlusion and a contact pocket, the eye's own light inside, the
+// dusk's fill from above, the afterglow a cool edge from behind, the leaves' warm bounce up the planks.
 //
-// Far to near: the dusk, the bare oaks and the lamp, the bench-chest and the path (traced), the mouth's glow, the eye,
-// the fangs, a few falling leaves (all still). Live: the blink and the second look, the fangs and the glow drawn back
-// over the eye (top).
+// Far to near: the dusk, the bare oaks and the lamp, the chest and the path (traced), the mouth's glow (outside the
+// crack), the crack (the glints on the flesh, the eye, the spit, the teeth, the lid's shadow), the lip's lit edge, a
+// few falling leaves and the mist (the still's moment of them, a still-only sprite). Live (the ambient): the mist rises out of the
+// crack all loop, swelling with the second look and thinning while the eye is shut, and leaves fall through the light
+// (lit lime as they pass the eye, dimmed while it's shut, flaring with the second look); the blink and the second look,
+// the eye redrawn inside its almond only (clipped to the crack too), so at the beat's edges it is the still's to the
+// pixel.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { smooth } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -69,7 +86,7 @@ const tone = (v: number): number => (v < 170 ? v : 255 - 85 * Math.exp(-(v - 170
 // ——— the camera (world: x right, y up, z away; the path at y 0) ———
 
 const EYE_AT: V3 = [-3.3, 1.75, -5.4];
-const LOOK: V3 = [0.25, 0.78, 0];
+const LOOK: V3 = [0.02, 0.72, 0];
 const FL = 660;
 const CX = 280;
 const CY = 160;
@@ -84,22 +101,30 @@ function proj(p: V3): [number, number] {
   return [CX + (FL * dot(d, RIGHT)) / z, CY - (FL * dot(d, UP)) / z];
 }
 
-// ——— the bench-chest ———
+// ——— the chest ———
 
-/** The chest: its half-width, its depth's half, its height; the lid's thickness and how far it has lifted (radians,
- *  hinged along the back's top edge). */
-const BW = 1.5;
+/** The chest: its half-width, its depth's half, its height; the lid's dome (its half-depth A over the box's, its rise B
+ *  over a skirt SK high) and how far it has lifted (radians, hinged along the back's top edge): a crack. */
+const BW = 1.45;
 const BD = 0.66;
-const BH = 1.05;
-const LID_T = 0.13;
-const LIFT = 0.3;
+const BH = 1.0;
+const LID_A = BD + 0.04;
+const LID_B = 0.34;
+const LID_SK = 0.1;
+const LIFT = 0.33;
 const CL = Math.cos(LIFT);
 const SL = Math.sin(LIFT);
+/** The iron straps' middles (either side of the lock), their half-width. */
+const STRAP_X = 0.92;
+const STRAP_W = 0.075;
+/** The lock plate on the front, its middle's height and half-size. */
+const LOCK_Y = BH - 0.34;
+const LOCK_HW = 0.15;
+const LOCK_HH = 0.17;
 
-/** Materials: 1 the body's planks, 2 an iron strap, 3 the lid's slats, 4 the back's slats, 5 the iron ends, 6 the path,
- *  7 the maw (the chest's inside, glowing). */
+/** Materials: 1 the body's planks, 2 iron (straps, bands, corners, the lid's lip, the handles), 3 the lid's staves,
+ *  6 the path, 7 the maw (the chest's inside, glowing), 8 the brass lock plate. */
 const MAT = { m: 0 };
-const SIDES = [-1, 1];
 
 function sdBox(x: number, y: number, z: number, bx: number, by: number, bz: number, r: number): number {
   const qx = Math.abs(x) - bx + r;
@@ -111,7 +136,7 @@ function sdBox(x: number, y: number, z: number, bx: number, by: number, bz: numb
   return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - r;
 }
 
-/** The lid in its own frame: the hinge at the back's top edge, turned up by LIFT. */
+/** The lid in its own frame: the hinge at the back's top edge, turned up by LIFT (its front at lz -2 BD). */
 function lidLocal(x: number, y: number, z: number): V3 {
   const py = y - BH;
   const pz = z - BD;
@@ -126,6 +151,17 @@ function lidWorld(lx: number, ly: number, lz: number): V3 {
   return [lx, BH + ly * CL - lz * SL, BD + ly * SL + lz * CL];
 }
 
+/** The lid's profile (across its depth): a skirt LID_SK high, a half-ellipse dome on it; signed distance (roughly). */
+function lidProfile(ly: number, lzc: number, grow: number): number {
+  const a = LID_A + grow;
+  const b = LID_B + grow;
+  const q = Math.hypot(lzc / a, Math.max(ly - LID_SK, 0) / b);
+  return Math.max((q - 1) * Math.min(a, b), -ly - grow);
+}
+
+/** How far across an iron strap (0 its middle), for a point's x. */
+const strapOff = (x: number): number => Math.abs(Math.abs(x) - STRAP_X);
+
 /** The scene's distance at a point, setting MAT to what's nearest. */
 function scene(x: number, y: number, z: number): number {
   // the path, the leaves drifted up against the chest's foot
@@ -134,48 +170,47 @@ function scene(x: number, y: number, z: number): number {
   const drift = 0.08 * Math.exp(-Math.hypot(fx, fz) / 0.16) * (0.5 + 0.8 * vnoise(x * 4, z * 4));
   let d = (y - drift) * 0.85;
   MAT.m = 6;
-  // the body: a box hollowed at the top (the maw), its front's top a little below the lid
-  const box = sdBox(x, y - BH * 0.5, z, BW, BH * 0.5, BD, 0.04);
+  // the body: a plank box standing on the path, hollowed at the top (the maw); bound in iron a little proud of it (two
+  // straps round it, a band along its top edge and its foot, a bracket over each upright corner), a brass lock plate
+  // on its front, a ring handle on each end
+  const box = sdBox(x, y - BH * 0.5, z, BW, BH * 0.5, BD, 0.03);
   const hollow = -sdBox(x, y - BH, z, BW - 0.1, 0.5, BD - 0.1, 0.02);
-  const b = Math.max(box, hollow);
+  const straps = sdBox(strapOff(x), y - BH * 0.5, z, STRAP_W, BH * 0.5 + 0.014, BD + 0.02, 0.012);
+  const top = sdBox(x, y - (BH - 0.065), z, BW + 0.02, 0.065, BD + 0.02, 0.012);
+  const foot = sdBox(x, y - 0.06, z, BW + 0.02, 0.06, BD + 0.02, 0.012);
+  const corner = sdBox(Math.abs(x) - (BW - 0.1), y - BH * 0.5, Math.abs(z) - (BD - 0.1), 0.125, BH * 0.5 + 0.014, 0.125, 0.012);
+  const lock = sdBox(x, y - LOCK_Y, z + BD + 0.02, LOCK_HW, LOCK_HH, 0.025, 0.015);
+  const ax = Math.abs(x) - BW - 0.045;
+  const ring = Math.hypot(Math.hypot(y - 0.5, z) - 0.15, ax) - 0.028;
+  const mount = sdBox(ax + 0.02, y - 0.66, z, 0.025, 0.06, 0.07, 0.015);
+  const iron = Math.min(straps, top, foot, corner, ring, mount);
+  const solid = Math.min(box, iron, lock);
+  const b = Math.max(solid, hollow);
   if (b < d) {
     d = b;
-    // (iron straps round the body near each end and at the middle)
-    const strap = Math.min(Math.abs(Math.abs(x) - 1.12), Math.abs(x)) < 0.09;
-    MAT.m = hollow > box ? 7 : strap ? 2 : 1;
+    MAT.m = hollow > solid ? 7 : lock < 0.004 && lock <= iron ? 8 : iron < 0.004 ? 2 : 1;
   }
-  // the lid: the bench's seat, slats along it
+  // the lid: a domed lid of oak staves on a skirt, lifted a crack; iron straps over its dome in line with the body's,
+  // an iron lip along its front edge
   const [lx, ly, lz] = lidLocal(x, y, z);
-  const lid = sdBox(lx, ly - LID_T * 0.5, lz + BD, BW + 0.05, LID_T * 0.5, BD + 0.06, 0.03);
-  if (lid < d) {
-    d = lid;
-    MAT.m = 3;
+  // (the mimic's dark flesh closing the crack at each end, just inside the end walls, up to the lid: nothing seen
+  // through the chest)
+  const cheek = Math.max(sdBox(Math.abs(x) - (BW - 0.14), y - (BH + 0.3), z, 0.03, 0.4, BD - 0.1, 0.01), ly + 0.01);
+  if (cheek < d) {
+    d = cheek;
+    MAT.m = 7;
   }
-  // the back: three slats on two iron posts, leaning back a little
-  const bz = z - BD - 0.06 - (y - BH) * 0.14;
-  for (let i = 0; i < 3; i++) {
-    const s = sdBox(x, y - (BH + 0.42 + i * 0.26), bz, BW, 0.09, 0.04, 0.025);
-    if (s < d) {
-      d = s;
-      MAT.m = 4;
-    }
-  }
-  // the cast-iron ends: a frame each side (a front leg, a tall back post carrying the back's slats, the arm across the
-  // top curling over at the front, a stretcher low down), the body's side showing between
-  for (const sx of SIDES) {
-    const ex = x - sx * (BW + 0.07);
-    const front = sdBox(ex, y - 0.78, z + BD + 0.04, 0.07, 0.78, 0.07, 0.03);
-    const by = y - (BH + 1.05) * 0.5;
-    const back = sdBox(ex, by, z - BD - 0.08 - (y - BH) * 0.14 * (y > BH ? 1 : 0), 0.07, (BH + 1.05) * 0.5, 0.06, 0.03);
-    const arm = sdBox(ex, y - 1.5, z - 0.02, 0.08, 0.05, BD + 0.14, 0.04);
-    const curl = Math.abs(Math.hypot(z + BD + 0.1, y - 1.42) - 0.09) - 0.035;
-    const curlD = Math.max(curl, Math.abs(ex) - 0.07);
-    const rail = sdBox(ex, y - 0.16, z, 0.05, 0.05, BD + 0.06, 0.02);
-    const e = Math.min(front, back, arm, curlD, rail);
-    if (e < d) {
-      d = e;
-      MAT.m = 5;
-    }
+  const lzc = lz + BD;
+  const ends = Math.abs(lx) - (BW + 0.03);
+  const lid = Math.max(lidProfile(ly, lzc, 0) - 0.01, ends);
+  const lstrap = Math.max(lidProfile(ly, lzc, 0.016) - 0.008, strapOff(lx) - STRAP_W, ends + 0.01);
+  const lip = Math.max(lidProfile(ly, lzc, 0.016) - 0.008, ly - LID_SK - 0.01, lzc + LID_A - 0.09, ends + 0.005);
+  const lidD = Math.min(lid, lstrap, lip);
+  if (lidD < d) {
+    d = lidD;
+    // (its underside, inside the skirt, is the mimic's palate: flesh, not wood or iron)
+    const palate = ly < 0.012 && Math.abs(lx) < BW - 0.07 && Math.abs(lzc) < LID_A - 0.08;
+    MAT.m = palate ? 7 : Math.min(lstrap, lip) < 0.004 ? 2 : 3;
   }
   return d;
 }
@@ -263,6 +298,17 @@ function leafAt(x: number, z: number): typeof LEAF {
 }
 
 /** A ray from the eye through screen (sx, sy): its colour (0…255) into out, the alpha returned (0: the sky behind). */
+/** The eye's own light inside the chest (it's the light, down in the crack just behind the front rim): how much of it
+ *  reaches p (falling off with distance, wrapped a little round the wet flesh) and its direction. */
+const EYE_W: V3 = [0, BH + 0.06, -BD + 0.26];
+function eyeLight(p: V3, n: V3): [number, V3] {
+  const lv: V3 = [EYE_W[0] - p[0], EYE_W[1] - p[1], EYE_W[2] - p[2]];
+  const dl = Math.hypot(lv[0], lv[1], lv[2]) || 1;
+  const l: V3 = [lv[0] / dl, lv[1] / dl, lv[2] / dl];
+  const wrap = sat((dot(n, l) + 0.35) / 1.35);
+  return [(wrap * 1.8) / (1 + (dl / 0.7) ** 2), l];
+}
+
 function traceAt(sx: number, sy: number, out: RGB): number {
   const a = (sx - CX) / FL;
   const b = -(sy - CY) / FL;
@@ -295,13 +341,18 @@ function traceAt(sx: number, sy: number, out: RGB): number {
   let alb: RGB;
   let ks = 0.1;
   let pw = 12;
-  if (m === 1 || m === 3 || m === 4) {
-    // oak planks: grain running along x, dark gaps between the planks, weathered pale on the edges
+  if (m === 1 || m === 3) {
+    // oak planks: grain running along x, dark gaps between the planks, weathered pale on the edges; the lid's staves run
+    // round its dome (its plank the angle round it), the body's planks are laid up its sides
     const along = p[0] * 3;
-    const across = m === 1 ? p[1] / 0.21 : m === 3 ? lidLocal(p[0], p[1], p[2])[2] / 0.22 : 0.5;
+    let across = p[1] / 0.2;
+    if (m === 3) {
+      const [, ly, lz] = lidLocal(p[0], p[1], p[2]);
+      across = 0.4 + (Math.atan2(Math.max(ly - LID_SK, 0) / LID_B, (lz + BD) / LID_A) / Math.PI) * 6;
+    }
     const plank = Math.floor(across);
     const f = across - plank;
-    const gap = m === 4 ? 1 : smooth(0, 0.06, f) * smooth(1, 0.94, f);
+    const gap = smooth(0, 0.06, f) * smooth(1, 0.94, f);
     // (long streaks of grain, its rings drawn out along the plank, a knot now and then)
     const gx = along * 0.22 + plank * 3.1;
     const ring = Math.sin((f * 5 + fbm(gx, plank * 2.3) * 6) * TAU * 0.5);
@@ -313,27 +364,77 @@ function traceAt(sx: number, sy: number, out: RGB): number {
     k = sat(k + 0.35 * smooth(0.06, 0.1, f) * smooth(0.16, 0.1, f) - 0.25 * smooth(0.86, 0.92, f) * smooth(0.95, 0.92, f));
     alb = [OAK[1][0] + (OAK[0][0] - OAK[1][0]) * k, OAK[1][1] + (OAK[0][1] - OAK[1][1]) * k, OAK[1][2] + (OAK[0][2] - OAK[1][2]) * k];
     alb = [alb[0] * (0.12 + 0.88 * gap), alb[1] * (0.12 + 0.88 * gap), alb[2] * (0.12 + 0.88 * gap)];
-    // (a nail head either side of each strap, in the middle of each plank)
-    const sxn = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
-    const nail = m === 1 && Math.abs(sxn - 0.15) < 0.022 && Math.abs(f - 0.5) < 0.1;
-    if (nail) alb = [40, 36, 40];
-    ks = nail ? 1.4 : 0.25;
-    pw = nail ? 50 : 20;
-  } else if (m === 2 || m === 5) {
-    // iron: dark, a little rust, rivets on the straps
+    // (the iron's dark shadow on the wood right beside it)
+    const nearIron = m === 1 ? Math.min(strapOff(p[0]) - STRAP_W, BH - 0.13 - p[1], p[1] - 0.12) : strapOff(p[0]) - STRAP_W;
+    const cs = 0.55 + 0.45 * smooth(0, 0.05, nearIron);
+    alb = [alb[0] * cs, alb[1] * cs, alb[2] * cs];
+    ks = 0.25;
+    pw = 20;
+  } else if (m === 2) {
+    // iron: dark, a little rust, its round-headed studs in rows (down the straps, along the bands, up the corners)
     const rust = fbm(p[0] * 9 + p[2] * 4, p[1] * 9) * 0.35;
     alb = [IRON[0] + 60 * rust, IRON[1] + 30 * rust, IRON[2] + 10 * rust];
-    const sx = Math.min(Math.abs(Math.abs(p[0]) - 1.12), Math.abs(p[0]));
-    const rv = m === 2 && Math.abs(((p[1] + 0.105) % 0.21) - 0.105) < 0.025 && sx < 0.03;
-    ks = rv ? 1.6 : 0.6;
-    pw = rv ? 60 : 30;
+    // (where a stud is: the nearest stud's middle in the iron's own run)
+    let su = 9;
+    if (p[1] > BH + 0.02 || p[2] > BD + 0.03) {
+      // the lid's straps: studs round the dome
+      const [, ly, lz] = lidLocal(p[0], p[1], p[2]);
+      const th = Math.atan2(Math.max(ly - LID_SK, 0) / LID_B, (lz + BD) / LID_A) * 2.8;
+      su = Math.hypot(strapOff(p[0]), (th - Math.round(th)) * 0.3);
+    } else if (strapOff(p[0]) < STRAP_W + 0.01 && p[1] > 0.12 && p[1] < BH - 0.13) {
+      su = Math.hypot(strapOff(p[0]), ((p[1] + 0.07) % 0.19) - 0.095);
+    } else if (p[1] > BH - 0.14 || p[1] < 0.13) {
+      // the bands: studs along their middles
+      const along = Math.abs(p[0]) > BW ? p[2] : p[0];
+      su = Math.hypot(p[1] > 0.5 ? p[1] - (BH - 0.065) : p[1] - 0.06, ((along + 10.05) % 0.2) - 0.1);
+    } else if (Math.abs(p[0]) > BW - 0.24) {
+      // the corner brackets: a row up each, on the front and on the end
+      const onEnd = Math.abs(p[0]) > BW;
+      su = Math.hypot(onEnd ? Math.abs(p[2]) - (BD - 0.07) : Math.abs(p[0]) - (BW - 0.07), ((p[1] + 0.07) % 0.19) - 0.095);
+    }
+    const stud = sat(1 - su / 0.024);
+    if (stud > 0) {
+      const sk = 0.7 + 0.9 * stud;
+      alb = [alb[0] * sk, alb[1] * sk, alb[2] * sk];
+    }
+    ks = stud > 0 ? 1.6 : 0.6;
+    pw = stud > 0 ? 60 : 30;
+  } else if (m === 8) {
+    // the lock plate: worn brass, its corners riveted, a keyhole in its middle (a round top, a slot under it)
+    const u = p[0];
+    const v = p[1] - LOCK_Y;
+    const wear = fbm(u * 14, v * 14);
+    alb = [150 + 60 * wear, 108 + 44 * wear, 40 + 20 * wear];
+    const rv = Math.hypot(Math.abs(u) - (LOCK_HW - 0.04), Math.abs(v) - (LOCK_HH - 0.04)) < 0.02;
+    const hole = Math.hypot(u, v - 0.035) < 0.034 || (Math.abs(u) < 0.012 + (0.035 - v) * 0.1 && v < 0.035 && v > -0.075);
+    const rimHole = !hole && (Math.hypot(u, v - 0.035) < 0.05 || (Math.abs(u) < 0.03 && v < 0.04 && v > -0.09));
+    if (hole) alb = [8, 6, 4];
+    else if (rimHole) alb = [alb[0] * 0.65, alb[1] * 0.6, alb[2] * 0.55];
+    if (rv) alb = [alb[0] * 1.2, alb[1] * 1.15, alb[2] * 1.1];
+    ks = hole ? 0 : rv ? 1.6 : 0.9;
+    pw = rv ? 60 : 24;
   } else if (m === 7) {
-    // the maw: the chest's inside, dark, lit only round the eye down in it
-    const dg = Math.hypot(p[0] * 0.6, p[1] - BH - 0.05, p[2] + BD - 0.25);
-    const gl = 1 / (1 + (dg / 0.32) ** 2);
-    out[0] = tone(12 + 130 * gl);
-    out[1] = tone(16 + 255 * gl);
-    out[2] = tone(10 + 70 * gl);
+    // the maw: the mimic's own flesh, not a lining. Deep plum-black, wet, ridged across like the roof of a mouth; the
+    // only light on it is the eye's, green, falling off fast with distance, with wet glints where it catches it; the
+    // deeper into the chest (back and down from the crack), the darker, until it's black
+    const ridge = p[0] * 15 + Math.sin(p[2] * 7 + p[1] * 4) * 1.6 + fbm(p[0] * 3 + 4, p[1] * 5 + p[2] * 5) * 6;
+    const fold = 0.5 + 0.5 * Math.sin(ridge);
+    // (the folds tilt the wet surface: a bump along the ridge's run)
+    const nb = norm3([n[0] + 0.45 * Math.cos(ridge), n[1] + 0.12 * (vnoise(p[0] * 30, p[2] * 30) - 0.5), n[2]]);
+    const mott = 0.75 + 0.5 * fbm(p[0] * 8 + p[2] * 6, p[1] * 8);
+    const fa: RGB = [(48 + 56 * fold) * mott, (10 + 14 * fold) * mott, (30 + 32 * fold) * mott];
+    const [li, ld] = eyeLight(p, nb);
+    const deep = sat((p[2] + BD - 0.1) / (2 * BD - 0.2)) * 0.55 + sat((BH - p[1]) / 0.25) * 0.45;
+    const lit = li * (1 - 0.8 * deep);
+    const vv = norm3([EYE_AT[0] - p[0], EYE_AT[1] - p[1], EYE_AT[2] - p[2]]);
+    const hh = norm3([ld[0] + vv[0], ld[1] + vv[1], ld[2] + vv[2]]);
+    // (wet: small glints on the folds' crests, here and there, never a sheet)
+    const beads = smooth(0.62, 0.8, vnoise(p[0] * 14 + 3, p[1] * 14 + p[2] * 14));
+    const wet = Math.max(0, dot(nb, hh)) ** 90 * lit * fold ** 4 * beads * 1.8;
+    const k = 0.1 * (1 - deep) + 0.95 * lit;
+    out[0] = tone(fa[0] * k + 6 * lit + 150 * wet * GLOW_COL[0]);
+    out[1] = tone(fa[1] * k + 40 * lit * GLOW_COL[1] + 255 * wet * GLOW_COL[1]);
+    out[2] = tone(fa[2] * k + 140 * wet * GLOW_COL[2]);
     return 1;
   } else {
     // the path: fallen leaves over gravel, each leaf a pointed oval with a midrib, curled a little, lying every way
@@ -373,9 +474,11 @@ function traceAt(sx: number, sy: number, out: RGB): number {
   const cspec = Math.max(0, dot(n, norm3([DUSK_L[0] + v[0], DUSK_L[1] + v[1], DUSK_L[2] + v[2]]))) ** pw * ks * 0.6 * ao;
   // the lit leaves' warm bounce up the chest's lower planks and the ends
   const bounce = m !== 6 ? sat(0.4 - n[1] * 0.6) * sat(1 - p[1] / 0.9) * 0.45 * ao : 0;
-  let r = alb[0] * (SKY[0] * sky + GLOW_COL[0] * key + RIM[0] * rim * 1.3 + 0.5 * cool + 0.8 * bounce) + 255 * (spec * GLOW_COL[0] + cspec * 0.55);
-  let g = alb[1] * (SKY[1] * sky + GLOW_COL[1] * key + RIM[1] * rim * 1.3 + 0.44 * cool + 0.62 * bounce) + 255 * (spec * GLOW_COL[1] + cspec * 0.5);
-  let bl = alb[2] * (SKY[2] * sky + GLOW_COL[2] * key + RIM[2] * rim * 1.3 + 0.8 * cool + 0.22 * bounce) + 255 * (spec * GLOW_COL[2] + cspec * 0.85);
+  // the eye's own light on the lid's underside over the crack (the wood and iron facing down into the chest)
+  const under = (m === 3 || m === 2) && p[1] > BH - 0.02 && n[1] < -0.1 ? eyeLight(p, n)[0] * sat(-n[1] * 2) * 1.4 : 0;
+  let r = alb[0] * (SKY[0] * sky + GLOW_COL[0] * (key + under) + RIM[0] * rim * 1.3 + 0.5 * cool + 0.8 * bounce) + 255 * (spec * GLOW_COL[0] + cspec * 0.55);
+  let g = alb[1] * (SKY[1] * sky + GLOW_COL[1] * (key + under) + RIM[1] * rim * 1.3 + 0.44 * cool + 0.62 * bounce) + 255 * (spec * GLOW_COL[1] + cspec * 0.5);
+  let bl = alb[2] * (SKY[2] * sky + GLOW_COL[2] * (key + under) + RIM[2] * rim * 1.3 + 0.8 * cool + 0.22 * bounce) + 255 * (spec * GLOW_COL[2] + cspec * 0.85);
   // the chest's contact shadow on the leaves: darker the nearer its foot
   if (m === 6) {
     const qx = Math.max(Math.abs(p[0]) - BW - 0.16, 0);
@@ -521,10 +624,94 @@ const HAZE_HEX = `#${HAZE.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 
 // ——— the eye and the teeth ———
 
-/** The crack on screen: its front edge's middle, under the lid's lip. */
-const LIP = proj(lidWorld(0.02, 0, -2 * BD - 0.06));
-const RIMTOP = proj([0.02, BH, -BD]);
-const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 2, rx: 78, ry: Math.max(23, (RIMTOP[1] - LIP[1]) * 0.66) };
+/** The crack on screen: the lid's lip (its front edge's underside) above, the inner edge of the body's front rim below,
+ *  between the box's inner walls: the opening the eye looks out of. The eye and the teeth are inside the chest, behind
+ *  it, so they're clipped to it (the lip and the rim in front of them, every frame). */
+const GAP_X = BW - 0.12;
+const GAP: [number, number][] = [
+  proj(lidWorld(-GAP_X, -0.004, -2 * BD - 0.04)),
+  proj(lidWorld(GAP_X, -0.004, -2 * BD - 0.04)),
+  proj([GAP_X, BH, -BD + 0.115]),
+  proj([-GAP_X, BH, -BD + 0.115]),
+];
+const LIP = proj(lidWorld(0, -0.004, -2 * BD - 0.04));
+const RIMTOP = proj([0, BH, -BD + 0.115]);
+/** The eye at rest fills the crack's middle, a dark margin of the maw above and below it. */
+const EYE = { x: (LIP[0] + RIMTOP[0]) / 2, y: (LIP[1] + RIMTOP[1]) / 2 + 1, rx: 78, ry: (RIMTOP[1] - LIP[1]) * 0.34 };
+
+/** Clip to the crack. */
+function clipGap(ctx: Ctx): void {
+  ctx.beginPath();
+  GAP.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip();
+}
+
+/** Clip to everything but the crack. */
+function clipOutsideGap(ctx: Ctx): void {
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  GAP.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip('evenodd');
+}
+
+/** The dark round the inside of the crack: the lid's shadow cast down over the eye from the lip (deep), a thinner one up
+ *  from the rim, and the dark at the crack's ends (drawn clipped to it). */
+function gapShade(ctx: Ctx, dim: number): void {
+  const band = (a: [number, number], b: [number, number], c: [number, number], depth: number, alpha: number) => {
+    // (a gradient across the edge a-b, into the crack towards c)
+    const mx = (a[0] + b[0]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const el = Math.hypot(ex, ey);
+    let nx = -ey / el;
+    let ny = ex / el;
+    if ((c[0] - mx) * nx + (c[1] - my) * ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const g = ctx.createLinearGradient(mx, my, mx + nx * depth, my + ny * depth);
+    g.addColorStop(0, rgba('#06020a', alpha));
+    g.addColorStop(0.45, rgba('#06020a', alpha * 0.45));
+    g.addColorStop(1, rgba('#06020a', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(EYE.x - 260, EYE.y - 80, 520, 160);
+  };
+  const c: [number, number] = [EYE.x, EYE.y];
+  band(GAP[0], GAP[1], c, 13, 0.92 * dim);
+  band(GAP[3], GAP[2], c, 6, 0.75 * dim);
+  // (the ends: the dark deepening towards the inner walls)
+  for (const s of [-1, 1]) {
+    const g = ctx.createLinearGradient(EYE.x + s * 100, 0, EYE.x + s * 175, 0);
+    g.addColorStop(0, rgba('#06020a', 0));
+    g.addColorStop(0.6, rgba('#06020a', 0.75 * dim));
+    g.addColorStop(1, rgba('#06020a', 0.95 * dim));
+    ctx.fillStyle = g;
+    ctx.fillRect(s < 0 ? EYE.x - 260 : EYE.x + 95, EYE.y - 80, 165, 160);
+  }
+}
+
+/** Everything in the crack, clipped to it: the wet glints on the flesh, the eye (as `eye`), the spit, the teeth, the
+ *  lid's shadow over them, the eye's own glow. Live (`live`), only inside the eye's almond as it is now, which it paints whole (the still's crack is left as it
+ *  is round it, so nothing in it is drawn twice: at the beat's edges the live eye is the still's to the pixel). */
+function mouth(ctx: Ctx, open = 1, shut = 0, flare = 0, live = false, look: readonly [number, number] = [0, 0]): void {
+  ctx.save();
+  clipGap(ctx);
+  if (live) {
+    almond(ctx, EYE.x, EYE.y, EYE.rx * (1 + (open - 1) * 0.5), EYE.ry * open);
+    ctx.clip();
+  }
+  // (the glints are on the flesh, behind the eye; the spit hangs between the jaws, in front of it)
+  glints(ctx);
+  eye(ctx, open, shut, flare, look);
+  strands(ctx);
+  teeth(ctx);
+  gapShade(ctx, 1);
+  glowAt(ctx, EYE.x, EYE.y, 64, '#c8ff70', 0.16 * (1 - shut), 0.6);
+  ctx.restore();
+}
 
 /** The almond of the eye at (x, y), half-width rx, its lids' curves bowing about ry*1.1 above and ry*0.9 below. */
 function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
@@ -538,8 +725,11 @@ function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
 /** The eye: a wet almond, its white veined and shaded as a ball, a big lime iris with fibres and a dark limbal ring, a
  *  slit pupil (narrowing as it flares), glints and the leaves' warm reflection; fleshy lids round it, the upper lid's
  *  shadow on it. `shut` brings the upper lid down over it (0 open … 1 shut), `open` scales it (the second look, wider). */
-function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
+function eye(ctx: Ctx, open = 1, shut = 0, flare = 0, look: readonly [number, number] = [0, 0]): void {
   const { x, y } = EYE;
+  // (where it's looking: the iris, the slit and the cornea's glints move together across the white)
+  const ix = x + look[0];
+  const iy = y + look[1];
   const rx = EYE.rx * (1 + (open - 1) * 0.5);
   const ry = EYE.ry * open;
   ctx.save();
@@ -548,8 +738,8 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ctx.translate(x, y);
   ctx.scale(1, (ry * 1.5) / (rx * 1.1));
   const sk = ctx.createRadialGradient(0, 0, rx * 0.5, 0, 0, rx * 1.1);
-  sk.addColorStop(0, rgba('#141a08', 0.7));
-  sk.addColorStop(1, rgba('#141a08', 0));
+  sk.addColorStop(0, rgba('#12040c', 0.7));
+  sk.addColorStop(1, rgba('#12040c', 0));
   ctx.fillStyle = sk;
   ctx.beginPath();
   ctx.arc(0, 0, rx * 1.1, 0, TAU);
@@ -577,9 +767,9 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
     ctx.quadraticCurveTo(mx, y0 + (hash(i, 64) - 0.5) * ry, x + side * rx * (0.3 + hash(i, 65) * 0.12), y0 + (hash(i, 66) - 0.5) * ry * 0.8);
     ctx.stroke();
   }
-  // the iris and the slit, looking straight at us
+  // the iris and the slit, looking straight at us (still), or glancing about (live: `look`)
   const ir = ry * 1.2;
-  const ig = ctx.createRadialGradient(x - ir * 0.15, y - ir * 0.2, 1, x, y, ir);
+  const ig = ctx.createRadialGradient(ix - ir * 0.15, iy - ir * 0.2, 1, ix, iy, ir);
   ig.addColorStop(0, '#fbffb0');
   ig.addColorStop(0.3, '#d8ff58');
   ig.addColorStop(0.62, '#7acc22');
@@ -587,7 +777,7 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ig.addColorStop(1, '#0e2a04');
   ctx.fillStyle = ig;
   ctx.beginPath();
-  ctx.arc(x, y, ir, 0, TAU);
+  ctx.arc(ix, iy, ir, 0, TAU);
   ctx.fill();
   // (the fibres, dark and light alternately: one path for each)
   for (const odd of [1, 0]) {
@@ -597,28 +787,28 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
     for (let i = odd; i < 40; i += 2) {
       const an = (i / 40) * TAU + hash(i, 70) * 0.1;
       const r0 = ir * (0.3 + hash(i, 71) * 0.1);
-      ctx.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0);
-      ctx.lineTo(x + Math.cos(an + 0.08) * ir * 0.93, y + Math.sin(an + 0.08) * ir * 0.93);
+      ctx.moveTo(ix + Math.cos(an) * r0, iy + Math.sin(an) * r0);
+      ctx.lineTo(ix + Math.cos(an + 0.08) * ir * 0.93, iy + Math.sin(an + 0.08) * ir * 0.93);
     }
     ctx.stroke();
   }
   ctx.strokeStyle = rgba('#e8ff90', 0.45);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(x, y, ir * 0.42, 0, TAU);
+  ctx.arc(ix, iy, ir * 0.42, 0, TAU);
   ctx.stroke();
   ctx.strokeStyle = rgba('#081a02', 0.8);
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(x, y, ir - 1, 0, TAU);
+  ctx.arc(ix, iy, ir - 1, 0, TAU);
   ctx.stroke();
   const pw = ir * 0.17 * (1 - flare * 0.45);
-  const pg = ctx.createRadialGradient(x, y, 0, x, y, ir * 0.85);
+  const pg = ctx.createRadialGradient(ix, iy, 0, ix, iy, ir * 0.85);
   pg.addColorStop(0, '#000000');
   pg.addColorStop(1, '#0a1a04');
   ctx.fillStyle = pg;
   ctx.beginPath();
-  ctx.ellipse(x, y, pw, ir * 0.86, 0, 0, TAU);
+  ctx.ellipse(ix, iy, pw, ir * 0.86, 0, 0, TAU);
   ctx.fill();
   // wet: a soft sheen, a hard glint, a second glint, the leaves' warm light along the bottom
   ctx.fillStyle = rgba('#ffffff', 0.22);
@@ -627,10 +817,10 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.96)';
   ctx.beginPath();
-  ctx.ellipse(x - ir * 0.38, y - ir * 0.42, ir * 0.17, ir * 0.11, -0.4, 0, TAU);
+  ctx.ellipse(ix - ir * 0.38, iy - ir * 0.42, ir * 0.17, ir * 0.11, -0.4, 0, TAU);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x + ir * 0.3, y + ir * 0.32, ir * 0.05, 0, TAU);
+  ctx.arc(ix + ir * 0.3, iy + ir * 0.32, ir * 0.05, 0, TAU);
   ctx.fill();
   ctx.strokeStyle = rgba('#e8902a', 0.35);
   ctx.lineWidth = 2;
@@ -647,8 +837,8 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   if (shut > 0) {
     const e = y - ry * 1.5 + ry * 2.7 * shut;
     const lg = ctx.createLinearGradient(0, y - ry * 1.5, 0, e);
-    lg.addColorStop(0, '#20240c');
-    lg.addColorStop(1, '#4a5220');
+    lg.addColorStop(0, '#1c0812');
+    lg.addColorStop(1, '#4a2a26');
     ctx.fillStyle = lg;
     ctx.beginPath();
     ctx.moveTo(x - rx - 2, y - ry * 2);
@@ -657,7 +847,14 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
     ctx.quadraticCurveTo(x, e + ry * 0.4 * shut, x - rx - 2, y + ry * 0.1);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#080a03';
+    // (a crease above the lid's edge, as it comes down)
+    ctx.strokeStyle = rgba('#12040c', 0.6 * shut);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + rx * 0.75, y - ry * 0.35);
+    ctx.quadraticCurveTo(x, e + ry * 0.4 * shut - ry * 0.75, x - rx * 0.75, y - ry * 0.3);
+    ctx.stroke();
+    ctx.strokeStyle = '#0a0306';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(x + rx + 2, y);
@@ -667,7 +864,7 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ctx.restore();
   // the lids' rims: dark flesh, a wet line along the lower lid
   almond(ctx, x, y, rx, ry);
-  ctx.strokeStyle = '#0e1406';
+  ctx.strokeStyle = '#16060f';
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.strokeStyle = rgba('#c8e890', 0.4);
@@ -679,13 +876,74 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ctx.restore();
 }
 
-/** The teeth along the lid's lip (fangs down) and the body's rim (pegs up), bone lit green from the maw, a dark gum
- *  behind each row; a couple of long fangs near the corners, each tooth curved and shaded on one side. */
+/** Where the teeth are rooted, u 0…1 along the crack: just inside it, under the lid behind its lip and on the front
+ *  wall's top behind the rim's edge. */
+const lipAt = (u: number): [number, number] => proj(lidWorld(-GAP_X * 0.96 + u * GAP_X * 1.92, 0, -2 * BD + 0.02));
+const rimAt = (u: number): [number, number] => proj([-GAP_X * 0.96 + u * GAP_X * 1.92, BH, -BD + 0.13]);
+
+/** Strings of spit between the jaws, out past the eye on each side (never inside the widest almond): a thin wet thread
+ *  sagging from gum to gum, a bead on it, catching the eye's light faintly. */
+const STRANDS: [number, number, number][] = [
+  [0.1, 0.13, 0.55],
+  [0.9, 0.88, 0.45],
+];
+function strands(ctx: Ctx): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [ua, ub, t] of STRANDS) {
+    const [x0, y0] = lipAt(ua);
+    const [x1, y1] = rimAt(ub);
+    const lit = 1 / (1 + (((x0 + x1) / 2 - EYE.x) / 110) ** 2);
+    // (it sags towards the eye's side a little, thinning where it stretches)
+    const cx = (x0 + x1) / 2 + (EYE.x > x0 ? 3 : -3);
+    const cy = y0 + (y1 - y0) * 0.7;
+    ctx.strokeStyle = rgba('#2a0a1a', 0.85);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx, cy, x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#d8ff9a', 0.25 + 0.5 * lit);
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    // (the bead: where it hangs heaviest)
+    const bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+    const by = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+    ctx.fillStyle = rgba('#3a1028', 0.9);
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 1.3, 1.7, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#efffc8', 0.4 + 0.5 * lit);
+    ctx.beginPath();
+    ctx.arc(bx - 0.4, by - 0.5, 0.55, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Wet glints on the flesh round the eye: little highlights where its light catches the spit on the folds. */
+function glints(ctx: Ctx): void {
+  ctx.save();
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = EYE.x + side * (EYE.rx + 6 + hash(i, 41) * 50);
+    const y = EYE.y + (hash(i, 42) - 0.5) * EYE.ry * 3.2;
+    const lit = 1 / (1 + ((x - EYE.x) / 110) ** 2);
+    ctx.fillStyle = rgba('#e4ffb8', 0.25 + 0.55 * lit);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 1.1 + hash(i, 43) * 1.4, 0.55, (hash(i, 44) - 0.5) * 0.6, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The teeth along the lid's lip (fangs down) and the body's rim (pegs up), bone lit green by the eye (falling into the
+ *  dark towards the crack's ends), a dark gum behind each row; a couple of long fangs near the corners, each tooth curved and shaded on one side. */
 function teeth(ctx: Ctx): void {
   const row = (at: (u: number) => [number, number], down: boolean, n: number, len: number) => {
     const s = down ? 1 : -1;
     // the gum
-    ctx.strokeStyle = '#2a0c0a';
+    ctx.strokeStyle = '#300a18';
     ctx.lineWidth = 4;
     ctx.beginPath();
     for (let i = 0; i <= 20; i++) {
@@ -723,30 +981,49 @@ function teeth(ctx: Ctx): void {
       rg.addColorStop(0.4, rgba('#2a1a08', 0));
       ctx.fillStyle = rg;
       ctx.fill();
-      ctx.strokeStyle = rgba('#141c08', 0.7);
+      // (lit by the eye: bright beside it, falling into the dark towards the crack's ends)
+      const dark = 1 - 1 / (1 + ((mx - EYE.x) / 105) ** 2);
+      ctx.fillStyle = rgba('#14060e', 0.78 * dark);
+      ctx.fill();
+      ctx.strokeStyle = rgba('#140810', 0.7);
       ctx.lineWidth = 0.7;
       ctx.stroke();
     }
   };
-  const lipAt = (u: number): [number, number] => proj(lidWorld(-BW * 0.92 + u * BW * 1.84, 0, -2 * BD - 0.02));
-  const rimAt = (u: number): [number, number] => proj([-BW * 0.92 + u * BW * 1.84, BH + 0.005, -BD + 0.02]);
-  row(lipAt, true, 12, 11);
-  row(rimAt, false, 12, 8);
+  row(lipAt, true, 11, 9);
+  row(rimAt, false, 11, 6);
 }
 
 function world(ctx: Ctx): void {
   dusk(ctx);
   traced(ctx);
   L.surround(ctx, 0.6);
-  // the crack's glow: a band of light out from under the lid, and its spill on the leaves
+  // the crack's glow: a band of light out from under the lid, and its spill on the leaves (on the chest and the park
+  // round the crack, not in it: inside, the eye lights the flesh itself, traced)
+  ctx.save();
+  clipOutsideGap(ctx);
   glowAt(ctx, EYE.x, EYE.y, 170, '#9aff40', 0.3, 0.45);
   glowAt(ctx, EYE.x, EYE.y + 110, 200, '#7adf30', 0.14, 0.3);
-  eye(ctx);
-  teeth(ctx);
-  glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22, 0.6);
-  // a few leaves still coming down through the light
-  for (const [x, y, sz, a, c] of FALLING) fallingLeaf(ctx, x, y, sz, a, c);
+  ctx.restore();
+  mouth(ctx);
+  // the lid's lip lit from the crack: a thin lime edge along its underside, parting it from the dark inside
+  ctx.save();
+  ctx.lineCap = 'round';
+  const lg = ctx.createLinearGradient(GAP[0][0], 0, GAP[1][0], 0);
+  lg.addColorStop(0, rgba('#c8ff70', 0.15));
+  lg.addColorStop(0.5, rgba('#d8ff90', 0.6));
+  lg.addColorStop(1, rgba('#c8ff70', 0.15));
+  ctx.strokeStyle = lg;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(GAP[0][0] + 6, GAP[0][1] - 0.8);
+  ctx.lineTo(GAP[1][0] - 6, GAP[1][1] - 0.8);
+  ctx.stroke();
+  ctx.restore();
 }
+
+/** The leaves in the air at the still's moment (a still-only sprite: live, the ambient's leaves fall instead). */
+const FALLING_BOX = { x: 120, y: 0, w: 400, h: 215 };
 
 /** Leaves in the air: where, how big, their turn, their colour. */
 const FALLING: [number, number, number, number, string][] = [
@@ -756,10 +1033,11 @@ const FALLING: [number, number, number, number, string][] = [
 ];
 
 /** A falling leaf: a pointed oval, lit on the side towards the eye, its midrib dark. */
-function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col: string): void {
+function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col: string, flip = 1): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);
+  if (flip !== 1) ctx.scale(1, flip);
   ctx.beginPath();
   ctx.moveTo(-sz, 0);
   ctx.quadraticCurveTo(0, -sz * 0.55, sz, 0);
@@ -779,6 +1057,168 @@ function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col:
   ctx.restore();
 }
 
+// ——— live: leaves falling through the light (the ambient) ———
+
+/** The blink's shut (0 open … 1 shut) and the second look's widening at the beat's progress u (-1: at rest). */
+const shutAt = (u: number): number => (u < 0.04 ? 0 : u < 0.14 ? smooth(0.04, 0.14, u) : u < 0.3 ? 1 : 1 - smooth(0.3, 0.4, u));
+const wideAt = (u: number): number => (u < 0.36 ? 0 : bump((u - 0.36) / 0.64, 0.22));
+
+/** The mimic alive between its blinks (the ambient's, a function of the loop's phase p): the eye glancing about, a slow
+ *  look to one side and over to the other with a dwell at each, dropping back to us for the second look; and its breath,
+ *  two a loop, the eye's lids parting a little wider as it breathes in (never narrower than the still's), the crack's
+ *  light swelling with it and the mist puffing out as it breathes out. */
+const sgnPow = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e;
+const lookAt = (p: number, wide: number): [number, number] => [
+  20 * sgnPow(Math.sin(TAU * (p - 0.44)), 0.55) * (1 - wide),
+  1.6 * Math.sin(TAU * 2 * p + 0.6) * (1 - wide),
+];
+/** The breath at p: 0 out … 1 in. */
+const breathAt = (p: number): number => 0.5 - 0.5 * Math.cos(TAU * 2 * p);
+/** The eye's opening for a breath (1 the still's: the lids only ever part wider). */
+const breathOpen = (b: number): number => 1 + 0.14 * b;
+/** This frame's look and breath, set by the ambient (drawn first each frame) for the beat's own eye. */
+const now = { look: [0, 0] as [number, number], open: 1 };
+
+/** The falling leaves' colours: the path's autumn reds and golds, a little dusk-dimmed (they aren't graded as the still is). */
+const LEAF_FALL = ['#b8742a', '#a8461c', '#c08c34', '#8c3418', '#b05a22'];
+
+/** The ambient: the mist out of the crack (mist), and leaves coming down through the dusk all loop, a function of its
+ *  phase p: each leaf crosses the card top to bottom a whole number of times a loop (it comes round off the card, above
+ *  and below it), drifting with the breeze, swaying and
+ *  tumbling in whole cycles; lit lime as it passes the mouth's light, dimmed while the eye is shut, flaring with the
+ *  second look. */
+function leavesAmbient(k: CardLive): RareAmbient {
+  const n = k.calm ? 4 : 11;
+  const ls = Array.from({ length: n }, (_, i) => ({
+    x0: 20 + hash(i, 91) * 470,
+    f0: (i + hash(i, 92) * 0.6) / n,
+    c: hash(i, 99) < 0.3 ? 2 : 1,
+    sz: 4.5 + hash(i, 93) * 4,
+    sway: 1 + Math.floor(hash(i, 94) * 2),
+    amp: 10 + hash(i, 95) * 16,
+    ph: hash(i, 96) * TAU,
+    spin: 3 + Math.floor(hash(i, 97) * 3),
+    turn: (hash(i, 98) - 0.5) * 3,
+    col: LEAF_FALL[i % LEAF_FALL.length],
+  }));
+  return {
+    draw(ctx, p, u) {
+      const shut = u < 0 ? 0 : shutAt(u);
+      const wide = u < 0 ? 0 : wideAt(u);
+      const b = breathAt(p);
+      now.look = lookAt(p, wide);
+      now.open = breathOpen(b);
+      // the crack's light breathing (outside the crack, as the still's glow), and the eye alive in it: glancing about,
+      // its lids parting as it breathes in (the beat draws its own eye while it blinks and looks again)
+      ctx.save();
+      clipOutsideGap(ctx);
+      glowFast(ctx, EYE.x, EYE.y + 6, 150, '#9aff40', (0.04 + 0.14 * b) * (1 - shut * 0.8));
+      ctx.restore();
+      if (shut <= 0.01 && wide <= 0.01) mouth(ctx, now.open, 0, 0, true, now.look);
+      mist(ctx, k.calm ? WISPS_CALM : WISPS, p, shut, wide, 1 - b);
+      for (const l of ls) {
+        // (from just above the card to just below it: where it comes round, it's off the card)
+        const f = (l.f0 + l.c * p) % 1;
+        const y = -18 + f * (H + 36);
+        const x = l.x0 + f * 70 + Math.sin(TAU * l.sway * p + l.ph) * l.amp;
+        const a = l.turn + Math.sin(TAU * l.spin * p + l.ph) * 0.9;
+        // (tumbling: its face turns to edge-on and over, never quite flat to nothing)
+        const c = Math.cos(TAU * l.spin * p + l.ph * 1.7);
+        const flip = Math.sign(c || 1) * Math.max(0.22, Math.abs(c));
+        fallingLeaf(ctx, x, y, l.sz, a, l.col, flip);
+        // the mouth's light on it, near the eye
+        const dx = x - EYE.x;
+        const dy = y - EYE.y;
+        const lit = Math.exp(-(dx * dx + dy * dy) / (2 * 140 * 140)) * (1 - shut * 0.85) * (1 + wide * 1.2);
+        if (lit > 0.02) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.min(1, lit * 0.55);
+          ctx.translate(x, y);
+          ctx.rotate(a);
+          ctx.scale(1, flip);
+          ctx.fillStyle = '#6ac828';
+          ctx.beginPath();
+          ctx.moveTo(-l.sz, 0);
+          ctx.quadraticCurveTo(0, -l.sz * 0.55, l.sz, 0);
+          ctx.quadraticCurveTo(0, l.sz * 0.55, -l.sz, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    },
+  };
+}
+
+/** The mist out of the crack: wisps of the mimic's breath, lit green by the eye, curling up out from under the lid's lip
+ *  and drifting up and away over the lid, a function of the loop's phase p (each rises a whole number of times a loop,
+ *  born and gone at nothing, so the loop point is seamless); it swells with the second look and thins while the eye is
+ *  shut. Never in the crack itself (it's drawn outside it: the eye is redrawn there in the beat). */
+interface Wisp {
+  x0: number;
+  f0: number;
+  c: number;
+  rise: number;
+  drift: number;
+  curl: number;
+  ph: number;
+  a: number;
+}
+const wisps = (n: number): Wisp[] =>
+  Array.from({ length: n }, (_, i) => ({
+    x0: EYE.x - 125 + ((i + hash(i, 81) * 0.7) / n) * 250,
+    f0: hash(i, 82),
+    c: hash(i, 83) < 0.45 ? 2 : 1,
+    rise: 55 + hash(i, 84) * 45,
+    drift: (hash(i, 85) - 0.35) * 40,
+    curl: 10 + hash(i, 86) * 10,
+    ph: hash(i, 87) * TAU,
+    a: 0.6 + hash(i, 88) * 0.4,
+  }));
+const WISPS = wisps(8);
+const WISPS_CALM = wisps(4);
+
+/** The lip's underside edge on screen at x (where the mist comes out). */
+function lipY(x: number): number {
+  const [ax, ay] = GAP[0];
+  const [bx, by] = GAP[1];
+  return ay + ((by - ay) * (x - ax)) / (bx - ax);
+}
+
+function mist(ctx: Ctx, ws: Wisp[], p: number, shut: number, wide: number, out = 0.5): void {
+  // (out: the breath going out, 0…1, puffing the mist; the still's is half)
+  const k = (1 - 0.6 * shut) * (1 + 1.4 * wide) * (0.7 + 0.6 * out);
+  ctx.save();
+  clipOutsideGap(ctx);
+  // a low haze of it pooling along the lip, breathing (whole cycles a loop)
+  for (let i = 0; i < 5; i++) {
+    const x = EYE.x - 120 + i * 60 + Math.sin(TAU * p + i * 1.3) * 10;
+    const br = 0.75 + 0.25 * Math.sin(TAU * (p + i * 0.21));
+    glowFast(ctx, x, lipY(x) - 5, 34, '#a8f060', 0.07 * br * k * (0.5 + 0.5 / (1 + ((x - EYE.x) / 120) ** 2)));
+  }
+  for (const w of ws) {
+    const f = (w.f0 + w.c * p) % 1;
+    // (in at nothing, out at nothing: a soft rise and a long fade as it thins)
+    const life = Math.sin(Math.PI * f) ** 1.3 * (1 - f * 0.4);
+    if (life < 0.01) continue;
+    // (lit by the eye: brighter near it)
+    const lit = 0.45 + 0.55 / (1 + ((w.x0 - EYE.x) / 120) ** 2);
+    const a = 0.26 * w.a * life * lit * k;
+    // a wisp: a thin ribbon of soft puffs from where it's got to back down towards the lip, curling as it goes (the
+    // curl travels up it), thinning and spreading as it rises
+    const top = w.rise * f * (1 + wide * 0.25);
+    const len = Math.min(top, 16 + 26 * f);
+    for (let j = 0; j < 6; j++) {
+      const s = j / 5;
+      const h = top - len * s;
+      const q = h / w.rise;
+      const x = w.x0 + w.drift * q + Math.sin(w.ph + h * 0.09 - TAU * w.c * p) * w.curl * (0.25 + q);
+      glowFast(ctx, x, lipY(w.x0) + 2 - h, 6 + 16 * q, '#a8f060', a * (1 - s * 0.6) * (0.5 + 0.5 * (1 - q)));
+    }
+  }
+  ctx.restore();
+}
+
 /** The one light: the eye and the crack's glow, lime green; the dusk a deep violet, the shade a cool violet. */
 const L = keyLight({ x: EYE.x, y: EYE.y, col: '#a8ff48', reach: 270, dark: '#0a0618', fill: '#3a2e6a', hot: '#f4ffd8', rimCol: '#d8ffa0' });
 
@@ -790,6 +1230,18 @@ export const SECONDLOOK_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // a few leaves still coming down through the light, and the mist out of the crack as it is at the loop's start
+    // (the still's; live the leaves fall and the mist rises: leavesAmbient)
+    {
+      id: 'falling',
+      motion: 'sprite',
+      stillOnly: true,
+      box: FALLING_BOX,
+      draw(ctx) {
+        mist(ctx, WISPS, 0, 0, 0);
+        FALLING.forEach(([x, y, sz, a, c]) => fallingLeaf(ctx, x, y, sz, a, c));
+      },
+    },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.15 }),
@@ -808,8 +1260,8 @@ registerCardScene(
         draw(ctx, u) {
           // the blink: the lid comes down (u 0.04…0.14), stays shut, lifts (u 0.3…0.4), the light dying while it's shut;
           // then the second look: the eye opens wider, its slit narrowing, and the light flares out over the leaves
-          const shut = u < 0.04 ? 0 : u < 0.14 ? smooth(0.04, 0.14, u) : u < 0.3 ? 1 : 1 - smooth(0.3, 0.4, u);
-          const wide = u < 0.36 ? 0 : bump((u - 0.36) / 0.64, 0.22);
+          const shut = shutAt(u);
+          const wide = wideAt(u);
           if (shut > 0.01) {
             ctx.save();
             ctx.globalAlpha = 0.5 * shut;
@@ -822,18 +1274,17 @@ registerCardScene(
           }
           if (shut > 0.01 || wide > 0.01) {
             // (the eye over the still's, then the fangs and the glow back over it, as in the still)
-            eye(ctx, 1 + wide * 0.45, shut, wide);
-            teeth(ctx);
-            glowAt(ctx, EYE.x, EYE.y, 70, '#c8ff70', 0.22 * (1 - shut), 0.6);
+            mouth(ctx, (1 + wide * 0.45) * now.open, shut, wide, true, now.look);
           }
           if (wide > 0.01) {
             glowFast(ctx, EYE.x, EYE.y, 130, '#b8ff50', 0.4 * wide);
-            glowFast(ctx, EYE.x - 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
-            glowFast(ctx, EYE.x + 120, EYE.y, 60, '#e8ffb0', 0.25 * wide);
+            glowFast(ctx, EYE.x - 70, EYE.y, 45, '#e8ffb0', 0.22 * wide);
+            glowFast(ctx, EYE.x + 70, EYE.y, 45, '#e8ffb0', 0.22 * wide);
             glowFast(ctx, EYE.x, EYE.y + 130, 190, '#8aef40', 0.28 * wide);
           }
         },
       };
     },
+    ambient: leavesAmbient,
   }),
 );

@@ -699,9 +699,12 @@ function filmFrame(x: Ctx, P: Parts, ft: number, t: number): void {
   }
 }
 
-/** The film's look over a frame: grain, a scratch or two, the gate's soft dark corners, the flicker. */
-function filmLook(x: Ctx, P: Parts, frame: number, stuck: boolean): void {
+/** The film's look over a frame: grain, a scratch or two, the gate's soft dark corners, the flicker (`flick`: the
+ *  projector's frame, which goes on turning while the film's stuck in the gate: the lamp still flickers through the
+ *  shutter and the frame line's shadow still trembles; the frame itself, its grain and its scratch, held). */
+function filmLook(x: Ctx, P: Parts, frame: number, stuck: boolean, flick = frame): void {
   const h = hash(frame);
+  const hf = hash(flick);
   const ox = Math.floor(h * 96);
   const oy = Math.floor(hash(frame + 3) * 96);
   x.save();
@@ -717,7 +720,7 @@ function filmLook(x: Ctx, P: Parts, frame: number, stuck: boolean): void {
     x.lineTo(SCR.w * 0.635, SCR.h);
     x.stroke();
     x.fillStyle = rgba('#000000', 0.7);
-    x.fillRect(0, 0, SCR.w, 3 + h * 3);
+    x.fillRect(0, 0, SCR.w, 3 + hf * 3);
   } else {
     for (let j = 0; j < 2; j++) {
       if (hash(frame * 3 + j) < 0.45) continue;
@@ -736,9 +739,34 @@ function filmLook(x: Ctx, P: Parts, frame: number, stuck: boolean): void {
   x.fillStyle = vg;
   x.fillRect(0, 0, SCR.w, SCR.h);
   // the flicker: the lamp through the shutter, a frame brighter or darker
-  x.fillStyle = rgba(h < 0.5 ? '#000000' : '#ffffff', 0.05 + h * 0.04);
+  x.fillStyle = rgba(hf < 0.5 ? '#000000' : '#ffffff', 0.05 + hf * 0.04);
   x.fillRect(0, 0, SCR.w, SCR.h);
   x.restore();
+}
+
+/** Before it burns through (live): the held frame browning in the lamp's heat where the holes will open, a scorch
+ *  spreading and darkening, breathing with the flicker, handing over to the burn's own scorch as it starts. */
+function scorch(x: Ctx, t: number): void {
+  const k = sstep(T.stick + 0.05, T.stick + 0.45, t) * (1 - sstep(T.burn0 + 0.05, T.burn0 + 0.45, t));
+  if (k <= 0.01) return;
+  const grow = sstep(T.stick + 0.05, T.burn0 + 0.3, t);
+  for (const [hx, hy, delay] of [
+    [SCR.w * 0.3, SCR.h * 0.36, 0],
+    [SCR.w * 0.74, SCR.h * 0.58, 0.3],
+  ] as const) {
+    const g2 = sat(grow - delay);
+    if (g2 <= 0) continue;
+    const rr = 8 + g2 * 26;
+    const wob = 1 + 0.08 * Math.sin(t * 23 + hx);
+    const g = x.createRadialGradient(hx, hy, 0, hx, hy, rr * wob);
+    g.addColorStop(0, rgba('#6a3a14', 0.8 * k * Math.sqrt(g2)));
+    g.addColorStop(0.45, rgba('#8a5a28', 0.5 * k * Math.sqrt(g2)));
+    g.addColorStop(1, rgba('#8a5a28', 0));
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(hx, hy, rr * wob, 0, TAU);
+    x.fill();
+  }
 }
 
 /** The burn: the stuck frame blistering in the lamp's heat. Two holes bubbling open and joining, each a white-hot
@@ -802,12 +830,15 @@ function burn(x: Ctx, t: number): number {
 
 /** The screen at t: the film running, stuck (the held frame, then burning), the jolt of the kick and the roll as it
  *  runs on. Returns how bright it is and how amber (for its light on the hall). */
-function screen(ctx: Ctx, P: Parts, t: number): { bright: number; amber: number } {
+function screen(ctx: Ctx, P: Parts, t: number, live = false): { bright: number; amber: number } {
   const ft = filmT(t);
   const stuck = t >= T.stick && t < T.kick + 0.05;
   // (24 frames a second, counted round the film's own loop so the frame at the wrap is the one it started on; each
   // frame centred on its moment, half a frame either side, so the loop point falls mid-frame, not on a change of grain)
   const frame = stuck ? Math.floor(T.stick * 24) : Math.floor(ft * 24 + 0.5) % Math.round((LOOP - 3) * 24);
+  // (live, the projector runs on while the film's stuck: its own frame count, 24 a second round the loop; the still keeps
+  // the held frame's)
+  const flick = stuck && live ? 1000 + (Math.floor(t * 24 + 0.5) % (LOOP * 24)) : frame;
   ctx.save();
   ctx.beginPath();
   ctx.rect(SCR.x, SCR.y, SCR.w, SCR.h);
@@ -823,8 +854,11 @@ function screen(ctx: Ctx, P: Parts, t: number): { bright: number; amber: number 
     ctx.save();
     ctx.translate(0, dy);
     if (held) {
+      // (the held frame weaving a hair in the gate as the claw snatches at it)
+      if (flick !== frame) ctx.translate((hash(flick * 1.7) - 0.5) * 2, (hash(flick * 2.3) - 0.5) * 1.6);
       filmFrame(ctx, P, T.stick, T.stick);
-      filmLook(ctx, P, frame, true);
+      filmLook(ctx, P, frame, true, flick);
+      if (live) scorch(ctx, t);
       amber = burn(ctx, Math.min(t, T.kick));
     } else {
       // (the running film shows the peel only on its way down, before it sticks; after the roll it's moved on)
@@ -842,8 +876,9 @@ function screen(ctx: Ctx, P: Parts, t: number): { bright: number; amber: number 
     ctx.fillRect(0, (1 - roll) * (SCR.h + 8) - 8, SCR.w, 8);
   }
   ctx.restore();
-  const h = hash(frame);
-  return { bright: 0.93 + h * 0.07 - (stuck ? 0.05 : 0), amber: amber * (t < T.kick ? 1 : 0) };
+  const h = hash(flick);
+  // (the burning frame's amber light leaves with it as it rolls away, not at the kick's thump)
+  return { bright: 0.93 + h * 0.07 - (stuck ? 0.05 : 0), amber: amber * (t < T.kick ? 1 : 1 - roll) };
 }
 
 /** The projector's beam: from the booth behind and above us to the screen, smoke drifting through it (lit where it's
@@ -914,13 +949,16 @@ function hallLight(ctx: Ctx, bright: number, amber: number): void {
   ctx.restore();
 }
 
-function scene(ctx: Ctx, t: number): void {
+function scene(ctx: Ctx, t: number, live = false): void {
   const P = partsAt();
-  const s = screen(ctx, P, t);
+  const s = screen(ctx, P, t, live);
   // the screen's glow spilling onto its frame and the curtains
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glowFast(ctx, W / 2, SCR.y + SCR.h / 2, 230, s.amber > 0.05 ? '#ff9a40' : '#c8d4ff', 0.06 + s.amber * 0.12);
+  // (amber while it burns, cold otherwise: the two crossing as the last of the amber rolls away)
+  const am = sat(s.amber / 0.05);
+  glowFast(ctx, W / 2, SCR.y + SCR.h / 2, 230, '#ff9a40', (0.06 + s.amber * 0.12) * am);
+  glowFast(ctx, W / 2, SCR.y + SCR.h / 2, 230, '#c8d4ff', (0.06 + s.amber * 0.12) * (1 - am));
   ctx.restore();
   beam(ctx, t, s.bright, s.amber);
   hallLight(ctx, s.bright, s.amber);
@@ -992,7 +1030,7 @@ registerCardScene(FREEZE_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.6));
-      scene(ctx, t);
+      scene(ctx, t, true);
       ctx.restore();
     },
   };

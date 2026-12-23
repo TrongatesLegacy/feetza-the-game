@@ -17,11 +17,11 @@ import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, lightPool, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { coin, polish, twinkle } from '../../art/scene/treasure';
 import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -415,36 +415,40 @@ function spill(ctx: Ctx): void {
 
 // ——— the balance ———
 
+/** The pillar's outline: the domed foot, the tapering column with its two knops, up to the yoke. */
+function pillarShape(p: P): void {
+  const { x, foot, pivot } = SC;
+  p.moveTo(x - 64, foot);
+  p.bezierCurveTo(x - 66, foot - 9, x - 58, foot - 13, x - 44, foot - 15);
+  p.bezierCurveTo(x - 32, foot - 19, x - 24, foot - 28, x - 19, foot - 34);
+  p.lineTo(x - 22, foot - 40);
+  p.lineTo(x - 13, foot - 47);
+  // the column, tapering, with two knops
+  p.lineTo(x - 10, pivot + 100);
+  p.bezierCurveTo(x - 17, pivot + 97, x - 17, pivot + 89, x - 10, pivot + 86);
+  p.lineTo(x - 9, pivot + 64);
+  p.bezierCurveTo(x - 21, pivot + 60, x - 21, pivot + 44, x - 9, pivot + 40);
+  p.lineTo(x - 7, pivot + 14);
+  p.lineTo(x + 7, pivot + 14);
+  p.lineTo(x + 9, pivot + 40);
+  p.bezierCurveTo(x + 21, pivot + 44, x + 21, pivot + 60, x + 9, pivot + 64);
+  p.lineTo(x + 10, pivot + 86);
+  p.bezierCurveTo(x + 17, pivot + 89, x + 17, pivot + 97, x + 10, pivot + 100);
+  p.lineTo(x + 13, foot - 47);
+  p.lineTo(x + 22, foot - 40);
+  p.lineTo(x + 19, foot - 34);
+  p.bezierCurveTo(x + 24, foot - 28, x + 32, foot - 19, x + 44, foot - 15);
+  p.bezierCurveTo(x + 58, foot - 13, x + 66, foot - 9, x + 64, foot);
+  p.closePath();
+}
+
 /** The pillar: a round stepped foot, a turned column with collars, the yoke at its head and the brass arc the pointer
  *  reads against. Still: only the beam and pans move. */
 function pillar(ctx: Ctx): void {
   const { x, foot, pivot } = SC;
   L.contact(ctx, x + 6, foot + 2, 76, 10, 1);
   L.contact(ctx, x + 2, foot, 60, 5, 1);
-  const shape = (p: P) => {
-    p.moveTo(x - 64, foot);
-    p.bezierCurveTo(x - 66, foot - 9, x - 58, foot - 13, x - 44, foot - 15);
-    p.bezierCurveTo(x - 32, foot - 19, x - 24, foot - 28, x - 19, foot - 34);
-    p.lineTo(x - 22, foot - 40);
-    p.lineTo(x - 13, foot - 47);
-    // the column, tapering, with two knops
-    p.lineTo(x - 10, pivot + 100);
-    p.bezierCurveTo(x - 17, pivot + 97, x - 17, pivot + 89, x - 10, pivot + 86);
-    p.lineTo(x - 9, pivot + 64);
-    p.bezierCurveTo(x - 21, pivot + 60, x - 21, pivot + 44, x - 9, pivot + 40);
-    p.lineTo(x - 7, pivot + 14);
-    p.lineTo(x + 7, pivot + 14);
-    p.lineTo(x + 9, pivot + 40);
-    p.bezierCurveTo(x + 21, pivot + 44, x + 21, pivot + 60, x + 9, pivot + 64);
-    p.lineTo(x + 10, pivot + 86);
-    p.bezierCurveTo(x + 17, pivot + 89, x + 17, pivot + 97, x + 10, pivot + 100);
-    p.lineTo(x + 13, foot - 47);
-    p.lineTo(x + 22, foot - 40);
-    p.lineTo(x + 19, foot - 34);
-    p.bezierCurveTo(x + 24, foot - 28, x + 32, foot - 19, x + 44, foot - 15);
-    p.bezierCurveTo(x + 58, foot - 13, x + 66, foot - 9, x + 64, foot);
-    p.closePath();
-  };
+  const shape = pillarShape;
   const box = { x: x - 68, y: pivot - 60, w: 136, h: foot - pivot + 66 };
   L.lit(ctx, box, (c) => {
     // the arc behind the pointer: a brass half-ring with ticks, on a stem from the yoke
@@ -499,6 +503,20 @@ function pillar(ctx: Ctx): void {
   spec(ctx, [[x - 30, pivot - 40], [x - 14, pivot - 45]], 1.4, 0.7);
 }
 
+/** The beam's bar, level about the pivot (its own frame): tapering from the boss out to the scrolled ends. */
+function barShape(p: P): void {
+  const arm = SC.arm;
+  p.moveTo(-arm, -4);
+  p.quadraticCurveTo(-arm * 0.5, -5.5, -16, -9);
+  p.lineTo(16, -9);
+  p.quadraticCurveTo(arm * 0.5, -5.5, arm, -4);
+  p.lineTo(arm, 4);
+  p.quadraticCurveTo(arm * 0.5, 5.5, 16, 9);
+  p.lineTo(-16, 9);
+  p.quadraticCurveTo(-arm * 0.5, 5.5, -arm, 4);
+  p.closePath();
+}
+
 /** The beam: a tapering brass bar with scrolled ends and a boss at its pivot, the pointer standing up from it, the
  *  hooks at its ends. Drawn level about the pivot and turned by `tilt`. */
 function beam(ctx: Ctx): void {
@@ -509,17 +527,7 @@ function beam(ctx: Ctx): void {
     c.save();
     c.translate(x, y);
     c.rotate(-t);
-    const bar = (p: P) => {
-      p.moveTo(-arm, -4);
-      p.quadraticCurveTo(-arm * 0.5, -5.5, -16, -9);
-      p.lineTo(16, -9);
-      p.quadraticCurveTo(arm * 0.5, -5.5, arm, -4);
-      p.lineTo(arm, 4);
-      p.quadraticCurveTo(arm * 0.5, 5.5, 16, 9);
-      p.lineTo(-16, 9);
-      p.quadraticCurveTo(-arm * 0.5, 5.5, -arm, 4);
-      p.closePath();
-    };
+    const bar = barShape;
     // the pointer, up from the pivot to the arc
     solid(c, (p) => {
       p.moveTo(-3, -6);
@@ -823,6 +831,129 @@ export const HAGGLER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+/** The far lanterns strung across the arch (as the still has them: x, y, their colour). */
+const LANTERNS: [number, number, string][] = [[132, 16, 9], [158, 12, 11]].flatMap(([y0, sag, n]) =>
+  Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.5) / n;
+    return [ARCH.x0 + t * (ARCH.x1 - ARCH.x0), y0 + Math.sin(t * Math.PI) * sag, i % 3 ? '#ffb050' : '#ff7a40'] as [number, number, string];
+  }),
+);
+
+/** Whether the right pan (moved by dx, dropped by dy), its chains or its coins stand in front of (x, y). */
+function behindPanR(x0: number, y: number, dx0: number, dy: number): boolean {
+  const x = x0 - dx0;
+  const [ex, ey] = endAt(1);
+  const [px, py0] = panAt(1);
+  const py = py0 + dy;
+  // the chains' fan from the hook down to the rim, the coins stacked inside it
+  if (y > ey && y < py) {
+    const f = (y - ey) / (py - ey);
+    if (Math.abs(x - px - (ex - px) * (1 - f)) < (PAN.rx + 4) * f + 4) return true;
+  }
+  // the rim and the bowl under it
+  const dx = (x - px) / (PAN.rx + 5);
+  return y >= py - PAN.ry - 3 && y <= py + PAN.deep + 6 && dx * dx < 1 - Math.max(0, (y - py) / (PAN.deep + 8)) ** 2;
+}
+
+/** A lamp-like flicker (0…1), whole cycles of the loop only: three waves at once, never repeating within it. */
+const flicker = (p: number, ph: number): number => 0.5 + 0.26 * Math.sin(TAU * (3 * p + ph)) + 0.15 * Math.sin(TAU * (7 * p + ph * 2.3)) + 0.09 * Math.sin(TAU * (13 * p + ph * 4.1));
+
+/** The balance never quite settles (all loop, under the beat): the beam rocking on its pivot (the pointer ticking to
+ *  and fro over the dial, the pans riding up and down with the arms' ends), each pan swinging a little on its chains,
+ *  its own way. Whole cycles of the loop only: [the beam's turn, the left pan's swing, the right's] at phase p. */
+function rockAt(p: number): [number, number, number] {
+  const beam = 0.024 * Math.sin(TAU * (3 * p + 0.1)) + 0.008 * Math.sin(TAU * (5 * p + 0.4));
+  return [beam, 0.03 * Math.sin(TAU * (2 * p + 0.3)) + 0.01 * Math.sin(TAU * (5 * p)), 0.026 * Math.sin(TAU * (2 * p + 0.75)) + 0.01 * Math.sin(TAU * (4 * p + 0.2))];
+}
+/** Where a pan hangs from: its chains' hook under the beam's end (it swings about it). */
+const hookOf = (side: -1 | 1): [number, number] => {
+  const [ex, ey] = endAt(side);
+  return [ex, ey + 14];
+};
+/** How far a pan's stack top moves when the pan swings by `a` (about its hook) and rides by `dy`: the hopping coin's
+ *  start goes with it. */
+function swungBy(side: -1 | 1, a: number, dy: number, at: [number, number]): [number, number] {
+  const [hx, hy] = hookOf(side);
+  const dx = at[0] - hx;
+  const dyy = at[1] - hy;
+  return [dx * Math.cos(a) - dyy * Math.sin(a) - dx, dx * Math.sin(a) + dyy * Math.cos(a) - dyy + dy];
+}
+
+/** The ambient (all loop, under the beat): the balance rocking gently, never quite settling (rockAt); the brass's
+ *  blaze flickering as the bazaar's lamplight does; a gleam sliding out along each arm of the beam and one gliding down
+ *  the column, as the light moves on the polish; the far lanterns across the arch twinkling (behind the right pan
+ *  where it hangs in front of them). */
+function hagglerAmbient(k: CardLive): RareAmbient {
+  const beamS = k.sprite('beam');
+  const panL = k.sprite('panL');
+  const panR = k.sprite('panR');
+  panL.pivot = hookOf(-1);
+  panR.pivot = hookOf(1);
+  return {
+    update(p) {
+      // (added to the beat's tip and bob, or to the rest: both set these each frame; the swing is the ambient's own)
+      const [b, sl, sr] = rockAt(p);
+      beamS.rotation -= b;
+      const dy = SC.arm * Math.cos(SC.tilt) * Math.sin(b);
+      panL.y += dy;
+      panR.y -= dy;
+      panL.rotation = sl;
+      panR.rotation = sr;
+    },
+    draw(ctx, p) {
+      // the far lanterns, each its own flicker
+      ctx.save();
+      ctx.beginPath();
+      archPath(ctx, -2);
+      ctx.clip();
+      LANTERNS.forEach(([x, y, col], i) => {
+        // (how much of its halo is clear of the pan: sampled across it, so it fades behind the rim as the pan bobs)
+        let clear = 0;
+        for (const dx of [-6, 0, 6]) for (const dy of [-5, 0, 5]) clear += behindPanR(x + dx, y + dy, panR.x, panR.y) ? 0 : 1 / 9;
+        if (clear < 0.05) return;
+        const f = flicker(p, i * 0.137);
+        glowFast(ctx, x, y, 7, col, 0.55 * f * f * clear);
+        glowFast(ctx, x, y, 2.2, '#fff0c8', 0.7 * f * clear * clear);
+      });
+      ctx.restore();
+      // the blaze breathing at the column's head
+      glowFast(ctx, SC.x, SC.pivot + 52, 170, '#ffb43a', 0.1 * flicker(p, 0.6));
+      // a gleam out along each arm of the beam (the right twice a loop, the left three times), on its top face's highlight
+      ctx.save();
+      ctx.translate(SC.x, SC.pivot);
+      ctx.rotate(-SC.tilt + beamS.rotation);
+      ctx.beginPath();
+      barShape(ctx);
+      ctx.clip();
+      for (const side of [-1, 1]) {
+        const v = ((side > 0 ? 2 : 3) * p + (side > 0 ? 0 : 0.5)) % 1;
+        const a = Math.sin(Math.PI * v) ** 2;
+        const gx = side * (20 + v * (SC.arm - 26));
+        ctx.save();
+        ctx.translate(gx, -2.4);
+        ctx.scale(1, 0.22);
+        glowFast(ctx, 0, 0, 26, '#fff4c8', 0.8 * a);
+        glowFast(ctx, 0, 0, 9, '#ffffff', 0.7 * a);
+        ctx.restore();
+      }
+      ctx.restore();
+      // a gleam gliding down the column's lit side and over the foot's dome, once a loop
+      ctx.save();
+      ctx.beginPath();
+      pillarShape(ctx);
+      ctx.clip();
+      const v = p;
+      const gy = SC.pivot + 16 + v * (SC.foot - SC.pivot - 26);
+      const a = Math.sin(Math.PI * v) ** 2;
+      ctx.translate(SC.x - 6 - (gy > SC.foot - 40 ? (gy - SC.foot + 40) * 1.1 : 0), gy);
+      ctx.scale(0.55, 1);
+      glowFast(ctx, 0, 0, 22, '#fff4c8', 0.95 * a);
+      glowFast(ctx, 0, 0, 8, '#ffffff', 0.8 * a);
+      ctx.restore();
+    },
+  };
+}
+
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.9;
 
@@ -833,6 +964,7 @@ registerCardScene(
     at: 2,
     dur: DUR,
     sprites: { panL: 1, panR: 1, beam: 1, hop: 1 },
+    ambient: hagglerAmbient,
     setup(k) {
       const beamS = k.sprite('beam');
       const panL = k.sprite('panL');
@@ -883,7 +1015,11 @@ registerCardScene(
           if (u > 0.62) {
             const v = (u - 0.62) / 0.38;
             const s = HOP_REST * (1 - (1 - v) ** 1.6);
-            const [x, y] = hopAt(s);
+            let [x, y] = hopAt(s);
+            // (it leaves the stack where the rocking pan has it now, and flies free of it as it goes)
+            const [ox, oy] = swungBy(1, panR.rotation, panR.y, stackTop());
+            x += ox * (1 - v) ** 2;
+            y += oy * (1 - v) ** 2;
             ctx.globalAlpha = live(u);
             glowFast(ctx, x, y, 46, '#ffb43a', 0.55 * v);
             coin(ctx, x, y, HOP_R, { turn: 1.2 - 0.7 * v + Math.sin(v * 9) * 0.25 * (1 - v), rot: 0.6 * v, stamp: false });

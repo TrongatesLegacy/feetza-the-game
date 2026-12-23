@@ -106,44 +106,77 @@ export function drawSerpentCoil(): HTMLCanvasElement {
   ctx.save();
   ctx.translate(100, -40);
   ctx.rotate(-0.5);
-  ctx.beginPath();
-  ctx.moveTo(-14, 26);
-  ctx.quadraticCurveTo(-20, -4, 0, -18);
-  ctx.quadraticCurveTo(26, -26, 40, -10);
-  ctx.lineTo(28, -2);
-  ctx.lineTo(42, 6);
-  ctx.quadraticCurveTo(22, 18, 12, 26);
-  ctx.closePath();
+  const head = (from: 'base' | 'nape') => {
+    ctx.beginPath();
+    if (from === 'base') {
+      ctx.moveTo(-14, 26);
+      ctx.quadraticCurveTo(-20, -4, 0, -18);
+    } else {
+      // (the same curve from where the top of the neck meets it: below that the neck runs on into the skull)
+      ctx.moveTo(-11.84, -4.24);
+      ctx.quadraticCurveTo(-8, -12.4, 0, -18);
+    }
+    ctx.quadraticCurveTo(26, -26, 40, -10);
+    // (the jaws open in a V cut into the head: nothing fills it, the scene shows between them)
+    ctx.lineTo(27, -1);
+    ctx.lineTo(45, 12);
+    ctx.quadraticCurveTo(24, 22, 12, 26);
+  };
+  // inked round the crown and jaws only: the coil's end grows into the back of the skull and its base, with no line
+  // across the join
+  head('nape');
   ctx.lineWidth = 4;
   ctx.strokeStyle = INK;
   ctx.stroke();
+  head('base');
+  ctx.closePath();
   const hg = ctx.createLinearGradient(0, -24, 0, 26);
   hg.addColorStop(0, '#6fbe96');
   hg.addColorStop(0.6, '#3f8a6a');
   hg.addColorStop(1, '#1e5a40');
   ctx.fillStyle = hg;
   ctx.fill();
-  // the open mouth and a fang
+  // the open mouth, seen side on: see-through (no inside, no far jaw); a pink gum along each jaw's inner edge, a fang
+  // on each, a little dark only in the corner where they meet, and the forked tongue flicking out from there
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#e06a7a';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(26, -4);
-  ctx.lineTo(40, -9);
-  ctx.lineTo(40, 5);
+  ctx.moveTo(30.5, -2.8);
+  ctx.lineTo(37.5, -7.6);
+  ctx.moveTo(30.5, 2.2);
+  ctx.lineTo(41, 9.6);
+  ctx.stroke();
+  ctx.fillStyle = '#4a0e14';
+  ctx.beginPath();
+  ctx.moveTo(26.5, -1);
+  ctx.lineTo(31, -4);
+  ctx.lineTo(31, 2.2);
   ctx.closePath();
-  ctx.fillStyle = '#7a1a1a';
   ctx.fill();
   ctx.fillStyle = '#fffaf0';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.5;
   ctx.beginPath();
-  ctx.moveTo(32, -6);
-  ctx.lineTo(34, 1);
-  ctx.lineTo(36, -7);
+  ctx.moveTo(33.6, -5.2);
+  ctx.lineTo(35.8, -1.4);
+  ctx.lineTo(36.8, -7.4);
   ctx.closePath();
   ctx.fill();
-  // the forked tongue
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(37, 5.8);
+  ctx.lineTo(39.6, 2.8);
+  ctx.lineTo(40, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // the forked tongue, from the back of the mouth out through the gap
   ctx.strokeStyle = '#d8304a';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(38, -2);
-  ctx.lineTo(52, -1);
+  ctx.moveTo(29, -0.6);
+  ctx.quadraticCurveTo(40, -0.4, 52, -1);
   ctx.lineTo(58, -6);
   ctx.moveTo(52, -1);
   ctx.lineTo(58, 3);
@@ -194,11 +227,12 @@ export function drawHowlingWolf(): HTMLCanvasElement {
     ctx.quadraticCurveTo(18, -90, 30, -108); // the brow and the stop
     ctx.lineTo(76, -164); // the bridge of the muzzle up to the nose
     ctx.quadraticCurveTo(88, -164, 84, -150); // the nose
-    ctx.lineTo(54, -122); // the upper jaw's underside
-    ctx.lineTo(46, -116); // the corner of the mouth
-    ctx.lineTo(74, -124); // the lower jaw
-    ctx.quadraticCurveTo(76, -112, 64, -108);
-    ctx.quadraticCurveTo(40, -96, 30, -76); // the chin
+    ctx.lineTo(54, -124); // the upper jaw's underside
+    ctx.lineTo(44, -114); // the corner of the mouth
+    // the lower jaw, dropped open: the V between the jaws is cut out of the head, so the sky shows through it
+    ctx.lineTo(80, -110);
+    ctx.quadraticCurveTo(82, -98, 68, -98);
+    ctx.quadraticCurveTo(40, -90, 30, -74); // the chin
     ctx.bezierCurveTo(36, -30, 40, 40, 58, 150); // the throat and chest
     ctx.closePath();
   };
@@ -219,10 +253,10 @@ export function drawHowlingWolf(): HTMLCanvasElement {
   // the pale lower jaw and throat (the muzzle's top stays grey, like the rest of the head)
   ctx.fillStyle = '#e4dccf';
   ctx.beginPath();
-  ctx.moveTo(46, -116);
-  ctx.lineTo(80, -126);
-  ctx.lineTo(70, -104);
-  ctx.quadraticCurveTo(40, -92, 32, -70);
+  ctx.moveTo(44, -114);
+  ctx.lineTo(86, -112);
+  ctx.lineTo(74, -94);
+  ctx.quadraticCurveTo(40, -86, 32, -68);
   ctx.bezierCurveTo(38, -20, 44, 50, 62, 160);
   ctx.lineTo(28, 160);
   ctx.bezierCurveTo(16, 60, 14, -30, 22, -84);
@@ -265,22 +299,33 @@ export function drawHowlingWolf(): HTMLCanvasElement {
   ctx.lineTo(-4, -86);
   ctx.closePath();
   ctx.fill();
-  // the open mouth, a fang top and bottom
-  ctx.fillStyle = '#5a1a2a';
+  // the open mouth, seen side on: see-through, nothing fills the gap; a little dark only in the corner where the jaws
+  // meet, a fang hanging from the upper jaw and one standing on the lower
+  ctx.fillStyle = '#3a1420';
   ctx.beginPath();
-  ctx.moveTo(54, -122);
-  ctx.lineTo(46, -116);
-  ctx.lineTo(74, -124);
-  ctx.lineTo(70, -128);
+  ctx.moveTo(43, -114);
+  ctx.lineTo(53, -122);
+  ctx.lineTo(53, -113.6);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#fffaf0';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(58, -126);
-  ctx.lineTo(57, -119);
-  ctx.lineTo(62, -125);
+  ctx.moveTo(57, -128);
+  ctx.lineTo(60, -117);
+  ctx.lineTo(65, -134);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(62, -110.5);
+  ctx.lineTo(67, -120);
+  ctx.lineTo(69, -110.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
   // the nose
   ctx.fillStyle = '#16121a';
   ellipse(ctx, 82, -158, 7, 5, -0.8);

@@ -571,14 +571,16 @@ function splash(ctx: Ctx, t: number): void {
   }
   // the column: blobs of white water stacked up it, thinning towards its top, swaying
   if (hgt > 2) {
+    // (the last of it sinks into the water thinning, not cut out as it goes under)
+    const sink = sat((hgt - 2) / 40);
     for (let i = 0; i < 16; i++) {
       const v = i / 15;
       const y = ENTRY.y - v * hgt;
       const w = (96 - v * 52) * (0.7 + up * 0.5) * (1 + down * 0.3);
       const x = ENTRY.x + Math.sin(v * 5 + u * 3) * 4 * v + Math.sin(i * 2.3) * 8 * v;
-      ctx.globalAlpha = a * (0.9 - v * 0.3);
+      ctx.globalAlpha = a * sink * (0.9 - v * 0.3);
       ctx.drawImage(SP, x - w / 2, y - w / 2, w, w);
-      ctx.globalAlpha = a * 0.4;
+      ctx.globalAlpha = a * sink * 0.4;
       ctx.drawImage(B[i % B.length], x - w * 0.4, y - w * 0.4, w * 0.8, w * 0.8);
     }
     ctx.globalAlpha = 1;
@@ -586,7 +588,7 @@ function splash(ctx: Ctx, t: number): void {
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(ENTRY.x, ENTRY.y - hgt * 0.35);
     ctx.scale(0.45, 1.4);
-    glowFast(ctx, 0, 0, hgt * 0.42, '#ffcc70', 0.6 * a * (1 - down));
+    glowFast(ctx, 0, 0, hgt * 0.42, '#ffcc70', 0.6 * a * sink * (1 - down));
     ctx.restore();
   }
   // its skirt: white water thrown out low round its foot, spreading

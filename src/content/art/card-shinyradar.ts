@@ -13,17 +13,19 @@
 // soil, so every ridge catches gold on the side towards it and throws a long shadow away; the dusk sky lights the tops.
 //
 // Far to near: the sky and the hedgerow, the field (ray-marched), the light up through the cracks, the toes (the game's
-// own foot, turned toes-up and buried), the detector and its ring (all still). Live: the beep (rings, flare, sparkle; top).
+// own foot, turned toes-up and buried) (still); the detector and its rings (a sprite). Live: the beep (rings, flare,
+// sparkle; top); between beeps the detector sweeps (turned about its grip), and all loop the toes wink and dust rises
+// in the shafts (the ambient: loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, flash, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, bump, flash, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -761,20 +763,64 @@ function world(ctx: Ctx): void {
   field(ctx);
   // the sparkle's warm bounce over the near soil
   glowAt(ctx, TOES.x - 20, TOES.y + 56, 220, '#ff9a30', 0.27);
-  ringOnSoil(ctx, COIL.r * 1.55, 0.35);
-  ringOnSoil(ctx, COIL.r * 2.2, 0.18);
   shafts(ctx);
   L.surround(ctx, 0.7);
   L.bloom(ctx, 0.3, 70);
   // the soil dark behind the little toes, so they stand off it
   glowAt(ctx, TOES.x + 58, TOES.y - 22, 46, '#0a0604', 0.45);
   toes(ctx);
-  detector(ctx);
   // the sparkle on the toes: a star and glints
   twinkle(ctx, TOES.x - 30, TOES.y - 86, 30, 1);
   twinkle(ctx, TOES.x + 52, TOES.y - 34, 14, 0.85, 0.4);
   twinkle(ctx, TOES.x + 8, TOES.y - 62, 9, 0.7, 0.2);
 }
+
+/** The mound and the toes on screen (the beep rings on the soil pass behind them). */
+function moundPath(p: Path2D | Ctx): void {
+  p.moveTo(TOES.x - 108, TOES.y - 130);
+  p.lineTo(TOES.x + 120, TOES.y - 130);
+  p.lineTo(TOES.x + 120, TOES.y + 10);
+  p.lineTo(TOES.x, TOES.y + 14);
+  p.lineTo(TOES.x - 70, TOES.y + 16);
+  p.lineTo(TOES.x - 108, TOES.y);
+  p.closePath();
+}
+
+/** Where the shaft leaves the frame (its left edge): the sweep turns the detector round it, the hand out of the
+ *  picture. */
+const GRIP: [number, number] = (() => {
+  const { s, mid, top } = SHAFT;
+  let t = 1;
+  for (let i = 0; i <= 200; i++) {
+    t = i / 200;
+    if ((1 - t) ** 2 * s[0] + 2 * (1 - t) * t * mid[0] + t * t * top[0] <= 0) break;
+  }
+  return [0, (1 - t) ** 2 * s[1] + 2 * (1 - t) * t * mid[1] + t * t * top[1]];
+})();
+
+/** The detector's sprite: its beep rings on the soil round the coil (behind the mound and the toes), then the
+ *  detector itself, so the rings go where the coil goes as it sweeps. */
+function sweeper(ctx: Ctx): void {
+  ctx.save();
+  const clip = new Path2D();
+  clip.rect(0, 0, W, H);
+  moundPath(clip);
+  ctx.clip(clip, 'evenodd');
+  ringOnSoil(ctx, COIL.r * 1.55, 0.35);
+  ringOnSoil(ctx, COIL.r * 2.2, 0.18);
+  // (falling away from the sparkle into the dusk as the world's surround takes them, as they did painted on the soil)
+  ctx.globalCompositeOperation = 'destination-in';
+  const g = ctx.createRadialGradient(L.x, L.y, 60, L.x, L.y, 300);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0.4)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  detector(ctx);
+}
+
+/** The box the detector's sprite covers: the shaft from the frame's edge, the coil, its shadow and its rings. */
+const DET_BOX = { x: 0, y: 0, w: 318, h: H };
 
 export const SHINYRADAR_CARD: CardSceneSpec = {
   id: 'shinyradar',
@@ -784,6 +830,7 @@ export const SHINYRADAR_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'det', motion: 'sprite', box: DET_BOX, draw: (ctx) => sweeper(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.2 }),
@@ -792,13 +839,63 @@ export const SHINYRADAR_CARD: CardSceneSpec = {
 
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.6;
+/** The loop (s) and the beat's start in it. */
+const LOOP = 5;
+const AT = 1.5;
+
+/** The sweep's turn of the detector (radians, about the grip) at the loop's phase p: from the end of one beep to the
+ *  start of the next it swings the coil to and fro over the furrows, two sweeps each way, easing in from the beep and
+ *  slowing to a stop over the find for the next; still through the beep itself. */
+function sweepAt(p: number): number {
+  const s = (((p * LOOP - (AT + DUR)) % LOOP) + LOOP) % LOOP / (LOOP - DUR);
+  if (s >= 1) return 0;
+  const env = rise(s, 0.2) * rise(1 - s, 0.22);
+  const v = Math.sin(TAU * 2 * s) * env;
+  // (wider out to the left, over the open furrows, than in towards the mound, which the coil never reaches)
+  return v > 0 ? -0.02 * v : -0.1 * v;
+}
+
+/** The ambient (all loop, under the beat): the detector sweeping over the furrows between its beeps (its sprite turned
+ *  about the grip, the rings going with the coil), the gold sparkle winking on the toes' shoulders, and glowing dust
+ *  rising up through the light shafts over them. */
+function radarAmbient(k: CardLive): RareAmbient {
+  const det = k.sprite('det');
+  det.pivot = GRIP;
+  const dust = ambientMotes({
+    box: { x: TOES.x - 100, y: TOES.y - 175, w: 200, h: 95 },
+    n: 26,
+    cross: 1,
+    size: [0.8, 1.6],
+    col: '#fff0b0',
+    a: 1,
+    // (lit in the shafts over the toes, never over the toes themselves)
+    lit: (x, y) => sat(1 - Math.abs(x - TOES.x) / 100) * (1 - sat((y - (TOES.y - 118)) / 8)),
+    calm: k.calm,
+  });
+  return {
+    update(p) {
+      det.rotation = sweepAt(p);
+    },
+    draw(ctx, p, u) {
+      dust.draw?.(ctx, p, u);
+      // the toes' shoulders winking, each on its own beat of the loop
+      GLINTS.forEach(([x, y, r], i) => {
+        const a = Math.max(0, Math.sin(TAU * ((2 + (i % 2)) * p + i * 0.29))) ** 4;
+        if (a < 0.02) return;
+        twinkle(ctx, x, y, r * (1.6 + 1.4 * a), a * 0.9, i * 0.4, '#fffbe8');
+      });
+    },
+  };
+}
 
 registerCardScene(
   SHINYRADAR_CARD,
   rareLive({
-    loop: 5,
-    at: 1.5,
+    loop: LOOP,
+    at: AT,
     dur: DUR,
+    sprites: { det: 1 },
+    ambient: radarAmbient,
     setup() {
       return {
         beat() {},

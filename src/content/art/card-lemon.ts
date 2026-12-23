@@ -12,14 +12,16 @@
 // Far to near: the café (a window, the sun low in it, warm bokeh, the shade), the neighbouring glasses' rims, the glass
 // and the drink with its streams of bubbles (still); the crown's back wall, the slice, the crown's front wall with its
 // jets and drops (sprites). Live: the crown sinks back and the slice rocks up, then it plunges again: the crown
-// springs up, drops are flung out, a flash where it went in.
+// springs up, drops are flung out, a flash where it went in. And all loop (the ambient) the fizz: the streams of
+// bubbles rising from their points down the glass, swelling as they go and popping at the surface, the air under the
+// slice trembling and lifting to it (the still's bubbles are a stillOnly sprite: live they rise).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -418,18 +420,23 @@ function rim(ctx: Ctx, half: 'back' | 'front'): void {
 /** The streams of bubbles rising through the drink (from nucleation points down the glass), and the sheath of air the
  *  slice dragged down with it: each x, y, radius. */
 const BUBBLES: [number, number, number][] = [];
-for (const [sx, n, drift] of [
+/** The streams: where each rises from (x), how many bubbles the still caught in it, its drift as it rises. */
+const STREAMS = [
   [GX - 46, 14, 0.4],
   [GX - 22, 10, -0.6],
   [GX + 8, 8, 0.3],
   [GX + 38, 12, -0.3],
   [GX - 56, 8, 0.2],
   [GX + 54, 9, 0.5],
-] as const) {
+] as const;
+/** A stream's bubble at height y: its x and its radius before its own jitter (they swell as they rise). */
+const streamX = (sx: number, drift: number, y: number): number => sx + Math.sin(y * 0.05 + sx) * 3 + drift * (300 - y) * 0.05;
+const streamR = (y: number): number => 1.4 + (1 - y / 300) * 2.2;
+for (const [sx, n, drift] of STREAMS) {
   let y = 296;
   for (let i = 0; i < n; i++) {
-    const r = 1.4 + (1 - y / 300) * 2.2 + hash(sx, i) * 1.2;
-    BUBBLES.push([sx + Math.sin(y * 0.05 + sx) * 3 + drift * (300 - y) * 0.05, y, r]);
+    const r = streamR(y) + hash(sx, i) * 1.2;
+    BUBBLES.push([streamX(sx, drift, y), y, r]);
     y -= 9 + hash(i, sx) * 14 + r * 2;
     if (y < SURF + 30) break;
   }
@@ -910,11 +917,6 @@ function world(ctx: Ctx): void {
   glowAt(ctx, GX + 10, 190, 170, '#a86a18', 0.35);
   ctx.restore();
   pixels(ctx, { x: GX - glassW(RIM) - 3, y: RIM - RIM_RY - 3, w: glassW(RIM) * 2 + 6, h: H - RIM + RIM_RY + 6 }, glassPx, 2);
-  // the bubbles in the drink, and the air dragged down under the slice
-  ctx.save();
-  ctx.clip(new Path2D(drinkPathD()));
-  for (const [x, y, r] of BUBBLES) bubble(ctx, x, y, r);
-  ctx.restore();
   // where the slice went in: rings spreading on the surface round the crown's foot, a white-gold flash
   ctx.save();
   ctx.lineWidth = 1.2;
@@ -934,6 +936,16 @@ function world(ctx: Ctx): void {
   rim(ctx, 'back');
 }
 
+/** The bubbles in the drink, and the air dragged down under the slice, as the still holds them (a stillOnly sprite:
+ *  live they rise). */
+function stillBubbles(ctx: Ctx): void {
+  ctx.save();
+  ctx.clip(new Path2D(drinkPathD()));
+  for (const [x, y, r] of BUBBLES) bubble(ctx, x, y, r);
+  ctx.restore();
+}
+const BUBBLE_BOX = { x: GX - glassW(SURF) - 2, y: SURF - SURF_RY - 2, w: glassW(SURF) * 2 + 4, h: H - SURF + SURF_RY + 2 };
+
 /** drinkPath as a Path2D, made where it's used. */
 function drinkPathD(): Path2D {
   const p = new Path2D();
@@ -949,6 +961,7 @@ export const LEMON_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'bubbles', motion: 'sprite', stillOnly: true, box: BUBBLE_BOX, draw: (ctx) => stillBubbles(ctx) },
     { id: 'crownB', motion: 'sprite', box: CROWN_B_BOX, draw: (ctx) => crownWall(ctx, 'back') },
     { id: 'slice', motion: 'sprite', box: SLICE_BOX, draw: (ctx) => slice(ctx) },
     // the glass's front rim over the slice (the slice is in the glass), under the crown's front wall
@@ -972,6 +985,91 @@ const BURST = Array.from({ length: 9 }, (_, i) => {
   const side = i % 2 ? 1 : -1;
   return { a: -Math.PI / 2 + side * (0.35 + hash(i, 51) * 0.8), v: 70 + hash(i, 52) * 70, r: 2.4 + hash(i, 53) * 2.4 };
 });
+
+// ——— live: the fizz never stops (the ambient) ———
+
+/** How much of a sprite covers a point on the card (0…1), from its baked image's alpha sampled once at a third of its
+ *  size, taken back through its live placing (Stampede's coverOf). */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 3): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+
+/** The ambient (all loop, under the beat): the fizz. Each stream's bubbles rise from its point low in the glass,
+ *  swelling and wobbling as they go, and pop at the surface; the air the slice dragged down trembles under it, a bubble
+ *  now and then lifting off to it. Clipped to the drink, and kept off the slice and the crown's front wall (in front of
+ *  them, as the still has them, they'd pass through). A function of the loop's phase p only, so the loop is seamless. */
+function lemonAmbient(k: CardLive): RareAmbient {
+  const sl = k.sprite('slice');
+  const cf = k.sprite('crownF');
+  const onSlice = coverOf(k, 'slice', sl, 2);
+  const onCrown = coverOf(k, 'crownF', cf);
+  const clip = new Path2D(drinkPathD());
+  const TOP = SURF + 14;
+  const BOT = 298;
+  const streams = STREAMS.flatMap(([sx, n, drift], si) => {
+    // each stream's bubbles a loop: its rate (whole crossings a loop) and its count
+    const c = 2 + (si % 2);
+    const m = k.calm ? Math.ceil(n / 3) : n;
+    return Array.from({ length: m }, (_, i) => ({ sx, drift, f0: i / m + hash(si, i + 40) * (0.5 / m), c, j: hash(i, sx) * 1.2, ph: hash(si, i + 60) * TAU }));
+  });
+  const trail = Array.from({ length: k.calm ? 9 : 26 }, (_, i) => {
+    const a = hash(i, 91) * TAU;
+    const d = Math.sqrt(hash(i, 92)) * 30;
+    return { x: SL.x + 14 + Math.cos(a) * d * 0.8, y: SL.y + 52 + Math.sin(a) * d * 0.9 + hash(i, 93) * 10, r: 1.2 + hash(i, 94) * 3.4, ph: hash(i, 95) * TAU, w: 2 + Math.floor(hash(i, 96) * 3), lift: hash(i, 97) < 0.35, h: 14 + hash(i, 98) * 16 };
+  });
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      ctx.clip(clip);
+      const put = (x: number, y: number, r: number, a: number) => {
+        const c = a * (1 - onSlice(x, y)) * (1 - onCrown(x, y));
+        if (c > 0.03) bubble(ctx, x, y, r, c);
+      };
+      for (const b of streams) {
+        const f = (b.f0 + b.c * p) % 1;
+        const y = BOT - f * (BOT - TOP);
+        // (born small at its point, swelling as it rises; gone in a blink at the surface: a pop, faded over a few frames)
+        const r = (streamR(y) + b.j) * Math.min(1, f / 0.12);
+        const a = Math.min(1, f / 0.05) * Math.min(1, (1 - f) / 0.06);
+        put(streamX(b.sx, b.drift, y) + Math.sin(TAU * 3 * p + b.ph) * 0.8 * f, y, r, a);
+      }
+      // the air under the slice: trembling, some lifting off up to it and coming round
+      for (const t of trail) {
+        if (t.lift) {
+          const f = (hash(t.w, 7) + p * t.w) % 1;
+          put(t.x + Math.sin(TAU * 2 * p + t.ph) * 1.5, t.y - f * t.h, t.r * (0.8 + 0.2 * f), Math.sin(Math.PI * f));
+        } else {
+          put(t.x + Math.sin(TAU * t.w * p + t.ph) * 0.9, t.y + Math.cos(TAU * t.w * p + t.ph * 1.3) * 0.9, t.r, 1);
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
 
 registerCardScene(
   LEMON_CARD,
@@ -1036,5 +1134,6 @@ registerCardScene(
         },
       };
     },
+    ambient: lemonAmbient,
   }),
 );

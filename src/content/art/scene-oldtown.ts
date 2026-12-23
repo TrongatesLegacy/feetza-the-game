@@ -27,6 +27,7 @@ import {
   gradeAll,
   groundShadow,
   haze,
+  inkAt,
   lightPool,
   lineAt,
   polyPath,
@@ -1681,28 +1682,44 @@ export function pigeonFrame(c: Ctx, i: number, o: { body?: string; wing?: string
     g.closePath();
   };
   solid(c, bodyP, { x: 8, y: 22, w: 44, h: 28 }, 'fur', body, { depth: 0.1, line: 1.8, formSize: 8, spec: false });
-  // the head on its neck, the neck's iridescence
+  // the neck and head as one form: the back of the neck runs up into the back of the skull, round over the crown to the
+  // beak and under the chin, and the throat runs back down into the breast; inked along its outside only (not across
+  // the head where it meets the neck, nor along the base where it grows out of the body). The neck's iridescence fades
+  // into the plain grey head.
   const hx = 50 + fwd + peck * 6;
   const hy = 20 + bob + peck * 15;
-  const neck = (g: Ctx) => {
+  const outline = (g: Ctx) => {
     g.beginPath();
     g.moveTo(36, 28 + bob);
-    g.quadraticCurveTo((36 + hx) / 2 - 2, Math.min(26 + bob, hy) - 2, hx - 5, hy - 3);
-    g.lineTo(hx + 3, hy + 5);
+    g.quadraticCurveTo((36 + hx) / 2 - 2, Math.min(26 + bob, hy) - 2, hx - 7 * Math.cos(0.45), hy - 6.4 * Math.sin(0.45));
+    g.ellipse(hx, hy, 7, 6.4, 0, Math.PI + 0.45, Math.PI * 2 + 1.1);
     g.quadraticCurveTo((49 + hx) / 2 + 2, (40 + hy) / 2 + 3, 48, 40);
+  };
+  const neckHead = (g: Ctx) => {
+    outline(g);
     g.closePath();
   };
-  solid(c, neck, { x: 34, y: hy - 4, w: 24, h: 46 - hy + 4 }, 'fur', shade(body, -0.08), { depth: 0.1, line: 1.6, formSize: 5, spec: false });
-  within(c, neck, () => {
+  solid(c, neckHead, { x: 34, y: hy - 8, w: 24, h: 48 - hy + 8 }, 'fur', shade(body, -0.08), { depth: 0.1, line: false, formSize: 5, spec: false });
+  within(c, neckHead, () => {
     const g = c.createLinearGradient(38, 24, 50, 38);
     g.addColorStop(0, 'rgba(110,190,140,0.75)');
     g.addColorStop(0.55, 'rgba(150,100,190,0.6)');
     g.addColorStop(1, 'rgba(150,100,190,0)');
     c.fillStyle = g;
-    c.fillRect(30, hy - 6, 30, 50);
+    c.fillRect(30, hy - 8, 30, 52);
+    const hg = c.createRadialGradient(hx + 1, hy - 1, 2, hx, hy, 9);
+    hg.addColorStop(0, shade(body, -0.04));
+    hg.addColorStop(0.6, rgba(shade(body, -0.06), 0.95));
+    hg.addColorStop(1, rgba(shade(body, -0.06), 0));
+    c.fillStyle = hg;
+    c.fillRect(hx - 10, hy - 10, 20, 20);
   });
-  const head = ellPath(hx, hy, 7, 6.4);
-  solid(c, head, { x: hx - 8, y: hy - 8, w: 16, h: 15 }, 'fur', shade(body, -0.06), { depth: 0.1, line: 1.6, formSize: 4, spec: false });
+  outline(c);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.strokeStyle = inkAt(shade(body, -0.08), 0.1);
+  c.lineWidth = 1.6;
+  c.stroke();
   // beak and its pale cere, the eye
   c.fillStyle = '#3a2e30';
   c.beginPath();

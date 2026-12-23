@@ -20,11 +20,11 @@ import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
 import { STANCES } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -572,7 +572,7 @@ function foot(ctx: Ctx, f: Foot, pose: keyof typeof STANCES, fill: (u: number, v
   lf.canvas.width = lf.canvas.height = 0;
   if (f === BOB) {
     bonkStar(ctx, HIT_BOB[0], HIT_BOB[1], 17, 0);
-    dizzy(ctx, f.x + 2, f.y - f.w * 1.74, 32, 3, 0.6, '#ffe066');
+    // (his dizzy stars: their own still-only sprite, so live they circle: boomerangAmbient)
   }
 }
 
@@ -732,6 +732,10 @@ function peel(ctx: Ctx): void {
   pixels(ctx, { x: x - 110, y: y - 94, w: 162, h: 146 }, peelPx(x, y, ang), 2);
 }
 
+/** Bob's dizzy stars: the ring's middle over his cuff and its width, and the box round it. */
+const DIZZY = { x: BOB.x + 2, y: BOB.y - BOB.w * 1.74, r: 32 };
+const DIZZY_BOX = { x: DIZZY.x - DIZZY.r - 12, y: DIZZY.y - DIZZY.r * 0.3 - 12, w: DIZZY.r * 2 + 24, h: DIZZY.r * 0.6 + 24 };
+
 /** A peel sprite's box. */
 const PEEL_BOX = { x: PEEL.x - 112, y: PEEL.y - 96, w: 166, h: 150 };
 
@@ -744,6 +748,8 @@ export const BOOMERANG_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
     { id: 'bob', motion: 'sprite', box: { x: 366, y: 76, w: 118, h: 190 }, draw: (ctx) => foot(ctx, BOB, 'struck', denim) },
+    // the stars round Bob's head as the still holds them (live they circle: boomerangAmbient)
+    { id: 'dizzy', motion: 'sprite', stillOnly: true, box: DIZZY_BOX, draw: (ctx) => dizzy(ctx, DIZZY.x, DIZZY.y, DIZZY.r, 3, 0.6, '#ffe066') },
     { id: 'patty', motion: 'sprite', box: { x: 270, y: 84, w: 124, h: 188 }, draw: (ctx) => foot(ctx, PATTY, 'awe', terry) },
     { id: 'peel', motion: 'sprite', box: PEEL_BOX, draw: (ctx) => peel(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -752,13 +758,126 @@ export const BOOMERANG_CARD: CardSceneSpec = {
   shade: cardVignette({ frame: 'window' }, 0.34, '#0c0618', 0.5),
 };
 
+// ——— the ambient: what keeps moving between the bonks (loops never pause) ———
+
+const LOOP_S = 5.2;
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** Draw in a sprite's frame (as the card draws it: about its pivot, moved, turned, scaled), so what rides on it moves
+ *  with it. */
+function inSprite(ctx: Ctx, sp: CardSprite, fn: () => void): void {
+  const [px, py] = sp.pivot;
+  ctx.save();
+  ctx.translate(px + sp.x, py + sp.y);
+  ctx.rotate(sp.rotation);
+  ctx.scale(sp.scaleX, sp.scaleY);
+  ctx.translate(-px, -py);
+  fn();
+  ctx.restore();
+}
+/** A sprite's alpha at a card point (sampled from its image on a coarse grid, through its placing): 0 where it isn't. */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 3): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+/** Glints running along the near stretches of the trail the way the peel flew (in from the right to Bob; in low from
+ *  the gum to the peel), kept off the feet and the peel where the trail runs into them. */
+const GLINTS = Array.from({ length: 16 }, (_, i) => ({ path: i % 2 ? IN : BACK, ph: h01(i, 1), c: 1 + (i % 2), off: (h01(i, 2) - 0.5) * 8, r: 2 + h01(i, 3) * 2, tw: 3 + Math.floor(h01(i, 4) * 4) }));
+/** Dust blowing low across the plain from the left (the evening breeze off the sun), lit gold. */
+const DUST = Array.from({ length: 26 }, (_, i) => ({ y: 210 + h01(i, 11) * 72, ph: h01(i, 12), c: 1 + Math.floor(h01(i, 13) * 2), bob: 1 + (i % 3), amp: 2 + h01(i, 14) * 4, r: 0.9 + h01(i, 15) * 1.3 }));
+/** Whether (x, y) is behind a foot or the peel (the dust and the glints pass behind them). */
+function behind(x: number, y: number): boolean {
+  if (Math.abs(x - BOB.x) < 48 && y > 100 && y < BOB.y + 4) return true;
+  if (Math.abs(x - PATTY.x) < 52 && y > 100 && y < PATTY.y + 4) return true;
+  return false;
+}
+
+/** The ambient: the stars keep circling Bob's head; the peel hangs in its whirl, bobbing and rocking as it flies in;
+ *  glints keep running along the trail the way it flew; dust blows low across the plain in the sun. The bonk rides on
+ *  top. */
+function boomerangAmbient(k: CardLive): RareAmbient {
+  const bob = k.sprite('bob');
+  const pl = k.sprite('peel');
+  // (the peel's alpha where it is now, over its soft glow: the dust and the glints pass behind the peel)
+  const peelCover = coverOf(k, 'peel', pl);
+  const glints = k.calm ? GLINTS.slice(0, 6) : GLINTS;
+  const dust = k.calm ? DUST.slice(0, 9) : DUST;
+  return {
+    update(p) {
+      // hanging in its flight: a slow bob and rock on top of the beat's lunge (none at rest)
+      pl.y += 2.6 * Math.sin(TAU * 2 * p);
+      pl.x += 1.2 * Math.sin(TAU * 2 * p + 1.3);
+      pl.rotation += 0.05 * Math.sin(TAU * 3 * p + 0.4);
+    },
+    draw(ctx, p) {
+      // the dust, behind the feet
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const d of dust) {
+        const q = (((p * d.c + d.ph) % 1) + 1) % 1;
+        const x = -20 + q * (W + 40);
+        const y = d.y + Math.sin(TAU * d.bob * p + d.ph * TAU) * d.amp - q * 10;
+        if (behind(x, y) || peelCover(x, y) > 0.3) continue;
+        // lit by the low sun from the left, fading where it comes round
+        const a = 0.7 * Math.sin(Math.PI * q) ** 0.6 * (1 - 0.5 * (x / W));
+        ctx.fillStyle = rgba('#ffd8a0', a);
+        ctx.beginPath();
+        ctx.arc(x, y, d.r, 0, TAU);
+        ctx.fill();
+      }
+      // the glints along the trail
+      for (const g of glints) {
+        const q = (((p * g.c + g.ph) % 1) + 1) % 1;
+        // the near end only, faded out before the trail runs into Bob or the peel
+        const t = q * (g.path === IN ? 0.72 : 0.82);
+        const [x, y] = bez(g.path, t);
+        const gx = x + g.off;
+        const gy = y + g.off * 0.6;
+        if (behind(gx, gy) || peelCover(gx, gy) > 0.3) continue;
+        const a = Math.sin(Math.PI * q) * (0.6 + 0.4 * Math.sin(TAU * g.tw * p + g.ph * TAU));
+        if (a < 0.02) continue;
+        glowFast(ctx, gx, gy, g.r * 2.4, '#fff4d0', a);
+      }
+      ctx.restore();
+      // the stars round Bob's head (riding on him as he reels)
+      inSprite(ctx, bob, () => dizzy(ctx, DIZZY.x, DIZZY.y, DIZZY.r, 3, 0.6 + TAU * 3 * p, '#ffe066'));
+    },
+  };
+}
+
 registerCardScene(
   BOOMERANG_CARD,
   rareLive({
-    loop: 5.2,
+    loop: LOOP_S,
     at: 2.0,
     dur: 2.6,
     sprites: { bob: 1, patty: 1, peel: 1 },
+    ambient: boomerangAmbient,
     setup(k) {
       const bob = k.sprite('bob');
       const pat = k.sprite('patty');

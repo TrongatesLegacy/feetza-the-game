@@ -14,15 +14,17 @@
 // the water); the ring's glow, the ribbon (pixel by pixel) and the flour flung off it (still); the peel (a sprite:
 // blade, neck and handle painted pixel by pixel from one outline); the dough (a sprite). Live: a pulse of gold runs
 // round the ring from its tail to the blade, the ring flares charged and its gap closes, the peel rocks on along its
-// swing and back, the dough lifts and tips, a puff of flour flies off its rim.
+// swing and back, the dough lifts and tips, a puff of flour flies off its rim. All loop the peel rocks on along its
+// swing with the dough turning on it, glints run round the ribbon, flour sheds off it and the shore's lights twinkle
+// (the ambient: loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1253,6 +1255,101 @@ const PUFF = Array.from({ length: 12 }, (_, i) => ({ a: -2.7 + 1.1 * hash(i, 71)
 /** The dough's rim at its front (up and left), where the puff leaves. */
 const PUFF_AT: Pt = [DOUGH.x - AX.ux * DOUGH.ru, DOUGH.y - AX.uy * DOUGH.ru];
 
+/** Off the ribbon (card units: how far outside its band, 0 on it), for what passes behind the ring. */
+function offRing(x: number, y: number): number {
+  const dx = x - C[0];
+  const dy = y - C[1];
+  const qx = (dx * CT + dy * ST) / RX;
+  const qy = (-dx * ST + dy * CT) / RY;
+  const a = Math.atan2(qy, qx);
+  const s = chargeAt(a);
+  if (s < 0) return 99;
+  const rho = Math.hypot(RX * Math.cos(a), RY * Math.sin(a));
+  return Math.max(0, Math.abs((Math.hypot(qx, qy) - 1) * rho) - halfW(s));
+}
+/** The shore's lights that twinkle: those clear of the pine's trunk, the ring, the peel and the parapet. */
+const TWINKLERS = SHORE_LIGHTS.filter((q, i) => {
+  if (i % 2) return false;
+  // the pine's trunk (from the shore up to its fork) and its crown
+  const tx = 14 + (44 - 14) * smooth(SEA_Y + 2, 98, q.y);
+  if (q.x < 120 && (Math.abs(q.x - tx) < 7 || q.y < 112)) return false;
+  return offRing(q.x, q.y) > 6 && offPeel(q.x, q.y) > 8 && !(q.x > NEAR_X && q.y > capY(q.x) - 4) && !(q.x > POT_BOX.x && q.x < POT_BOX.x + POT_BOX.w && q.y > POT_BOX.y);
+}).map((q, i) => ({ ...q, n: 2 + (i % 4), ph: hash(i, 301) }));
+/** Flour shed off the charged half of the ribbon: where each leaves it and which way it drifts. */
+const SHED = Array.from({ length: 22 }, (_, i) => {
+  const s = 0.35 + 0.6 * hash(i, 311);
+  const a = PHB - (1 - s) * (TAU - GAP);
+  return { a, s, f0: hash(i, 312), c: 1 + Math.floor(hash(i, 313) * 2), out: 16 + 20 * hash(i, 314), r: 0.7 + 0.9 * hash(i, 315) };
+});
+
+/** The ambient (all loop, under the beat): the peel never stops. It keeps rocking along its swing on the pizzaiolo's
+ *  grip (about the handle's end) with the dough riding it, the dough turning and lifting a little on the blade as it
+ *  spins; gold glints run round the ribbon from its tail to the blade (the charge still coming in), flour sheds off
+ *  the charged half and drifts out, and the shore's lights twinkle across the bay. Whole cycles a loop. */
+function doughAmbient(k: CardLive): RareAmbient {
+  const peel = k.sprite('peel');
+  const dough = k.sprite('dough');
+  const glints = k.calm ? 1 : 3;
+  const shed = k.calm ? SHED.filter((_, i) => i % 3 === 0) : SHED;
+  const tw = k.calm ? TWINKLERS.filter((_, i) => i % 3 === 0) : TWINKLERS;
+  return {
+    update(p) {
+      // the rock along the swing (2 a loop), about the handle's end; the dough riding it round
+      const a = 0.02 * Math.sin(TAU * 2 * p) + 0.005 * Math.sin(TAU * 4 * p + 0.9);
+      peel.rotation += a;
+      const qx = DOUGH.x + dough.x - E[0];
+      const qy = DOUGH.y + dough.y - E[1];
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      dough.x += qx * c - qy * sn - qx;
+      dough.y += qx * sn + qy * c - qy;
+      // and its own turn and lift on the blade
+      const lift = 0.5 - 0.5 * Math.cos(TAU * 3 * p);
+      dough.x += -1.6 * lift;
+      dough.y += -3.5 * lift;
+      dough.rotation += a - 0.035 * Math.sin(TAU * 3 * p + 0.5);
+    },
+    draw(ctx, p) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // the shore's lights twinkling
+      for (const q of tw) {
+        const v = 0.5 + 0.5 * Math.sin(TAU * (q.n * p + q.ph));
+        glowFast(ctx, q.x, q.y, 3.4 + 1.2 * q.k, q.warm ? '#ffcf86' : '#d8e4ff', 0.6 * q.k * v * v);
+      }
+      // glints running round the ribbon to the blade (2 laps a loop), brightening as the ribbon charges
+      for (let j = 0; j < glints; j++) {
+        const f = (j / glints + 2 * p) % 1;
+        const i = Math.round(f ** 1.2 * (RING.length - 1));
+        const q = RING[i];
+        const a = offBlade[i] * Math.sin(Math.PI * f) * (0.25 + 0.75 * q.s);
+        if (a < 0.02) continue;
+        glowFast(ctx, q.x, q.y, 16 + 14 * q.s, '#ffbe50', 0.45 * a);
+        glowFast(ctx, q.x, q.y, 6 + 4 * q.s, '#fff4d0', 0.7 * a);
+      }
+      ctx.restore();
+      // flour shed off the ribbon, drifting out and down, fading
+      ctx.save();
+      for (const d of shed) {
+        const f = (d.f0 + d.c * p) % 1;
+        const [x0, y0] = ringAt(d.a + f * 0.12, 0);
+        const [x1, y1] = ringAt(d.a + f * 0.12, d.out);
+        const x = x0 + (x1 - x0) * f;
+        const y = y0 + (y1 - y0) * f + 8 * f * f;
+        const a = Math.sin(Math.PI * f) * smooth(4, 10, offPeel(x, y));
+        if (a < 0.03) continue;
+        const col = ribbonCol(d.s);
+        ctx.globalCompositeOperation = d.s > 0.6 ? 'lighter' : 'source-over';
+        ctx.fillStyle = `rgba(${col[0] | 0},${col[1] | 0},${col[2] | 0},${(0.75 * a).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, d.r * (1 + 0.5 * f), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   DOUGHSPINNER_CARD,
   rareLive({
@@ -1349,5 +1446,6 @@ registerCardScene(
         },
       };
     },
+    ambient: doughAmbient,
   }),
 );

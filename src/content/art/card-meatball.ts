@@ -19,10 +19,10 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, flash, rareLive } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1184,6 +1184,85 @@ export const MEATBALL_CARD: CardSceneSpec = {
  *  burst of drops, the meatball out of the mouth and up the arc to where the still holds it. */
 const LAUNCH = 0.42;
 
+// ——— the ambient: what keeps moving between the shots (loops never pause) ———
+
+/** A wisp of steam: pale, its underside warmed by the pod's red light. */
+function wisp(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a: number): void {
+  if (a <= 0.005 || r <= 0) return;
+  const g = ctx.createRadialGradient(x, y + r * 0.35, 0, x, y, r);
+  g.addColorStop(0, rgba('#ffd0b8', a));
+  g.addColorStop(0.5, rgba('#b88a80', a * 0.55));
+  g.addColorStop(1, rgba('#4a5a5c', 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
+
+/** Steam curling up out of the pod's torn mouth (the hot inside in the cool night air), each wisp once or twice a loop. */
+const MOUTH_STEAM = Array.from({ length: 10 }, (_, i) => ({ c: 1 + (i % 2), ph: hash(i, 121), dx: (hash(i, 122) - 0.5) * 18, lean: -6 + hash(i, 123) * 22, r: 6 + hash(i, 124) * 5, sway: 1 + (i % 3) }));
+/** Steam off the hot meatball at the top of its lob, trailing up off its crown. */
+const BALL_STEAM = Array.from({ length: 6 }, (_, i) => ({ c: 2, ph: i / 6 + hash(i, 125) * 0.05, dx: (hash(i, 126) - 0.5) * 30, r: 5 + hash(i, 127) * 4 }));
+
+/** The ambient: the pod's red-hot mouth breathes, the next pod's seams glow and fade as it swells, steam curls up out
+ *  of the mouth and off the meatball, the meatball turns a little and hangs at the top of its lob, and a few cool motes
+ *  drift in the haze over the town behind it. The shot rides on top. */
+function meatballAmbient(k: CardLive): RareAmbient {
+  const ball = k.sprite('ball');
+  ball.pivot = [BALL.x, BALL.y];
+  const ms = k.calm ? MOUTH_STEAM.slice(0, 4) : MOUTH_STEAM;
+  const bs = k.calm ? BALL_STEAM.slice(0, 3) : BALL_STEAM;
+  const motes = ambientMotes({
+    box: { x: 380, y: 10, w: 176, h: 200 },
+    n: 22,
+    down: true,
+    cross: 1,
+    size: [0.7, 1.4],
+    col: '#cfeff0',
+    a: 0.7,
+    // in the haze behind the ball, and never over the ball (it's in front)
+    lit: (x, y) => (Math.hypot(x - BALL.x - ball.x, y - BALL.y - ball.y) < BALL.r * ball.scaleX + 4 ? 0 : 0.35 + Math.exp(-((x - 468) ** 2 + (y - 84) ** 2) / (2 * 80 * 80))),
+    calm: k.calm,
+  });
+  return {
+    update(p) {
+      // turning a little (the shot never turns it) and hanging at the top of its lob (on top of the shot's flight)
+      ball.rotation = 0.07 * Math.sin(TAU * p + 0.4);
+      ball.y += 1.8 * Math.sin(TAU * 2 * p + 1.2);
+    },
+    draw(ctx, p) {
+      motes.draw?.(ctx, p, -1);
+      ctx.save();
+      // the mouth breathing, the next pod's seams
+      const br = 0.5 + 0.5 * Math.sin(TAU * 3 * p) * (0.7 + 0.3 * Math.sin(TAU * p + 0.8));
+      glowFast(ctx, MO[0], MO[1], 64, '#ff4a1a', 0.1 + 0.16 * br);
+      glowFast(ctx, MO[0] - UX * 4, MO[1] - UY * 4, 20, '#fff0c0', 0.12 * br);
+      const sw = 0.5 + 0.5 * Math.sin(TAU * 2 * p + 2.1);
+      glowFast(ctx, NEXT.x + Math.cos(NEXT.ang) * NEXT.a * 0.7, NEXT.y + Math.sin(NEXT.ang) * NEXT.a * 0.7, 26, '#ff4a1a', 0.08 + 0.18 * sw);
+      // steam out of the mouth
+      for (const s of ms) {
+        const q = (((p * s.c + s.ph) % 1) + 1) % 1;
+        const x = MO[0] + s.dx + s.lean * q + Math.sin(TAU * (s.sway * p + s.ph)) * 4 * q;
+        const y = MO[1] - 10 - q * 80;
+        wisp(ctx, x, y, s.r * (0.8 + 1.9 * q), 0.6 * Math.min(1, q / 0.15) * (1 - q) ** 1.1);
+      }
+      // steam off the ball, riding it (gone with it while it's out of the picture)
+      if (ball.alpha > 0.01) {
+        const cx = BALL.x + ball.x;
+        const cy = BALL.y + ball.y;
+        const sc = ball.scaleX;
+        for (const s of bs) {
+          const q = (((p * s.c + s.ph) % 1) + 1) % 1;
+          const x = cx + s.dx * sc * (1 - q * 0.4) + q * 6;
+          const y = cy - BALL.r * sc * 0.75 - q * 46;
+          wisp(ctx, x, y, s.r * (0.8 + 1.8 * q), 0.55 * ball.alpha * Math.min(1, q / 0.2) * (1 - q) ** 1.3);
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
 /** A few drops of the fresh burst, placed once (their direction off the arc, speed, size). */
 const BURST = Array.from({ length: 14 }, (_, i) => ({ a: ANG + (hash(i, 111) - 0.5) * 1.4, v: 60 + hash(i, 112) * 90, r: 1.5 + hash(i, 113) * 2.8 }));
 
@@ -1194,6 +1273,7 @@ registerCardScene(
     at: 1.2,
     dur: 2.4,
     sprites: { ball: 1 },
+    ambient: meatballAmbient,
     setup(k) {
       const ball = k.sprite('ball');
       let u0 = -1;

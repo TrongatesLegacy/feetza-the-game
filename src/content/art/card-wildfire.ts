@@ -8,7 +8,10 @@
 // dies, and as it clears the forest stands fresh and the feet tiptoe back in.
 //
 // Far to near: the sky and the far glow, the far rows, the near rows, the floor and the matchbox; live: the fire on
-// every head (flare, flame, char), the leaps, the embers, the light on the floor, the feet, the smoke.
+// every head (flare, flame, char), the leaps, the embers, the light on the floor, the feet, the smoke; and all loop, so
+// it never sits still between fires (loops never pause): the far wildfire burning on behind the forest (its glow
+// flickering, its smoke churning, its sparks rising, the stars over it twinkling) and the old fire's embers smouldering
+// in the litter, spitting sparks.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -880,6 +883,111 @@ function smoke(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** The far wildfire, burning all loop (it was already burning before this forest caught, and it still is when the
+ *  forest stands fresh again): its glow under its smoke flickering along the horizon, its smoke banks churning up off
+ *  it, lit orange from below, and sparks rising off it into the night. All behind the forest: the matches the world
+ *  painted are kept out of it (`behindMatches`), and the live fire, smoke and feet are drawn over it. */
+function farFire(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  ctx.save();
+  behindMatches(ctx);
+  // the glow along the horizon, flickering: a few hot spots breathing out of step
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 5; i++) {
+    const x = 40 + i * 120 + Math.sin(TAU * (p * 2 + i * 0.3)) * 14;
+    const f = 0.55 + 0.25 * Math.sin(TAU * (p * (5 + i) + hash(i + 40))) + 0.2 * Math.sin(TAU * (p * (11 + 2 * i) + hash(i + 41)));
+    glowFast(ctx, x, HOR - 6, 70 + 18 * f, '#ff7a2a', 0.25 * f);
+  }
+  // the smoke churning up off the banks, slow, lit orange underneath
+  ctx.globalCompositeOperation = 'source-over';
+  const lit = billows('#a8583a', true, SMOKES);
+  const set = billows('#3a3040', true, SMOKES);
+  for (let i = 0; i < 9; i++) {
+    const f = (p * (1 + (i % 2)) + hash(i + 20)) % 1;
+    const x = [80, 300, 500][i % 3] + (hash(i + 21) - 0.5) * 160 + f * 22;
+    const y = HOR - 22 - f * 46;
+    const rr = 16 + f * 22;
+    const a = Math.sin(Math.PI * f);
+    ctx.globalAlpha = 0.2 * a;
+    ctx.drawImage(set[i % 4], x - rr, y - rr, rr * 2, rr * 2);
+    ctx.globalAlpha = 0.28 * a * (1 - f * 0.6);
+    ctx.drawImage(lit[(i + 1) % 4], x - rr * 0.8, y - rr * 0.5, rr * 1.6, rr * 1.4);
+  }
+  ctx.globalAlpha = 1;
+  // sparks off it, rising into the night and drifting with the wind, flickering out
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 40; i++) {
+    const f = (p * (4 + (i % 3)) + hash(i + 60)) % 1;
+    const x = hash(i + 61) * W + f * 34 + Math.sin(TAU * (f * 1.5 + hash(i + 62))) * 6;
+    const y = HOR - 34 - f * (60 + hash(i + 63) * 50);
+    const a = smoothIn(f) * (1 - f) * (0.65 + 0.35 * Math.sin(TAU * (p * (17 + (i % 5)) + hash(i + 64))));
+    if (a <= 0.01) continue;
+    ctx.fillStyle = rgba('#ff8a2a', 0.45 * a);
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillStyle = rgba('#ffe2a0', a);
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  }
+  // a few stars over the smoke twinkling in the heat's shimmer
+  for (let i = 0; i < 12; i++) {
+    const x = 12 + hash(i + 80) * (W - 24);
+    const y = 6 + hash(i + 81) * 70;
+    const tw = Math.sin(TAU * (p * (3 + (i % 4)) + hash(i + 82))) ** 2;
+    if (tw < 0.05) continue;
+    glowFast(ctx, x, y, 3 + 3 * tw, '#c8d8ff', 0.35 * tw);
+    ctx.fillStyle = rgba('#f0f4ff', 0.85 * tw);
+    ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
+  }
+  ctx.restore();
+}
+const smoothIn = (f: number) => sstep(0, 0.12, f);
+
+/** The old fire's embers still smouldering in the litter (where it went through before), all loop: each breathes hot and
+ *  dim in its own time, now and then spitting a spark that hops up and falls back. In front of the forest's feet, under
+ *  the three feet (drawn after), clear of the matchbox. */
+const SMOULDER = Array.from({ length: 16 }, (_, i) => ({
+  x: 128 + hash(i + 100) * 420,
+  y: 250 + hash(i + 101) * 42,
+  c: 5 + (i % 4),
+  ph: hash(i + 102),
+  hop: hash(i + 103),
+}));
+function smoulder(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [i, e] of SMOULDER.entries()) {
+    const b = 0.5 + 0.5 * Math.sin(TAU * (p * e.c + e.ph));
+    glowFast(ctx, e.x, e.y, 7 + 5 * b, '#ff5a1a', 0.18 + 0.3 * b);
+    ctx.fillStyle = rgba('#ffc060', 0.35 + 0.6 * b);
+    ctx.fillRect(e.x - 1, e.y - 0.7, 2, 1.4);
+    // a spark spat out of it: a little hop up and over, four times a loop, out of step with the others
+    const f = (p * 4 + e.hop) % 1;
+    if (f < 0.4) {
+      const k = f / 0.4;
+      const sx = e.x + (i % 2 ? 1 : -1) * k * 10;
+      const sy = e.y - Math.sin(Math.PI * k) * (12 + 10 * e.ph);
+      ctx.fillStyle = rgba('#ff9a3a', 0.4 * Math.sin(Math.PI * k));
+      ctx.fillRect(sx - 1.8, sy - 1.8, 3.6, 3.6);
+      ctx.fillStyle = rgba('#ffe8b0', Math.sin(Math.PI * k));
+      ctx.fillRect(sx - 0.9, sy - 0.9, 1.8, 1.8);
+    }
+  }
+  ctx.restore();
+}
+
+/** Clip to the sky behind the forest: every match the world painted (its stick and its head) cut out of it, one by one
+ *  (each clip cuts the next match out of what's left, so where two overlap neither shows through). */
+function behindMatches(ctx: Ctx): void {
+  for (const m of MATCHES) {
+    const hw = Math.max(m.w / 2, m.w * 0.84) + 1;
+    const top = m.y - m.h - m.w * 1.05 * 0.65 - 1;
+    const c = new Path2D();
+    c.rect(0, 0, W, H);
+    c.rect(m.x - hw, top, hw * 2, m.y - top + 2);
+    ctx.clip(c, 'evenodd');
+  }
+}
+
 function scene(ctx: Ctx, P: Parts, t: number): void {
   floorLight(ctx, t);
   for (const [i, m] of MATCHES.entries()) if (m.row > 0) fire(ctx, P, m, t, i);
@@ -922,6 +1030,9 @@ registerCardScene(WILDFIRE_CARD, (k) => {
     },
     draw(ctx) {
       if (k.calm) return;
+      // (the far fire and the smouldering litter live only: the still is as it was painted)
+      farFire(ctx, t);
+      smoulder(ctx, t);
       scene(ctx, partsAt(), t);
     },
   };

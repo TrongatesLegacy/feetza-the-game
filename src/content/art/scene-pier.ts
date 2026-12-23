@@ -1129,14 +1129,27 @@ export function gullStanding(c: Ctx, x: number, y: number, s: number, p: GullPos
   c.strokeStyle = '#5a3a10';
   c.lineWidth = 0.8;
   c.stroke();
-  c.restore();
-  // the mouth's inside when open
+  // open, the bill is see-through between its mandibles (seen side on there's no far wall to the mouth): only a thin
+  // red line along the lower mandible's inner edge, and a little dark in the gape's corner
   if (p.open > 0.1) {
-    c.fillStyle = '#c04a4a';
+    c.strokeStyle = '#c04a4a';
+    c.lineWidth = 0.7;
     c.beginPath();
-    c.moveTo(1, 0.5);
-    c.lineTo(-12, 0.5);
-    c.lineTo(-10 * Math.cos(open), 0.5 + 10 * Math.sin(open));
+    c.moveTo(0.5, 0.35);
+    c.lineTo(-11, 1.25);
+    c.stroke();
+  }
+  c.restore();
+  if (p.open > 0.1) {
+    const cu = Math.cos(open * 0.4);
+    const su = Math.sin(open * 0.4);
+    const cl = Math.cos(-open * 0.6);
+    const sl = Math.sin(-open * 0.6);
+    c.fillStyle = '#5a1a1a';
+    c.beginPath();
+    c.moveTo(1.5, 0.6);
+    c.lineTo(-3.5 * cu - 0.7 * su, -3.5 * su + 0.7 * cu);
+    c.lineTo(-3.5 * cl - 0.6 * sl, -3.5 * sl + 0.6 * cl);
     c.closePath();
     c.fill();
   }

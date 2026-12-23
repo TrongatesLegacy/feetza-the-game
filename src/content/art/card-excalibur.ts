@@ -781,6 +781,120 @@ function fireflies(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** A hash: a number from 0 to 1 for a number (the falling leaves' lanes, the mist's banks). */
+const hashX = (n: number) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** Where single leaves come down (x lanes clear of the near stalks, which are in front of everything), how far down the
+ *  floor they land (deeper lanes land higher), and how many times each falls in a loop. */
+const LEAF_FALLS: [number, number, number][] = [
+  [104, 470, 2],
+  [168, 500, 2],
+  [214, 452, 1],
+  [262, 488, 2],
+  [298, 440, 2],
+  [356, 462, 2],
+  [400, 506, 2],
+  [436, 448, 2],
+  [130, 530, 1],
+  [190, 476, 1],
+  [240, 512, 2],
+  [282, 456, 2],
+  [384, 440, 1],
+  [420, 530, 2],
+];
+
+/** One bamboo leaf at (x, y): long and narrow, a midrib, turned `ang`; `flip` (−1…1) its tumble (its width foreshortened,
+ *  the moonlit top or the darker underside towards us). */
+function fallingLeaf(ctx: Ctx, x: number, y: number, len: number, ang: number, flip: number, a: number): void {
+  const wd = 5.6 * Math.max(0.18, Math.abs(flip));
+  // (how much of its top is turned to us: blended through the edge-on moment, so nothing switches)
+  const up = sstep(-0.35, 0.35, flip);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  // (its face catching the moon as it turns to it)
+  const shine = Math.max(0, flip) ** 4;
+  ctx.fillStyle = mix('#5a8a52', mix('#a8d07e', '#e4fcc8', shine * 0.75), up);
+  ctx.beginPath();
+  ctx.moveTo(-len / 2, 0);
+  ctx.quadraticCurveTo(-len * 0.1, -wd, len / 2, 0);
+  ctx.quadraticCurveTo(-len * 0.1, wd, -len / 2, 0);
+  ctx.fill();
+  // (the moon on its upper edge, the midrib)
+  ctx.strokeStyle = rgba(mix('#9ac8a8', '#e8fff0', up), 0.55 + shine * 0.4);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-len / 2, 0);
+  ctx.quadraticCurveTo(-len * 0.1, -wd, len / 2, 0);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#1a3420', 0.5);
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.45, 0);
+  ctx.lineTo(len * 0.45, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The grove never still: single leaves letting go up in the canopy and coming down through the moonlight all loop,
+ *  tumbling and swaying side to side, landing on the litter and fading into it (whole falls a loop; the gust's own
+ *  drift rides over them). */
+function leafFall(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  LEAF_FALLS.forEach(([lx, land, n], i) => {
+    const per = LOOP / n;
+    const u = (((t + hashX(i * 3.1) * per) % per) + per) % per / per;
+    const fall = 0.78;
+    const sw = hashX(i * 7.7) * TAU;
+    const len = 24 + hashX(i * 5.3) * 9;
+    if (u < fall) {
+      const k = u / fall;
+      const y = lerp(-60, land, k);
+      // (side to side as it comes down, tipping into each swing)
+      const osc = 2 + (i % 2);
+      const swing = Math.sin(k * TAU * osc + sw);
+      const x = lx + swing * 16;
+      const ang = 0.5 * Math.cos(k * TAU * osc + sw) + (i % 2 ? 0.3 : -0.3);
+      // (settling flat, top up, as it comes to the floor)
+      const flip = lerp(Math.cos(k * TAU * (3 + (i % 3)) + sw), 0.3, sstep(0.86, 1, k));
+      fallingLeaf(ctx, x, y, len, ang, flip, Math.min(1, k * 10));
+    } else {
+      // landed: lying on the litter, settling into it
+      const k = (u - fall) / (1 - fall);
+      const x = lx + Math.sin(TAU * (2 + (i % 2)) + sw) * 16;
+      fallingLeaf(ctx, x, land, len, (i % 2 ? 0.3 : -0.3) + 0.5 * Math.cos(sw), 0.3, 1 - sstep(0.2, 1, k));
+    }
+  });
+  ctx.restore();
+}
+
+/** The night mist lying low over the floor, drifting slowly through the stalks, thickening and thinning, the moonlight
+ *  in it (a whole crossing a loop). */
+function floorMist(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  ctx.save();
+  for (let i = 0; i < 8; i++) {
+    const h1 = hashX(i * 2.7 + 1);
+    const rx = 120 + hashX(i * 6.1) * 90;
+    // (wrapping well off the card either side, its soft edge with it)
+    const x = -rx * 1.2 + ((h1 + p) % 1) * (W + rx * 2.4);
+    const y = 372 + hashX(i * 4.3 + 2) * 150 + Math.sin(p * TAU * 2 + i) * 5;
+    const a = 0.3 + 0.09 * Math.sin(p * TAU * (1 + (i % 3)) + h1 * 6);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.32);
+    glowFast(ctx, 0, 0, rx, '#8ac8b0', a);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 /** The night wind's gust of leaves through the grove: a dense drift from the right, the scene put back under it. */
 function gust(ctx: Ctx, t: number): void {
   const k = (t - B.gust0) / (B.gust1 + 0.2 - B.gust0);
@@ -828,12 +942,16 @@ function star(ctx: Ctx, x: number, y: number, s: number, col: string): void {
   ctx.restore();
 }
 
-function scene(ctx: Ctx, t: number): void {
+function scene(ctx: Ctx, t: number, live = false): void {
   const P = partsAt();
+  if (live) floorMist(ctx, t);
   stalks(ctx, P, t);
   slicesShadow(ctx, t);
   pizza(ctx, P, t);
   tonyAndSword(ctx, P, t);
+  // (every leaf lands on the floor nearer than Tony stands, so they come down in front of him and the pizza: one
+  // coming down onto the fallen slices lies on them)
+  if (live) leafFall(ctx, t);
   slashArc(ctx, t);
   fireflies(ctx, t);
   gust(ctx, t);
@@ -878,7 +996,7 @@ registerCardScene(EXCALIBUR_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.45));
-      scene(ctx, t);
+      scene(ctx, t, true);
       ctx.restore();
     },
   };

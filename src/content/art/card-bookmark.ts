@@ -1,9 +1,9 @@
 // Mark of the Peel's card (Rare: a still and one idle beat; the gate's MP2, the searchlight, with the pilot's re-check:
-// the searchlight's circle the light, hard white, the yard in navy, the others dark shapes; painted in Rare batch 15,
+// the searchlight's circle the light, hard white, the yard in navy; painted in Rare batch 15,
 // 2026-12-15, the foot-as-subject pilot; finished in Rare batch 16 under the Epic feet bar). The card marks the foot it smacks: it takes more for a while. A prison yard at
-// night: a searchlight (its lamp leaning in at the top left) has snapped onto one foot among the others creeping across the yard,
-// and it stands frozen in the hard white circle, toes splayed, a ball and chain at its ankle; the others are dark
-// shapes at the circle's edge. Every few seconds the light snaps on again: a flash, the iris closing on it, the foot
+// night: a searchlight (its lamp leaning in at the top left) has snapped onto one foot creeping across the yard,
+// and it stands frozen in the hard white circle, toes splayed, a ball and chain at its ankle; the empty yard, the fence
+// and the mist round the circle (no other foot: the filler-feet run, 2026-12-22). Every few seconds the light snaps on again: a flash, the iris closing on it, the foot
 // flinching.
 //
 // Lit with the kit's lighting pass (keyLight): the searchlight is the one light, a hard white beam from the front,
@@ -14,7 +14,7 @@
 // off in a hard, cool terminator (the kit's `terminator`).
 //
 // Far to near: the sky, the cell block, the yard and the beam (traced), the tower, the fence and the wire, the mist at
-// its foot, the beam's haze, the dark feet, the circle's bright rim, the hero's contact, the ball and chain, the lamp
+// its foot, the beam's haze, the circle's bright rim, the hero's contact, the ball and chain, the lamp
 // and its glare (all still); the hero foot with its shackle and chain (a sprite). Live: the snap's flash, the iris and
 // the rim ringing (top), the foot's flinch.
 
@@ -23,12 +23,11 @@ import { cardCache } from '../../art/scene/cardCache';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminator } from '../../art/scene/litFoot';
-import { rimLit } from '../../art/scene/burn';
 import { smooth } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { pose, pxPerUnit } from '../../art/style/kit';
-import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('bookmark');
 
@@ -142,12 +141,6 @@ const FOOT_BOX = { x: FOOT.x - 112, y: 0, w: 224, h: FOOT.y + 10 };
 const BALL: V3 = [-0.72, 0.17, -0.52];
 const BALL_R = 0.17;
 const CUFF = { x: FOOT.x - 4, y: FOOT.y - FOOT.w * (TOE_BAND + (1.2 - TOE_BAND) * INSTEP), rx: 37, ry: 12 };
-
-/** The other feet, dark at the circle's edge: their soles (world), width (units), which. */
-const OTHERS = [
-  { id: 'tina', x: -1.18, z: 0.15, w: 0.85, flip: true },
-  { id: 'harold', x: 1.6, z: 0.45, w: 0.85, flip: false },
-];
 
 /** The searchlight on the hero: from the front, above, a little left; its shade the yard's navy; a navy rim behind. */
 const SPOT_LIGHT: FootLight = {
@@ -771,50 +764,6 @@ function tower(ctx: Ctx): void {
   ctx.restore();
 }
 
-// ——— the dark feet at the circle's edge ———
-
-const othersC = C.slot<LitFoot[]>();
-const NIGHT: FootLight = {
-  key: { from: [0, -1], lit: '#2a3456', shade: '#0e1228' },
-  rims: [{ from: [0, -1], col: '#3a4c90', a: 0.7, w: 2.5 }],
-};
-
-function others(ctx: Ctx): void {
-  const k = Math.min(2, pxPerUnit(ctx));
-  const feet = othersC.v ?? (othersC.v = OTHERS.map((o) => silhouette(litFoot(o.id, pose({ curl: -0.3, wiggle: [-0.4, 0.3, -0.3, 0.35, -0.3] }), o.w * (FL / (o.z - EYE[2])), { leg: 300, light: NIGHT, res: k, flip: o.flip }), o.x < 0 ? 1 : -1)));
-  for (const [i, o] of OTHERS.entries()) {
-    const [x, y] = proj(o.x, 0, o.z);
-    const w = o.w * (FL / (o.z - EYE[2]));
-    glowAt(ctx, x, y, w * 0.6, '#000008', 0.5, 0.25);
-    drawLitFoot(ctx, feet[i], { tilt: 0, sx: 1, sy: 1, lift: 0 }, x, y, w);
-  }
-}
-
-/** A lit foot made a dark shape: the night's navy over all of it, a thin cool rim along its top and outer edge. */
-function silhouette(f: LitFoot, side: number): LitFoot {
-  const [c, x] = makeCanvas(f.canvas.width, f.canvas.height);
-  x.drawImage(f.canvas, 0, 0);
-  x.globalCompositeOperation = 'source-atop';
-  x.fillStyle = rgba('#060a1a', 0.95);
-  x.fillRect(0, 0, c.width, c.height);
-  // the foot itself caught faintly by the circle's light bouncing off the yard, the leg rising into the night
-  const fh = 270 * (f.canvas.width / 220) * 0.5;
-  const g = x.createLinearGradient(0, f.oy, 0, f.oy - fh);
-  g.addColorStop(0, rgba('#1c2650', 0.6));
-  g.addColorStop(1, rgba('#2c3a70', 0));
-  x.fillStyle = g;
-  x.fillRect(0, f.oy - fh, c.width, fh + 4);
-  x.globalCompositeOperation = 'source-over';
-  return {
-    ...f,
-    canvas: rimLit(c, [
-      { from: [side, 0.5], col: '#7c8cc8', a: 0.6, w: 1.6 * f.k, soft: 1 * f.k },
-      { from: [-0.8, -0.6], col: '#c8d4ff', a: 0.75, w: 1.5 * f.k, soft: 0.8 * f.k },
-      { from: [0, 1], col: '#a0b0e8', a: 0.75, w: 1.6 * f.k, soft: 1 * f.k },
-    ]) as HTMLCanvasElement,
-  };
-}
-
 // ——— the ball and chain ———
 
 function ballAndChain(ctx: Ctx): void {
@@ -982,22 +931,50 @@ function world(ctx: Ctx): void {
   ctx.drawImage(haze, 0, 0, W, H);
   ctx.restore();
   haze.width = haze.height = 0;
-  // the others in front of the haze: solid dark shapes, not ghosts in it
-  others(ctx);
   ring(ctx);
+  puddle(ctx);
   contact(ctx);
   ballAndChain(ctx);
   glare(ctx);
 }
 
+/** A rain puddle out on the dark yard at the right, past the circle: black water holding a cool sliver of the sky's navy
+ *  along its far edge and two glints of the searchlight. */
+function puddle(ctx: Ctx): void {
+  const [x, y, rx, ry] = [478, 262, 46, 7];
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, -0.03, 0, TAU);
+  ctx.fillStyle = rgba('#02040c', 0.6);
+  ctx.fill();
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+  g.addColorStop(0, rgba('#5a6ab0', 0.5));
+  g.addColorStop(0.35, rgba('#1a2450', 0.25));
+  g.addColorStop(1, rgba('#000000', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+  ctx.restore();
+  ctx.strokeStyle = rgba('#8a9ae0', 0.45);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, -0.03, Math.PI * 1.08, Math.PI * 1.75);
+  ctx.stroke();
+  glowFast(ctx, x - 18, y - 3, 5, '#e8eeff', 0.7);
+  glowFast(ctx, x + 10, y - 4, 3, '#e8eeff', 0.5);
+}
+
 /** The searchlight itself, at the top left where the beam comes in: the lamp's steel drum leaning into the picture, its
  *  lens blazing (the Fresnel rings, a hot core), the glare round it and a few streaks across the night. */
-function glare(ctx: Ctx): void {
-  // where the beam's axis leaves the top of the picture, pulled in so the lamp's face shows
+/** The lamp's face on the screen: where the beam's axis leaves the top of the picture, pulled in so the face shows. */
+const LAMP_AT = ((): [number, number] => {
   const t = (EYE[1] + (HZ * (A0[2] - EYE[2])) / FL - A0[1]) / LD[1];
-  let [gx, gy] = proj(A0[0] + LD[0] * t, A0[1] + LD[1] * t, A0[2] + LD[2] * t);
-  gx = Math.max(LAMP.x, gx);
-  gy = Math.max(LAMP.y, gy);
+  const [gx, gy] = proj(A0[0] + LD[0] * t, A0[1] + LD[1] * t, A0[2] + LD[2] * t);
+  return [Math.max(LAMP.x, gx), Math.max(LAMP.y, gy)];
+})();
+
+function glare(ctx: Ctx): void {
+  const [gx, gy] = LAMP_AT;
   const { r, rot } = LAMP;
   glowAt(ctx, gx, gy, 170, '#c8d4ff', 0.3);
   ctx.save();
@@ -1148,6 +1125,121 @@ export const BOOKMARK_CARD: CardSceneSpec = {
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.4;
 
+/** The circle's middle on the yard (the beam's axis lands there). */
+const SPOT_AT = proj(SPOT[0], 0, SPOT[2]);
+
+/** Whether (x, y) is on the hero, its leg or the ball (soft-edged, 0 clear … 1 on it): the beam's dust stays off them. */
+function onHero(x: number, y: number): number {
+  const leg = sat(Math.min(x - 222, 336 - x) / 10) * sat((96 - y) / 10);
+  const foot = sat(1 - (Math.hypot((x - FOOT.x + 4) / 100, (y - 168) / 94) - 1) * 8);
+  const ball = sat(1 - (Math.hypot(x - 172, y - 222) - 32) / 8);
+  return Math.max(leg, foot, ball);
+}
+
+/** One moth, front-on to us, its four wings and its body one outline (a body tapering to the tail, the wings swept
+ *  out from its shoulders), the wings' spread `s` (1 open … 0.5 at the turn of its wingbeat). */
+function moth(ctx: Ctx, x: number, y: number, z: number, s: number, rot: number, body: string, edge: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(z, z);
+  const w = 4.6 * s;
+  ctx.beginPath();
+  ctx.moveTo(0, -2.2);
+  // the right forewing out from the shoulder to its tip and back along its trailing edge to the hindwing
+  ctx.bezierCurveTo(w * 0.4, -2.8, w * 0.95, -2.6, w, -1.2);
+  ctx.bezierCurveTo(w * 0.9, -0.2, w * 0.5, 0, w * 0.42, 0.3);
+  ctx.bezierCurveTo(w * 0.7, 1.2, w * 0.5, 2.4, w * 0.18, 1.9);
+  // the tail
+  ctx.quadraticCurveTo(0.4, 2.6, 0, 3.4);
+  ctx.quadraticCurveTo(-0.4, 2.6, -w * 0.18, 1.9);
+  ctx.bezierCurveTo(-w * 0.5, 2.4, -w * 0.7, 1.2, -w * 0.42, 0.3);
+  ctx.bezierCurveTo(-w * 0.5, 0, -w * 0.9, -0.2, -w, -1.2);
+  ctx.bezierCurveTo(-w * 0.95, -2.6, -w * 0.4, -2.8, 0, -2.2);
+  ctx.closePath();
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  // shaded inside the one outline: the furry body down its middle, the fold between fore and hind wings
+  ctx.strokeStyle = rgba(edge === body ? '#000000' : '#1a1d2c', 0.45);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(0, -1.8);
+  ctx.lineTo(0, 2.6);
+  ctx.stroke();
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.15, 0.1);
+  ctx.lineTo(w * 0.42, 0.3);
+  ctx.moveTo(-w * 0.15, 0.1);
+  ctx.lineTo(-w * 0.42, 0.3);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): moths circling the searchlight's lens, dark against its white face and lit
+ *  pale out of it, wings beating, hidden behind the lamp's drum as they go round it; and dust drifting down the beam. */
+function bookmarkAmbient(k: CardLive) {
+  const [gx, gy] = LAMP_AT;
+  const dust = ambientMotes({
+    box: { x: 0, y: 20, w: 470, h: 250 },
+    n: 80,
+    down: true,
+    cross: 1,
+    size: [1, 2.1],
+    col: '#f4f6ff',
+    a: 1,
+    // lit in the beam (from the lens to the circle round the hero), brighter near the lens; none on the hero
+    lit: (x, y) => {
+      const ax = SPOT_AT[0] - gx;
+      const ay = SPOT_AT[1] - gy;
+      const l2 = ax * ax + ay * ay;
+      const t = ((x - gx) * ax + (y - gy) * ay) / l2;
+      if (t <= 0.08 || t >= 1.05) return 0;
+      const d = Math.abs((x - gx) * ay - (y - gy) * ax) / Math.sqrt(l2);
+      const hw = 24 + t * 150;
+      return sat((hw - d) / 30) * sat((t - 0.08) / 0.12) * (1 - 0.5 * t) * (1 - onHero(x, y));
+    },
+    calm: k.calm,
+  });
+  // each loops and doubles back in the air before the lens (whole cycles a loop: a Lissajous path, its own flutter on
+  // top), never behind the lamp
+  const MOTHS = Array.from({ length: k.calm ? 2 : 4 }, (_, i) => ({
+    fx: [2, 3, 1, 2][i],
+    fy: [3, 2, 2, 5][i],
+    ph: [0.1, 0.45, 0.7, 0.3][i],
+    ax: [34, 44, 52, 30][i],
+    ay: [26, 30, 22, 34][i],
+    cx: gx + [34, 46, 58, 30][i],
+    cy: gy + [30, 22, 44, 40][i],
+    beat: 37 + i * 6,
+    wob: 5 + i,
+    z: 1.9 + 0.2 * (i % 2),
+  }));
+  return {
+    draw(ctx: Ctx, p: number) {
+      dust.draw?.(ctx, p, -1);
+      for (const m of MOTHS) {
+        const x = m.cx + Math.sin(TAU * (m.fx * p + m.ph)) * m.ax + Math.sin(TAU * m.wob * p + m.ph * 9) * 3;
+        const y = m.cy + Math.sin(TAU * (m.fy * p + m.ph * 1.7)) * m.ay + Math.cos(TAU * (m.wob + 3) * p + m.ph * 5) * 4;
+        // banking into its sideways flight
+        const vx = m.fx * m.ax * Math.cos(TAU * (m.fx * p + m.ph));
+        const flap = Math.abs(Math.cos(TAU * m.beat * p));
+        // dark against the lens, lit pale out of it
+        const nearLens = sat(1 - (Math.hypot(x - gx, y - gy) - LAMP.r * 0.6) / 22);
+        const body = mix('#dde4f6', '#20243a', nearLens);
+        const edge = rgba(mix('#ffffff', '#0a0c18', nearLens), 0.7);
+        const z = m.z * (0.9 + 0.1 * Math.sin(TAU * (m.fx * p + m.ph) + 1));
+        moth(ctx, x, y, z, 0.5 + 0.5 * flap, Math.tanh(vx / 120) * 0.35, body, edge);
+        if (nearLens < 0.5) glowFast(ctx, x, y, 8 * z, '#dfe6ff', 0.22 * (1 - nearLens * 2));
+      }
+    },
+  };
+}
+
 registerCardScene(
   BOOKMARK_CARD,
   rareLive({
@@ -1155,6 +1247,7 @@ registerCardScene(
     at: 1.4,
     dur: DUR,
     sprites: { foot: 1 },
+    ambient: bookmarkAmbient,
     setup(k) {
       const foot = k.sprite('foot');
       foot.pivot = [FOOT.x, FOOT.y];

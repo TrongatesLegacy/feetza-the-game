@@ -105,7 +105,10 @@ function ballAt(t: number): { X: number; d: number; vx: number; vd: number; on: 
   if (t >= T.roll0) {
     // (the new ball rolls out of the plunger lane down the inlane onto the flipper)
     const u = sstep(T.roll0, T.roll1, t);
-    return { X: lerp(0.86, cradle.X, u), d: lerp(1.55, cradle.d, u), vx: -1, vd: -1, on: true };
+    // (its speed, for the streak: the ease's own, so it comes to rest on the flipper with no streak left, as it starts)
+    const x = sat((t - T.roll0) / (T.roll1 - T.roll0));
+    const du = (6 * x * (1 - x)) / (T.roll1 - T.roll0);
+    return { X: lerp(0.86, cradle.X, u), d: lerp(1.55, cradle.d, u), vx: (cradle.X - 0.86) * du, vd: (cradle.d - 1.55) * du, on: true };
   }
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1];
@@ -845,6 +848,9 @@ registerCardScene(OVERCLOCK_CARD, (k) => {
   let t = 0;
   return {
     loop: LOOP,
+    // (the TILT: the lamps flare and the table goes dark in a frame, a power cut, as a tilted machine does; the snap
+    // check leaves it be)
+    beats: [[T.tilt, 0.12]],
     *prepare() {
       for (let i = 0; i < BUMPERS.length; i++) yield* footSteps(i);
       ballImg();

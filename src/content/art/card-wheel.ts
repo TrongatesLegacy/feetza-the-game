@@ -14,15 +14,16 @@
 // as a point light, brass and steel reflecting the warm room), the velvet stand and the desk.
 //
 // Far to near: the study and the two arms behind the column (still); the column, the globe and its glow
-// (still); the arm in front (a sprite); the new arm (a sprite that drops in). Live: the click's glint (top).
+// (still); the arm in front (a sprite); the new arm (a sprite that drops in). Live: the click's glint (top); all loop
+// the cutters spin on their axles, the sun breathes and its spots glint (the ambient: loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -611,9 +612,21 @@ function study(ctx: Ctx): void {
 /** The globe's stars on the walls: the sun's light out through each of its holes, thrown onto the wall behind it and
  *  the desk below, the same rows of holes spread wide: near the globe bright, round little stars, further out larger,
  *  fainter, stretched spots. */
-function stars(ctx: Ctx): void {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+/** A spot the globe's holes throw on the study: where it lands, its size and brightness, which way it stretches. */
+interface Spot {
+  x: number;
+  y: number;
+  s: number;
+  al: number;
+  far: number;
+  ang: number;
+  onDesk: boolean;
+  star: boolean;
+}
+
+/** The spots the globe's holes throw round the room (each hole's way out, thrown onto the walls, shelves and desk). */
+function spotList(): Spot[] {
+  const out: Spot[] = [];
   const WALL = 118; // how far out a spot lands per radian the hole faces off the wall
   for (let band = 0; band < 9; band++) {
     const lat = -Math.PI / 2 + (band + 0.5) * 0.36;
@@ -642,30 +655,38 @@ function stars(ctx: Ctx): void {
       const far = Math.min(1, Math.hypot(x - SUN.x, y - SUN.y) / 280);
       const s = (1.6 + far * 2.2 + hash(band, c) * 0.8) * (onDesk ? 0.55 + hash(band, c + 7) * 0.9 : 1);
       const al = (1 - far * 0.4) * (onDesk ? 0.5 + hash(band, c + 9) * 0.5 : 1);
-      const ang = Math.atan2(y - SUN.y, x - SUN.x);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 2.6);
-      g.addColorStop(0, rgba('#ffb040', al * 0.35));
-      g.addColorStop(1, rgba('#ff9a30', 0));
-      ctx.fillStyle = g;
-      ctx.scale(1 + far * 0.6, onDesk ? 0.55 : 1);
-      ctx.beginPath();
-      ctx.arc(0, 0, s * 2.6, 0, TAU);
-      ctx.fill();
-      // the spot itself: crisp, the hole's own round shape stretched as it lands further out
-      ctx.fillStyle = rgba('#ffe7a8', al);
-      ctx.beginPath();
-      ctx.arc(0, 0, s, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = rgba('#fffbe8', al);
-      ctx.beginPath();
-      ctx.arc(0, 0, s * 0.45, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-      if (hash(band, c + 40) > 0.75) twinkle(ctx, x, y, s * 3.2, al * 0.85);
+      out.push({ x, y, s, al, far, ang: Math.atan2(y - SUN.y, x - SUN.x), onDesk, star: hash(band, c + 40) > 0.75 });
     }
+  }
+  return out;
+}
+
+function stars(ctx: Ctx): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const { x, y, s, al, far, ang, onDesk, star } of spotList()) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 2.6);
+    g.addColorStop(0, rgba('#ffb040', al * 0.35));
+    g.addColorStop(1, rgba('#ff9a30', 0));
+    ctx.fillStyle = g;
+    ctx.scale(1 + far * 0.6, onDesk ? 0.55 : 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 2.6, 0, TAU);
+    ctx.fill();
+    // the spot itself: crisp, the hole's own round shape stretched as it lands further out
+    ctx.fillStyle = rgba('#ffe7a8', al);
+    ctx.beginPath();
+    ctx.arc(0, 0, s, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = rgba('#fffbe8', al);
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.45, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    if (star) twinkle(ctx, x, y, s * 3.2, al * 0.85);
   }
   ctx.restore();
 }
@@ -788,6 +809,138 @@ export const WHEEL_CARD: CardSceneSpec = {
  *  ticks round with it. */
 const CLICK = 0.5;
 
+/** A capsule's outline (a rod from a to b, radius r) on a path. */
+function capsule(p: Path2D, a: [number, number], b: [number, number], r: number): void {
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  p.moveTo(a[0] + Math.cos(ang + Math.PI / 2) * r, a[1] + Math.sin(ang + Math.PI / 2) * r);
+  p.arc(a[0], a[1], r, ang + Math.PI / 2, ang + Math.PI * 1.5);
+  p.arc(b[0], b[1], r, ang - Math.PI / 2, ang + Math.PI / 2);
+  p.closePath();
+}
+
+/** What stands in front of an arm's wheel (its fork's cheek, the ferrule, the grip, the axle's nut, the post), each as
+ *  a clip that leaves it out: the frame with the shape cut from it (even-odd). */
+function wheelCovers(a: Arm): Path2D[] {
+  return PARTS[a.id].prims
+    .filter((p): p is Extract<Prim, { k: 'rod' }> => p.k === 'rod')
+    .slice(2)
+    .map((p) => {
+      const q = new Path2D();
+      q.rect(-60, -60, W + 120, H + 120);
+      capsule(q, p.a, p.b, p.r + 1);
+      return q;
+    });
+}
+
+/** Lay a sprite's placing on the context (as the page draws it), so what's drawn next rides it. */
+function onSprite(ctx: Ctx, sp: CardSprite): void {
+  ctx.translate(sp.pivot[0] + sp.x, sp.pivot[1] + sp.y);
+  ctx.rotate(sp.rotation);
+  ctx.scale(sp.scaleX, sp.scaleY);
+  ctx.translate(-sp.pivot[0], -sp.pivot[1]);
+}
+
+/** The ambient (all loop, under the beat): every cutter spinning on its axle (a brushed sheen and two gleams on its
+ *  bevel turning round each steel wheel, each at its own rate and way round, riding its arm as the beat moves it); the
+ *  pizza-sun's glow breathing in the globe like embers; and the spots its holes throw round the study glinting in turn.
+ *  Each a whole number of times a loop. */
+function wheelAmbient(k: CardLive): RareAmbient {
+  const front = k.sprite(ARMS[2].id);
+  const nw = k.sprite(NEW.id);
+  const spinOf: Record<string, number> = { arm1: 3, arm2: -2, arm3: 2, armNew: -3 };
+  const covers = Object.fromEntries(ARMS.map((a) => [a.id, wheelCovers(a)]));
+  // the new arm's wheel and grip: in front of the far right arm's wheel
+  const newWheel = new Path2D();
+  newWheel.rect(-60, -60, W + 120, H + 120);
+  newWheel.arc(NEW_W[0], NEW_W[1], NEW.wr + 1.5, 0, TAU);
+  // the globe: the sun's breath inside it, less the new arm's grip across its foot
+  const globePath = new Path2D();
+  globePath.arc(SUN.x, SUN.y, SUN.r * 0.98, 0, TAU);
+  // the spots that glint: only those clear of the orrery (its arms, the column, the globe and the stand)
+  const boxes = ARMS.map((a) => pad(PARTS[a.id].box, a.id === NEW.id ? 30 : 8));
+  const inBox = (x: number, y: number, b: Box) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
+  const clear = (x: number, y: number) =>
+    !boxes.some((b) => inBox(x, y, b)) && Math.hypot(x - SUN.x, y - SUN.y) > SUN.r + 12 && Math.abs(x - COL.x) > 26 && !(Math.abs(x - STAND.x) < STAND.rx + 14 && y > STAND.y - STAND.h - 14);
+  const glints = spotList()
+    .filter((q) => clear(q.x, q.y))
+    .filter((_, i) => i % (k.calm ? 3 : 1) === 0)
+    .map((q, i) => ({ ...q, n: 2 + (i % 3), ph: hash(i, 77) }));
+  return {
+    draw(ctx, p) {
+      // the spots glinting round the room
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const q of glints) {
+        const a = Math.max(0, Math.sin(TAU * (q.n * p + q.ph))) ** 3 * q.al;
+        if (a < 0.03) continue;
+        glowFast(ctx, q.x, q.y, q.s * 3.4, '#ffd27a', 0.45 * a);
+        if (q.star) twinkle(ctx, q.x, q.y, q.s * (2.4 + 1.6 * a), a * 0.8, p * TAU);
+      }
+      ctx.restore();
+      // the sun breathing in its globe (the pizza's glow through the holes, like embers)
+      const br = 0.5 + 0.25 * Math.sin(TAU * 3 * p) + 0.15 * Math.sin(TAU * 7 * p + 1.1) + 0.1 * Math.sin(TAU * 13 * p + 2.3);
+      ctx.save();
+      ctx.clip(globePath);
+      {
+        const m = ctx.getTransform();
+        onSprite(ctx, nw);
+        for (const c of covers[NEW.id]) ctx.clip(c, 'evenodd');
+        ctx.setTransform(m);
+      }
+      glowFast(ctx, SUN.x, SUN.y + 4, SUN.r * 1.2, '#ffb040', 0.16 * br);
+      ctx.restore();
+      // the cutters spinning on their axles
+      for (const a of ARMS) {
+        const [cx, cy] = PARTS[a.id].wheel;
+        const r = a.wr;
+        const sp = a.id === NEW.id ? nw : a.id === ARMS[2].id ? front : null;
+        ctx.save();
+        if (a.id === 'arm2') {
+          // (behind the new arm's wheel where they overlap)
+          const m = ctx.getTransform();
+          onSprite(ctx, nw);
+          ctx.clip(newWheel, 'evenodd');
+          ctx.setTransform(m);
+        }
+        if (sp) onSprite(ctx, sp);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 0.6, 0, TAU);
+        ctx.clip();
+        for (const c of covers[a.id]) ctx.clip(c, 'evenodd');
+        ctx.globalCompositeOperation = 'lighter';
+        const th = TAU * spinOf[a.id] * p + hash(a.y, 3) * TAU;
+        // the brushed face's sheen: two opposite lobes turning with it
+        const g = ctx.createConicGradient(th, cx, cy);
+        // (the smaller wheels behind the column a little stronger, so their turn reads too)
+        const lobe = (a.across ? 0.16 : 0.2) + (a.hot ?? 0) * 0.06;
+        g.addColorStop(0, rgba('#fff2d0', lobe));
+        g.addColorStop(0.07, rgba('#fff2d0', 0));
+        g.addColorStop(0.43, rgba('#fff2d0', 0));
+        g.addColorStop(0.5, rgba('#fff2d0', lobe));
+        g.addColorStop(0.57, rgba('#fff2d0', 0));
+        g.addColorStop(0.93, rgba('#fff2d0', 0));
+        g.addColorStop(1, rgba('#fff2d0', lobe));
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        // two gleams running round the bevel, bright at their heads, tapering behind
+        ctx.lineCap = 'round';
+        const dir = Math.sign(spinOf[a.id]);
+        for (const off of [0, Math.PI]) {
+          for (let i = 0; i < 6; i++) {
+            const a0 = th + off - dir * i * 0.12;
+            ctx.strokeStyle = rgba('#fff6e0', 0.85 * (1 - i / 6));
+            ctx.lineWidth = Math.max(0.8, r * 0.09 * (1 - i / 8));
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.9, Math.min(a0, a0 - dir * 0.13), Math.max(a0, a0 - dir * 0.13));
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    },
+  };
+}
+
 registerCardScene(
   WHEEL_CARD,
   rareLive({
@@ -795,6 +948,7 @@ registerCardScene(
     at: 1.2,
     dur: 2,
     sprites: { arm3: 1, armNew: 1 },
+    ambient: wheelAmbient,
     setup(k) {
       const front = k.sprite(ARMS[2].id);
       front.pivot = [COL.x, ARMS[2].y];

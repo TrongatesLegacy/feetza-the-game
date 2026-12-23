@@ -17,9 +17,9 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, spring } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -887,7 +887,6 @@ function world(ctx: Ctx): void {
   beams(ctx);
   leaf(ctx, -1, 'outer');
   leaf(ctx, 1, 'outer');
-  crown(ctx);
   lantern(ctx);
   L.surround(ctx, 0.5);
   for (const [x, y, r] of SPLATS) splat(ctx, x, y, r);
@@ -900,8 +899,15 @@ function crest(ctx: Ctx): void {
   jet(ctx);
   pixels(ctx, CREST_BOX, wavePx('crest'), 2);
   lipCurl(ctx);
+}
+
+/** The still's drops in the air (still-only sprites: live, the ambient keeps them flying): the crown thrown up at the
+ *  gap's top, and the spray flung off the crest. */
+function spray(ctx: Ctx): void {
   for (const [x, y, r, dx, dy] of SPRAY) drop(ctx, x, y, r, dx, dy, r > 3.5 ? 2.2 : 1.6);
 }
+const CROWN_BOX = { x: 246, y: 0, w: 90, h: 44 };
+const SPRAY_BOX = { x: 86, y: 30, w: 418, h: 122 };
 
 const CREST_BOX = { x: 50, y: GT, w: 460, h: SEAM - GT + 26 };
 const LEAF_L = { x: 290 - GAP0 - MITRE - 2, y: GT - 16, w: MITRE + 6, h: GB - GT + 18 };
@@ -915,16 +921,139 @@ export const SAUCEFLOOD_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'crown', motion: 'sprite', stillOnly: true, box: CROWN_BOX, draw: (ctx) => crown(ctx) },
     { id: 'leafL', motion: 'sprite', box: LEAF_L, draw: (ctx) => leaf(ctx, -1, 'inner') },
     { id: 'leafR', motion: 'sprite', box: LEAF_R, draw: (ctx) => leaf(ctx, 1, 'inner') },
     // the beat's spray drop, baked once (only the beat draws it)
     { id: 'bdrop', motion: 'sprite', liveOnly: true, box: { x: BD.x - 10, y: BD.y - 7, w: 20, h: 14 }, draw: (ctx) => drop(ctx, BD.x, BD.y, BD.r, 1, 0) },
     { id: 'crest', motion: 'sprite', box: CREST_BOX, draw: (ctx) => crest(ctx) },
+    { id: 'spray', motion: 'sprite', stillOnly: true, box: SPRAY_BOX, draw: (ctx) => spray(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.15, cool: 0.3, sat: 0.1 }),
   shade: L.shade({ w: W, h: H }, 0.45, 0.45),
 };
+
+// ——— the ambient: what keeps moving between the surges (loops never pause) ———
+
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand: the same every loop). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** The wave's foot at x (where its face meets the floor). */
+const footAt = (x: number): number => FOOT + 5 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.13 + 1);
+/** Glossy runs sliding down the wave's face, following its drapes: where across, how many times a loop, when. */
+const RUNS = Array.from({ length: 34 }, (_, i) => {
+  const [l, r] = wallX(SEAM + 30);
+  return { x: l + 14 + ((i + h01(i, 1) * 0.8) / 34) * (r - l - 28), n: 1 + Math.floor(h01(i, 2) * 2), ph: h01(i, 3), len: 10 + h01(i, 4) * 12 };
+});
+/** Highlights pouring down the jet through the gap (on the crest sprite: they follow its heave and surge). */
+const POUR = Array.from({ length: 9 }, (_, i) => ({ f: (i / 8 - 0.5) * 1.5, n: 3 + (i % 2), ph: h01(i, 11) }));
+/** Drops flung off the crest: where along it each leaves, its heading out and up, its size, and when (once a loop). */
+const FLING = Array.from({ length: 16 }, (_, i) => {
+  const x = 110 + ((i + h01(i, 21) * 0.7) / 16) * 360;
+  const side = Math.sign(x - 290) || 1;
+  return { x, vx: (x - 290) * (0.35 + 0.3 * h01(i, 22)) + side * 20, vy: -(70 + 60 * h01(i, 23)), r: 2.2 + h01(i, 24) * 2.4, ph: h01(i, 25) };
+});
+/** The crown's drops, thrown up out of the gap's top and falling back into it. */
+const CROWN = Array.from({ length: 10 }, (_, i) => ({ vx: (h01(i, 31) - 0.5) * 70, vy: -(50 + 40 * h01(i, 32)), r: 1.6 + h01(i, 33) * 2, n: 2, ph: h01(i, 34) }));
+/** The gate leaves' tops (their walkway rails): the crown's drops show above them, or in the gap between them. */
+const LEAF_TOP = GT - 16;
+
+/** The ambient: the sauce keeps pouring. Highlights run down the jet through the gap and glossy runs slide down the
+ *  wave's face; the crest heaves; drops keep flying off it, and up out of the gap's top and back; the lantern
+ *  flickers. The surge rides on top. */
+function saucefloodAmbient(k: CardLive): RareAmbient {
+  const cr = k.sprite('crest');
+  const bd = k.image('bdrop');
+  const runs = k.calm ? RUNS.slice(0, 12) : RUNS;
+  const fling = k.calm ? FLING.slice(0, 6) : FLING;
+  /** A point on the crest sprite (its box's own units) where it is drawn now. */
+  const onCrest = (x: number, y: number): [number, number] => [290 + (x - 290) * cr.scaleX, SEAM + 20 + (y - SEAM - 20) * cr.scaleY];
+  /** A drop (the beat's baked one) at x, y, r across, flying along (vx, vy). */
+  const drop1 = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, vx: number, vy: number, a: number): void => {
+    const sc = r / BD.r;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(vy, vx));
+    ctx.scale(sc, sc);
+    ctx.drawImage(bd.img, bd.box.x - BD.x, bd.box.y - BD.y, bd.box.w, bd.box.h);
+    ctx.restore();
+  };
+  return {
+    update(p) {
+      // the crest heaves as the sauce shoves on behind it (added to the surge, which sets its scale outright)
+      cr.scaleY += 0.018 * Math.sin(TAU * 2 * p) + 0.008 * Math.sin(TAU * 5 * p + 0.6);
+      cr.scaleX += 0.005 * Math.sin(TAU * 2 * p + 1.1);
+    },
+    draw(ctx, p) {
+      ctx.save();
+      // the lantern flickers
+      const fl = 0.55 + 0.25 * Math.sin(TAU * 5 * p) + 0.12 * Math.sin(TAU * 13 * p + 1.7) + 0.08 * Math.sin(TAU * 23 * p + 0.4);
+      glowFast(ctx, LAMP.x, LAMP.y + 2, 90, '#ff9a3a', 0.1 * fl);
+      glowFast(ctx, LAMP.x, LAMP.y + 2, 26, '#ffd088', 0.28 * fl);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      // the runs down the face
+      for (const r of runs) {
+        const q = (((r.n * p + r.ph) % 1) + 1) % 1;
+        const top = SEAM + 26;
+        const bot = footAt(r.x) - 8;
+        const y = top + q * (bot - top);
+        const x = r.x + 3 * Math.sin(y * 0.09 + r.x * 0.05);
+        const a = 0.65 * Math.sin(Math.PI * q);
+        const g = ctx.createLinearGradient(x, y - r.len, x, y);
+        g.addColorStop(0, rgba('#ff7a48', 0));
+        g.addColorStop(1, rgba('#ffb890', a));
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(r.x + 3 * Math.sin((y - r.len) * 0.09 + r.x * 0.05), y - r.len);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+      // the highlights pouring down the jet
+      const jTop = GT + 6;
+      const jBot = crestY(290) + 6;
+      for (const h of POUR) {
+        const q = (((h.n * p + h.ph) % 1) + 1) % 1;
+        const y0 = jTop + q * (jBot - jTop);
+        const [x, y] = onCrest(290 + h.f * gapW(y0) * 0.55, y0);
+        const [, yb] = onCrest(0, y0 - 14);
+        ctx.strokeStyle = rgba('#ffe0b0', 0.55 * Math.sin(Math.PI * q));
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x, yb);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // drops flying off the crest, and falling
+      for (const d of fling) {
+        const q = (p + d.ph) % 1;
+        const f = q / 0.7;
+        if (f >= 1) continue;
+        const t = f * 1.4;
+        const [x0, y0] = onCrest(d.x, crestY(d.x) - 4);
+        const x = x0 + d.vx * t;
+        const y = y0 + d.vy * t + 110 * t * t;
+        drop1(ctx, x, y, d.r * (1 + 0.3 * f), d.vx, d.vy + 220 * t, Math.min(1, f / 0.1) * (1 - Math.max(0, (f - 0.8) / 0.2)));
+      }
+      // the crown's drops up out of the gap and back
+      for (const d of CROWN) {
+        const q = (((d.n * p + d.ph) % 1) + 1) % 1;
+        const t = q * 1.1;
+        const x = 290 + d.vx * t;
+        const y = GT + 2 + d.vy * t + 90 * t * t;
+        if (y > LEAF_TOP && Math.abs(x - 290) > gapW(y) - d.r - 2) continue;
+        drop1(ctx, x, y, d.r, d.vx, d.vy + 180 * t, Math.sin(Math.PI * q) ** 0.4);
+      }
+      ctx.restore();
+    },
+  };
+}
 
 /** The beat (0…1): the gates crack wider, the glow flares through the gap, the crest surges forward and up and spray
  *  flies off it, then it all settles back (the still). */
@@ -935,6 +1064,7 @@ registerCardScene(
     at: 1.2,
     dur: 2.2,
     sprites: { leafL: 1, leafR: 1, crest: 1 },
+    ambient: saucefloodAmbient,
     setup(k) {
       const lL = k.sprite('leafL');
       const lR = k.sprite('leafR');

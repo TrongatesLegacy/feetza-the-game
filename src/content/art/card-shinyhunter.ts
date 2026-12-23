@@ -2,15 +2,15 @@
 // old picture palace at the carpet's far end (its marquee's bulbs chasing round PREMIERE TONIGHT, a blade sign, glass
 // doors glowing white), searchlights sweeping the sky over it, the press wall (a white step-and-repeat) standing on
 // the left. The red carpet runs away down the middle between brass stanchions and velvet ropes, over a floor of
-// polished black marble that mirrors everything on it. Behind the left rope a crowd of plain feet; behind the right
-// one the paparazzi, cameras up. In the middle of the carpet, centre-left, the shiny one: Stiletto Sasha, glowing
-// white-gold. She dips and strikes a pose, the cameras go off, FLASH, FLASH, and she answers with a pulse of prismatic
-// sparkle that sweeps over her and showers off her; the crowd hop, the cameras go wild, and she relaxes until the
-// next time.
+// polished black marble that mirrors everything on it. Behind the right rope the paparazzi, cameras up; behind the
+// left one, under the press wall, a film light on its tripod trained on the carpet. In the middle of the carpet,
+// centre-left, the shiny one: Stiletto Sasha, glowing white-gold. She dips and strikes a pose, the cameras go off,
+// FLASH, FLASH, and she answers with a pulse of prismatic sparkle that sweeps over her and showers off her; the cameras
+// go wild, and she relaxes until the next time.
 //
-// Far to near: the night and its skyline, the picture palace, the press wall, the floor (the carpet and the marble,
+// Far to near: the night and its skyline, the picture palace, the press wall and the film light, the floor (the carpet and the marble,
 // painted pixel by pixel in their own perspective, the facade's light lying in the gloss). Live: the searchlights,
-// the marquee's chase, the crowd and the paparazzi (and their mirror images in the marble), the stanchions and ropes,
+// the marquee's chase, the paparazzi (and their mirror images in the marble), the stanchions and ropes,
 // Sasha (her glow, her reflection in the carpet's sheen, the shine sweeping over her), the flashes, the sparkles.
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -72,17 +72,6 @@ const PAPS = [
   { id: 'sneaker', X: 232, z: 2.5, w: 34 },
   { id: 'tony', X: 246, z: 1.72, w: 48 },
   { id: 'stan', X: 262, z: 1.24, w: 66 },
-];
-/** The crowd behind the ropes (far to near): most on the left, a few far back on the right behind the press. */
-const CROWD = [
-  { id: 'tina', X: -262, z: 3.6, w: 20 },
-  { id: 'dad', X: 300, z: 3.4, w: 21 },
-  { id: 'baby', X: -340, z: 3.0, w: 23 },
-  { id: 'patty', X: 330, z: 2.9, w: 24 },
-  { id: 'clara', X: -250, z: 2.6, w: 26 },
-  { id: 'garlicgary', X: -340, z: 2.3, w: 30 },
-  { id: 'bob', X: -270, z: 1.85, w: 36 },
-  { id: 'flipflop', X: -300, z: 1.45, w: 44 },
 ];
 /** The beats: the dip and the pose, the flashes (which camera, when, how big), the sparkle pulse, the pose let go. */
 const B = { dip0: 0.42, dip1: 0.74, pose0: 0.74, pose1: 0.9, pulse0: 2.4, pulse1: 3.5, off0: 4.3, off1: 4.85 };
@@ -461,6 +450,123 @@ function world(ctx: Ctx, r: R): void {
   ctx.fillRect(214, FRONT, 72, 40);
   ctx.restore();
   pressWall(ctx);
+  filmLight(ctx);
+}
+
+/** The film light behind the left rope: a black can on a chrome tripod with its barn doors open, aimed in at the
+ *  carpet, its lens a warm white disc; the tripod's feet and the lens mirrored in the marble. */
+function filmLight(ctx: Ctx): void {
+  const x = 38;
+  const base = 240;
+  const head = { x: x + 4, y: 158 };
+  const aim = 0.5;
+  // its beam: a soft warm cone out of the lens down to a pool on the carpet by her
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const lx = head.x + Math.cos(aim) * 16;
+  const ly = head.y + Math.sin(aim) * 16;
+  const tx = 196;
+  const ty = 246;
+  const bg = ctx.createLinearGradient(lx, ly, tx, ty);
+  bg.addColorStop(0, rgba('#fff2d8', 0.2));
+  bg.addColorStop(1, rgba('#fff2d8', 0.03));
+  ctx.fillStyle = bg;
+  const nx = -(ty - ly);
+  const ny = tx - lx;
+  const nl = Math.hypot(nx, ny);
+  ctx.beginPath();
+  ctx.moveTo(lx + (nx / nl) * 9, ly + (ny / nl) * 9);
+  ctx.lineTo(tx + (nx / nl) * 46, ty + (ny / nl) * 46);
+  ctx.lineTo(tx - (nx / nl) * 46, ty - (ny / nl) * 46);
+  ctx.lineTo(lx - (nx / nl) * 9, ly - (ny / nl) * 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.translate(tx, ty);
+  ctx.scale(1, 0.32);
+  glowFast(ctx, 0, 0, 70, '#ffe8c8', 0.22);
+  ctx.restore();
+  // its mirror image in the marble first: the legs and a smear of the lens's light, faint
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = '#c8ccd8';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x, base + 30);
+  ctx.lineTo(x, base);
+  ctx.stroke();
+  ctx.restore();
+  glowFast(ctx, head.x + 14, base + (base - head.y) * 0.9, 22, '#fff2d8', 0.18);
+  // the tripod: three legs from the hub down to the floor, the column up to the head
+  const hub = base - 30;
+  ctx.strokeStyle = '#1a1a22';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  for (const dx of [-22, 3, 24]) {
+    ctx.moveTo(x, hub);
+    ctx.lineTo(x + dx, base + (dx === 3 ? 4 : 0));
+  }
+  ctx.moveTo(x, hub);
+  ctx.lineTo(head.x - 2, head.y + 14);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#e8eeff', 0.7);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const dx of [-22, 3, 24]) {
+    ctx.moveTo(x + 0.8, hub);
+    ctx.lineTo(x + dx + 0.8, base + (dx === 3 ? 4 : 0));
+  }
+  ctx.moveTo(x + 1.2, hub);
+  ctx.lineTo(head.x - 0.8, head.y + 14);
+  ctx.stroke();
+  // the feet's contact on the marble
+  for (const dx of [-22, 3, 24]) groundShadow(ctx, x + dx + 2, base + (dx === 3 ? 4 : 0) + 1, 5, 1.6, 0.7, '#000008');
+  // the yoke and the can, turned in to the right towards the carpet
+  ctx.save();
+  ctx.translate(head.x, head.y);
+  ctx.scale(1.2, 1.2);
+  ctx.rotate(aim);
+  ctx.strokeStyle = '#2a2a34';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-4, 16);
+  ctx.lineTo(-14, 2);
+  ctx.moveTo(-4, 16);
+  ctx.lineTo(6, 2);
+  ctx.stroke();
+  solid(ctx, (p) => p.roundRect(-18, -12, 30, 24, 4), { x: -18, y: -12, w: 30, h: 24 }, 'enamel', '#22222c', { line: 1.2, ink: '#05050a' });
+  // the vents on its back
+  ctx.strokeStyle = rgba('#8a8ea8', 0.6);
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-14 + i * 5, -8);
+    ctx.lineTo(-14 + i * 5, 8);
+    ctx.stroke();
+  }
+  // the barn doors, open
+  ctx.fillStyle = '#16161e';
+  ctx.strokeStyle = rgba('#c8ccdc', 0.6);
+  ctx.lineWidth = 0.8;
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(12, sd * 12);
+    ctx.lineTo(24, sd * 19);
+    ctx.lineTo(25, sd * 14);
+    ctx.lineTo(13, sd * 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // the lens: warm white, a bloom off it
+  ctx.fillStyle = '#fff6e0';
+  ctx.beginPath();
+  ctx.ellipse(13, 0, 3.4, 10, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  const gx = head.x + Math.cos(aim) * 17;
+  const gy = head.y + Math.sin(aim) * 17;
+  glowFast(ctx, gx, gy, 48, '#fff2d8', 0.6);
+  glowFast(ctx, gx, gy, 16, '#ffffff', 0.9);
 }
 
 // ——— the parts ———
@@ -476,7 +582,7 @@ const PREMIERE: FootLight = {
     { from: [0.85, -0.3], col: '#fff2c0', a: 1, w: 3.5 },
   ],
 };
-const CROWD_LIGHT: FootLight = {
+const PRESS_LIGHT: FootLight = {
   key: { from: [0.6, -0.5], lit: '#e8e8f4', shade: '#3a3654' },
   wash: '#c8c8e0',
   bounce: { col: '#2a2a40', a: 0.25 },
@@ -497,7 +603,6 @@ interface Star {
 interface Parts {
   star: Star;
   paps: LitFoot[];
-  crowd: LitFoot[];
   camera: HTMLCanvasElement;
   /** A canvas the size of the star's for the prismatic sweep, laid fresh each frame. */
   sweep: HTMLCanvasElement;
@@ -600,16 +705,11 @@ function* partsSteps(): Generator<void, Parts> {
   const star: Star = { rest, posed, col, colP, halo, haloP, edge };
   const paps: LitFoot[] = [];
   for (const [i, p] of PAPS.entries()) {
-    paps.push(legTop(yield* litFootSteps(p.id, pose({ curl: 0.2, wiggle: [0.1, 0, 0.1, 0, 0.1 * i] }), p.w, { leg: 120, light: CROWD_LIGHT })));
-    yield;
-  }
-  const crowd: LitFoot[] = [];
-  for (const [i, p] of CROWD.entries()) {
-    crowd.push(legTop(yield* litFootSteps(p.id, pose({ curl: -0.2, wiggle: [0.2, -0.1, 0.15, -0.1, 0.1 + i * 0.03] }), p.w, { leg: 120, light: CROWD_LIGHT })));
+    paps.push(legTop(yield* litFootSteps(p.id, pose({ curl: 0.2, wiggle: [0.1, 0, 0.1, 0, 0.1 * i] }), p.w, { leg: 120, light: PRESS_LIGHT })));
     yield;
   }
   const [sweep] = makeCanvas(posed.canvas.width, posed.canvas.height);
-  return (partsC.v = { star, paps, crowd, camera: cameraCanvas(), sweep });
+  return (partsC.v = { star, paps, camera: cameraCanvas(), sweep });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -714,20 +814,6 @@ function standing(ctx: Ctx, f: LitFoot, x: number, y: number, wd: number, lift: 
     ctx.globalAlpha = Math.min(0.6, lit);
     drawLitFoot(ctx, f, st, x, y, wd);
     ctx.restore();
-  }
-}
-
-/** The crowd behind the left rope: bobbing, craning towards her, hopping when she sparkles. */
-function crowd(ctx: Ctx, P: Parts, t: number): void {
-  for (const [i, c] of CROWD.entries()) {
-    const x = sx(c.X, c.z);
-    const y = sy(c.z);
-    const bob = Math.abs(Math.sin(t * w(TAU * 1.2) + i * 1.3)) * 3;
-    const hop = Math.sin(sstep(2.55 + i * 0.07, 2.95 + i * 0.07, t) * Math.PI) * 26;
-    // (craning in when she strikes her pose)
-    const gasp = Math.sin(sstep(B.pose1 + i * 0.04, B.pose1 + 0.6 + i * 0.04, t) * Math.PI);
-    const lean = -Math.sign(c.X) * (0.08 + gasp * 0.08) + Math.sin(t * w(TAU * 0.5) + i) * 0.03;
-    standing(ctx, P.crowd[i], x, y, c.w, bob + hop, lean, 1 - Math.sin(sstep(2.5 + i * 0.07, 2.6 + i * 0.07, t) * Math.PI) * 0.06, flashLight(t) * 0.25);
   }
 }
 
@@ -1105,7 +1191,6 @@ function flashes(ctx: Ctx, t: number): void {
 function scene(ctx: Ctx, P: Parts, t: number): void {
   searchlights(ctx, t);
   marquee(ctx, t);
-  crowd(ctx, P, t);
   ropes(ctx, -1, t);
   paparazzi(ctx, P, t);
   ropes(ctx, 1, t);

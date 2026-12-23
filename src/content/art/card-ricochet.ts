@@ -18,11 +18,11 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -822,6 +822,110 @@ export const RICOCHET_CARD: CardSceneSpec = {
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.2;
 
+/** Steve's leg on the screen (it comes down from the card's top to his shoe): what passes behind it is hidden. */
+const LEG_POLY: [number, number][] = [
+  [203, -2],
+  [281, -2],
+  [283, 150],
+  [214, 150],
+];
+/** Whether (x, y) is in front of the court where nothing of it shows: behind Steve's leg or shoe, or the meatball. */
+function hidden(x: number, y: number, pad: number): number {
+  // (soft-edged: 0 clear, 1 hidden)
+  let h = 0;
+  if (y < 150 + pad) {
+    const t = (y + 2) / 152;
+    const l = LEG_POLY[0][0] + (LEG_POLY[3][0] - LEG_POLY[0][0]) * t;
+    const r = LEG_POLY[1][0] + (LEG_POLY[2][0] - LEG_POLY[1][0]) * t;
+    h = Math.max(h, sat(Math.min(x - l + pad, r - x + pad) / pad));
+  }
+  // the shoe, an ellipse round its body
+  h = Math.max(h, sat(1 - (Math.hypot((x - FOOT.x - 2) / 58, (y - FOOT.y + 46) / 56) - 1) * 6));
+  h = Math.max(h, sat(1 - (Math.hypot(x - BALL.x, y - BALL.y) - BALL.r) / pad));
+  return h;
+}
+
+/** The ambient (all loop, under the beat): the path still burning, a pulse of heat running along it from the front
+ *  wall's splat to the side wall's and on into the ball, again and again (behind Steve's leg where the path is); and
+ *  dust sinking through the court light's cone round him. */
+function ricochetAmbient(k: CardLive) {
+  const pts = pathPts();
+  // the path by its length, 0…1
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const at = (s: number): { x: number; y: number; w: number } => {
+    const d = s * len[len.length - 1];
+    let i = 1;
+    while (i < len.length - 1 && len[i] < d) i++;
+    const f = (d - len[i - 1]) / (len[i] - len[i - 1] || 1);
+    const a = pts[i - 1];
+    const b = pts[i];
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, w: a.w + (b.w - a.w) * f };
+  };
+  const dust = ambientMotes({
+    box: { x: 96, y: 4, w: 350, h: T_AT[1] - 4 },
+    n: 52,
+    down: true,
+    cross: 1,
+    size: [0.9, 1.8],
+    col: '#fff0d8',
+    a: 1,
+    // lit in the lamp's cone (its haze's trapezoid), none over Steve or the ball
+    lit: (x, y) => {
+      const t = y / T_AT[1];
+      const l = 250 + (T_AT[0] - 170 - 250) * t;
+      const r = 350 + (T_AT[0] + 170 - 350) * t;
+      return sat(Math.min(x - l, r - x) / 24) * (1 - hidden(x, y, 8)) * (0.45 + 0.55 * t);
+    },
+    calm: k.calm,
+  });
+  /** How clear of the splats a point on the path is (they lie over it). */
+  const clear = (q: { x: number; y: number }): number => smooth(16, 30, Math.hypot(q.x - A[0], q.y - A[1])) * smooth(12, 28, Math.hypot(q.x - B[0], q.y - B[1]));
+  /** Pulses along the path: how many, and the times each runs it in a loop. */
+  const NP = k.calm ? 2 : 3;
+  const RUNS = 2;
+  return {
+    draw(ctx: Ctx, p: number) {
+      dust.draw?.(ctx, p, -1);
+      ctx.save();
+      // (hidden behind his leg: the path runs behind it)
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      LEG_POLY.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.clip('evenodd');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let j = 0; j < NP; j++) {
+        const s = (p * RUNS + j / NP) % 1;
+        const q = at(s);
+        // (out from under the front wall's splat, under the side wall's as it bounces there, gone into the ball: the
+        // splats lie over the path, and it never pops)
+        const a = clear(q) * (1 - smooth(0.84, 0.95, s));
+        if (a <= 0.01) continue;
+        // a short hot streak behind it, along the path
+        for (let m = 1; m <= 6; m++) {
+          const b = at(Math.max(0, s - m * 0.012));
+          const c = at(Math.max(0, s - (m - 1) * 0.012));
+          ctx.strokeStyle = rgba(m < 3 ? '#fff2d0' : '#ffa050', a * Math.min(clear(b), clear(c)) * (0.85 - m * 0.12));
+          ctx.lineWidth = Math.max(0.8, c.w * (0.5 - m * 0.06));
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(c.x, c.y);
+          ctx.stroke();
+        }
+        glowFast(ctx, q.x, q.y, q.w * 1.6, '#ff8a3a', 0.55 * a);
+        glowFast(ctx, q.x, q.y, q.w * 0.6, '#fff4dc', 0.7 * a);
+        // (where the path is broad and already white-hot, near the ball, the pulse swells its glow past the path's edges
+        // so it still reads as a wave of heat)
+        const broad = smooth(7, 14, q.w);
+        if (broad > 0) glowFast(ctx, q.x, q.y, q.w * 2.6, '#ff7a30', 0.4 * a * broad);
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   RICOCHET_CARD,
   rareLive({
@@ -829,6 +933,7 @@ registerCardScene(
     at: 1.5,
     dur: DUR,
     sprites: { ball: 1 },
+    ambient: ricochetAmbient,
     setup(k) {
       const s = k.sprite('ball');
       s.pivot = [HIT[0], HIT[1]];

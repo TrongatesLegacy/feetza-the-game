@@ -630,6 +630,69 @@ function stillMoment(ctx: Ctx): void {
   }
 }
 
+// ——— the fire's life between the beats (live only) ———
+
+/** How bright the pit burns now (0…1): the embers' own breathing, a flicker on top (whole turns a loop). */
+const flick = (t: number) => 0.5 + 0.28 * Math.sin(t * lr(7.3)) + 0.16 * Math.sin(t * lr(13.4) + 1.3) + 0.06 * Math.sin(t * lr(23) + 2.2);
+
+/** The smoke off the heap: puffs rising out of the pit all loop, swelling and leaning as they climb, lit orange low
+ *  down by the embers under them and lost in the dark high up (each a lane coming round once a loop: no join). */
+function smoke(ctx: Ctx, t: number, puffs: HTMLCanvasElement[]): void {
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const u = ((t / LOOP + i / N) % 1 + 1) % 1;
+    const y = HEAP.y - 120 - u * 290;
+    const x = HEAP.x + Math.sin(u * 4.6 + i * 1.7) * 14 * (0.3 + u) + u * u * 34;
+    const s = 60 + u * 150;
+    const a = Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u) ** 0.6;
+    const img = puffs[i % puffs.length];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(u * 1.4 + i);
+    ctx.globalAlpha = 0.34 * a;
+    ctx.drawImage(img, -s / 2, -s / 2, s, s);
+    // (lit from below by the pit, less as it climbs)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.45 * a * (1 - u) ** 1.6 * (0.6 + 0.6 * flick(t));
+    ctx.drawImage(img, -s / 2, -s / 2, s, s);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Sparks spat up off the embers all loop: each climbing its own lane, wavering, burning out as it goes. */
+function sparksUp(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const r = rng(91);
+  for (let i = 0; i < 26; i++) {
+    const turns = 1 + Math.floor(r() * 3);
+    const ph = r();
+    const x0 = HEAP.x + (r() - 0.5) * 90;
+    const hgt = 120 + r() * 200;
+    const lean = (r() - 0.5) * 50;
+    const wob = 4 + r() * 8;
+    const u = (((t / LOOP) * turns + ph) % 1 + 1) % 1;
+    const x = x0 + lean * u + Math.sin(u * 9 + i) * wob * u;
+    const y = HEAP.y - 30 - u * hgt;
+    const a = Math.min(1, u * 8) * (1 - u) ** 1.3;
+    glowFast(ctx, x, y, 6, '#ff8a2a', 0.45 * a);
+    ctx.fillStyle = rgba(u < 0.4 ? '#fff0b0' : '#ffb050', a);
+    ctx.fillRect(x - 0.9, y - 1.6, 1.8, 3.2);
+  }
+  ctx.restore();
+}
+
+/** The fire's light flickering on the pit and the feet round it, warmest low down. */
+function firelight(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const f = flick(t);
+  glowFast(ctx, HEAP.x, HEAP.y - 20, 300, '#ff6a1c', 0.07 + 0.11 * f);
+  glowFast(ctx, HEAP.x, HEAP.y - 10, 130, '#ffa040', 0.04 + 0.08 * f);
+  ctx.restore();
+}
+
 // ——— the card ———
 
 export const PHOENIX_CARD: CardSceneSpec = {
@@ -682,6 +745,7 @@ registerCardScene(PHOENIX_CARD, (k) => {
   const puffs = billows('#ff9a3a');
   const crumble = crumbler(heapImgs().ash, { cell: 6, wind: [0, -60], from: [0, -1], ember: '#ff8a2a', embers: 0.3, seed: 3 });
   const embers = embersLive({ x: HEAP.x, y: HEAP.y - 10, w: 80, h: 300, n: 22, wind: 6 });
+  const smokeImgs = billows('#4a3a3a', true);
   let t = 0;
   return {
     loop: LOOP,
@@ -702,10 +766,13 @@ registerCardScene(PHOENIX_CARD, (k) => {
       ctx.restore();
       ctx.save();
       ctx.translate(...k.shift(0.3));
+      smoke(ctx, t, smokeImgs);
       heap(ctx, heapAt(t), crumble);
       phoenix(ctx, birdAt(t), puffs, t, true);
       feathers(ctx, t);
       embers.draw(ctx, t);
+      sparksUp(ctx, t);
+      firelight(ctx, t);
       ctx.restore();
     },
   };

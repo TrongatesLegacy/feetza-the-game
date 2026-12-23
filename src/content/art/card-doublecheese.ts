@@ -10,23 +10,30 @@
 // the ears glow through, and the shade sides take the cool morning sky; the cheese pull, translucent and backlit, is
 // the brightest thing. Shadows run long towards us across the dewy grass.
 //
-// The cows and the churn are painted pixel by pixel: each cow a set of round masses (a smooth union of ellipses and
-// tapered capsules, inflated into a height field, so the necks and legs are round), lit from the sun behind (wrap and
-// rim), the sky above and the grass below; the churn a surface of revolution in galvanised steel.
+// The cows and the churn are painted pixel by pixel: each cow one outline (Tron's drawing rule, 2026-12-22), a set of
+// round masses melted together (a smooth union of ellipses and tapered capsules, inflated into a height field): the
+// barrel, the haunch and the shoulder flowing down into her near legs, her neck running on into her head and muzzle,
+// the udder; the hooves, the muzzle, the face's blaze and patches colour zones within it; her far legs behind it (their
+// tops under her belly), her ears and horns behind her poll (the Holstein's near ear lying over her neck). Lit from the
+// sun behind (wrap and rim), the sky above and the grass below; the churn a surface of revolution in galvanised steel.
 //
 // Far to near: the sky, the sun's halo, the poplars and a windmill on the horizon, the shining ditch, the meadow
 // (still); the cows; the churn and the pizza with its gap (still); the cheese pull (a sprite that stretches); the slice
-// (a sprite that pops). Live: the moo's rings and the pop's sparkle (top).
+// (a sprite that pops). Live: the moo's rings and the pop's sparkle (top); and all loop (the ambient, so it never
+// pauses) pollen drifting up through the sun's rays, the rays breathing, steam curling off the pizza, the pull's glow.
 
 import { type CardSceneSpec } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
+import { ribbon } from '../../art/scene/warp';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 import { reliefTop } from './cardBits';
 
+const C = cardCache('doublecheese');
 const W = 560;
 const H = 300;
 const TAU = Math.PI * 2;
@@ -98,7 +105,10 @@ const hex = (h: string): RGB => {
 // ——— the round masses: a smooth union of ellipses and tapered capsules, inflated and lit pixel by pixel ———
 
 /** An ellipse (centre, radii, turn) or a tapered capsule (two ends, their radii). */
-type Prim = { e: [number, number, number, number, number] } | { c: [number, number, number, number, number, number] };
+type Prim = ({ e: [number, number, number, number, number] } | { c: [number, number, number, number, number, number] }) & {
+  /** How softly this mass melts into the ones before it (units; default the part's k). */
+  k?: number;
+};
 
 function primSdf(p: Prim, x: number, y: number): number {
   if ('e' in p) {
@@ -139,6 +149,10 @@ interface Part {
   dim?: number;
   /** The sun's rim on it (0…1+), default 1. */
   rim?: number;
+  /** A form of the part that stands in front of the rest of it (a muzzle thrown back across the chest): its edge is
+   *  drawn where it lies over the part (the jaw's line over the chest: an edge in front, not a join) and casts a soft
+   *  shade on what's behind, except where it runs into `join` (the rest of the head it grows from). */
+  front?: { prims: Prim[]; join: Prim[] };
 }
 
 const SKY_FILL = hex('#c4d2ea');
@@ -170,8 +184,8 @@ function primH(p: Prim, x: number, y: number): number {
 /** A part's height: its masses' heights melted together (a smooth maximum), so the joins round over. */
 function partH(pt: Part, x: number, y: number): number {
   let h = 0;
-  const k = (pt.k ?? 6) * 0.8;
-  for (const p of pt.prims) h = -smin(-h, -primH(p, x, y), k);
+  const k = pt.k ?? 6;
+  for (const p of pt.prims) h = -smin(-h, -primH(p, x, y), (p.k ?? k) * 0.8);
   return h;
 }
 
@@ -179,7 +193,7 @@ function partH(pt: Part, x: number, y: number): number {
 function partSdf(pt: Part, x: number, y: number): number {
   let d = 1e9;
   const k = pt.k ?? 6;
-  for (const p of pt.prims) d = smin(d, primSdf(p, x, y), k);
+  for (const p of pt.prims) d = smin(d, primSdf(p, x, y), p.k ?? k);
   return d;
 }
 
@@ -187,7 +201,21 @@ function partSdf(pt: Part, x: number, y: number): number {
  *  (a wrap on the sunward edges, a rim, a fuzz of backlit hair outside them), the sky on its top and the grass's green
  *  on its underside, an ink line round it that turns gold where the sun catches it. */
 function paintPart(ctx: Ctx, pt: Part): void {
-  const m = ctx.getTransform();
+  const { cv, gv, I0, J0 } = partCanvases(ctx.getTransform(), pt);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cv, I0, J0);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(gv, I0, J0);
+  ctx.restore();
+  cv.width = cv.height = 0;
+  gv.width = gv.height = 0;
+}
+
+/** A part painted on canvases of its own in device pixels for the transform `m` (paintPart's): its form, and the sun's
+ *  light through its hair and along its rim to lay on with 'lighter'; at (I0, J0) in device pixels (or only over
+ *  `region`, device pixels). */
+function partCanvases(m: DOMMatrix, pt: Part, region?: Region): Region & { cv: HTMLCanvasElement; gv: HTMLCanvasElement } {
   const k = Math.hypot(m.a, m.b) || 1;
   let x0 = 1e9;
   let y0 = 1e9;
@@ -209,10 +237,10 @@ function paintPart(ctx: Ctx, pt: Part): void {
     }
   }
   const pad = (pt.fur ?? 0) + 3;
-  const I0 = Math.floor(m.e + (x0 - pad) * k);
-  const J0 = Math.floor(m.f + (y0 - pad) * k);
-  const Wp = Math.ceil((x1 - x0 + pad * 2) * k) + 2;
-  const Hp = Math.ceil((y1 - y0 + pad * 2) * k) + 2;
+  const I0 = region?.I0 ?? Math.floor(m.e + (x0 - pad) * k);
+  const J0 = region?.J0 ?? Math.floor(m.f + (y0 - pad) * k);
+  const Wp = region?.Wp ?? Math.ceil((x1 - x0 + pad * 2) * k) + 2;
+  const Hp = region?.Hp ?? Math.ceil((y1 - y0 + pad * 2) * k) + 2;
   const [cv, cx] = makeCanvas(Wp, Hp);
   const img = cx.createImageData(Wp, Hp);
   const d = img.data;
@@ -304,6 +332,19 @@ function paintPart(ctx: Ctx, pt: Part): void {
       let r = A[0] * fr * kk + SUN_C[0] * sun * (0.45 + 0.55 * (A[0] / 255));
       let g = A[1] * fg * kk + SUN_C[1] * sun * (0.45 + 0.55 * (A[1] / 255));
       let b = A[2] * fb * kk + SUN_C[2] * sun * (0.4 + 0.5 * (A[2] / 255));
+      // a form in front of the rest (the muzzle over the chest): its edge, and its soft shade on what's behind
+      if (pt.front) {
+        let fd = 1e9;
+        for (const q of pt.front.prims) fd = Math.min(fd, primSdf(q, x, y));
+        let jd = 1e9;
+        for (const q of pt.front.join) jd = Math.min(jd, primSdf(q, x, y));
+        const away = smooth(0, 3, jd);
+        const edgeL = (1 - smooth(0.25, 1.1, Math.abs(fd))) * away;
+        const shade = fd > 0 ? (1 - smooth(0, 8, fd)) * away * 0.42 : 0;
+        r = r * (1 - shade) + (INK_C[0] - r) * edgeL * 0.55;
+        g = g * (1 - shade) + (INK_C[1] - g) * edgeL * 0.55;
+        b = b * (1 - shade) + (INK_C[2] - b) * edgeL * 0.55;
+      }
       // the ink line, gold where the sun catches the edge
       const il = smooth(ink, ink * 0.25, -sd);
       if (il > 0) {
@@ -330,14 +371,93 @@ function paintPart(ctx: Ctx, pt: Part): void {
   }
   cx.putImageData(img, 0, 0);
   gc.putImageData(gimg, 0, 0);
+  return { cv, gv, I0, J0, Wp, Hp };
+}
+
+/** A box of device pixels: from (I0, J0), Wp × Hp. */
+type Region = { I0: number; J0: number; Wp: number; Hp: number };
+
+/** A part's coverage (its edge's alpha, as paintPart gives it) over Wp × Hp device pixels from (I0, J0) for the
+ *  transform `m`: to cut what lies behind it out of a part painted after it (a tail behind the rump). */
+function coverOf(m: DOMMatrix, pt: Part, I0: number, J0: number, Wp: number, Hp: number): HTMLCanvasElement {
+  const k = Math.hypot(m.a, m.b) || 1;
+  const [cv, cx] = makeCanvas(Wp, Hp);
+  const img = cx.createImageData(Wp, Hp);
+  const d = img.data;
+  for (let j = 0; j < Hp; j++) {
+    const y = (J0 + j + 0.5 - m.f) / k;
+    for (let i = 0; i < Wp; i++) {
+      const x = (I0 + i + 0.5 - m.e) / k;
+      const a = sat(0.5 - partSdf(pt, x, y) * k);
+      if (a > 0) d[(j * Wp + i) * 4 + 3] = a * 255;
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  return cv;
+}
+
+/** Cut a cover (coverOf, at (ci, cj) in device pixels) out of a canvas at (I0, J0). */
+function cutOut(c: HTMLCanvasElement, I0: number, J0: number, cover: HTMLCanvasElement, ci: number, cj: number): void {
+  const x = c.getContext('2d')!;
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalCompositeOperation = 'destination-out';
+  x.drawImage(cover, ci - I0, cj - J0);
+  x.restore();
+}
+
+/** A part as a pair of sprites, its form (`light` false) and the light that adds on it (`light`: a sprite with blend
+ *  'lighter'), so each lies as paintPart lays it. With `front`, a part behind another painted after it (a tail behind
+ *  its cow's rump): the one in front cut out of it, and that one's backlit fuzz laid over it, so it lies behind as if
+ *  painted first (the still as it was, to an edge pixel's antialiasing). `more` adds light that fell on it after (the
+ *  pizza's glow on the ear), on its form only. */
+function paintSplit(ctx: Ctx, pt: Part, light: boolean, front?: Part, more?: (c: Ctx) => void): void {
+  const m = ctx.getTransform();
+  const r = partCanvases(m, pt);
+  const { cv, gv, I0, J0 } = r;
+  const tmp: HTMLCanvasElement[] = [];
+  if (front) {
+    const cover = coverOf(m, front, I0, J0, r.Wp, r.Hp);
+    cutOut(cv, I0, J0, cover, I0, J0);
+    cutOut(gv, I0, J0, cover, I0, J0);
+    const fur = partCanvases(m, front, r).gv;
+    onlyOn(fur, cv);
+    addOn(gv, fur);
+    tmp.push(cover, fur);
+  }
+  if (light && more) {
+    const [mv, mc] = makeCanvas(r.Wp, r.Hp);
+    mc.setTransform(m.a, m.b, m.c, m.d, m.e - I0, m.f - J0);
+    more(mc);
+    onlyOn(mv, cv);
+    addOn(gv, mv);
+    tmp.push(mv);
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(cv, I0, J0);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.drawImage(gv, I0, J0);
+  ctx.drawImage(light ? gv : cv, I0, J0);
   ctx.restore();
-  cv.width = cv.height = 0;
-  gv.width = gv.height = 0;
+  for (const c of [cv, gv, ...tmp]) c.width = c.height = 0;
+}
+
+/** Keep `c` only where `on` is (its alpha), same size. */
+function onlyOn(c: HTMLCanvasElement, on: HTMLCanvasElement): void {
+  const x = c.getContext('2d')!;
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(on, 0, 0);
+  x.restore();
+}
+
+/** Add `src`'s light onto `c` ('lighter'), same size. */
+function addOn(c: HTMLCanvasElement, src: HTMLCanvasElement): void {
+  const x = c.getContext('2d')!;
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalCompositeOperation = 'lighter';
+  x.drawImage(src, 0, 0);
+  x.restore();
 }
 
 // ——— the meadow ———
@@ -618,62 +738,123 @@ const brown = (x: number, y: number): RGB => {
 
 const flat = (c: RGB) => (): RGB => c;
 
-/** A leg from its top to its hoof: a round tapered capsule, its knee, and the hoof. */
-function leg(top: [number, number], foot: [number, number], r0: number, r1: number, col: (x: number, y: number) => RGB, dim = 0): Part[] {
+/** A leg's masses from its top to its hoof (a round tapered capsule to the knee, the knee, the shin to the hoof), each
+ *  melting into the one before with `k`; the hoof is a colour zone at its foot (cowHide), not a piece. */
+function legPrims(top: [number, number], foot: [number, number], r0: number, r1: number, k = 9): Prim[] {
   const kx = (top[0] + foot[0]) / 2;
   const ky = top[1] + (foot[1] - top[1]) * 0.55;
   return [
-    { prims: [{ c: [top[0], top[1], kx, ky, r0, r1 * 1.15] }, { c: [kx, ky, foot[0], foot[1] - 7, r1 * 1.15, r1] }, { e: [kx, ky, r1 * 1.3, r1 * 1.1, 0] }], k: 5, R: r1 * 1.2, col, dim, fur: 1.6 },
-    { prims: [{ e: [foot[0], foot[1] - 4, r1 * 1.05, 5, 0] }], R: 4, col: flat(HOOF), dim, ink: 0.9 },
+    { c: [top[0], top[1], kx, ky, r0, r1 * 1.15], k },
+    { c: [kx, ky, foot[0], foot[1] - 3, r1 * 1.15, r1], k: 5 },
+    { e: [kx, ky, r1 * 1.3, r1 * 1.1, 0], k: 5 },
+    { e: [foot[0], foot[1] - 4, r1 * 1.08, 5.5, 0], k: 3 },
   ];
 }
+/** A far leg (behind the body, in its shade): its own part, its top hidden under the belly. */
+function farLeg(top: [number, number], foot: [number, number], r0: number, r1: number, col: (x: number, y: number) => RGB): Part {
+  return { prims: legPrims(top, foot, r0, r1, 5), k: 5, R: r1 * 1.2, col: cowHide(col, foot[1] - 8), dim: 0.5, fur: 1.6 };
+}
+/** A hide with its hooves: below `hoofY` the dark horn of the hoof, blended over a unit. */
+const cowHide =
+  (col: (x: number, y: number) => RGB, hoofY: number) =>
+  (x: number, y: number): RGB => {
+    const t = smooth(hoofY - 0.6, hoofY + 0.6, y);
+    if (t <= 0) return col(x, y);
+    const c = col(x, y);
+    return [c[0] + (HOOF[0] - c[0]) * t, c[1] + (HOOF[1] - c[1]) * t, c[2] + (HOOF[2] - c[2]) * t];
+  };
+const mixC = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** How deep in an ellipse (cx, cy, rx, ry, turn) a point is: 1 well inside, 0 outside, soft over `soft` of its radius. */
+const inEll = (x: number, y: number, e: [number, number, number, number, number], soft = 0.12): number => {
+  const c = Math.cos(e[4]);
+  const s2 = Math.sin(e[4]);
+  const dx = x - e[0];
+  const dy = y - e[1];
+  const q = Math.hypot((dx * c + dy * s2) / e[2], (-dx * s2 + dy * c) / e[3]);
+  return smooth(1 + soft, 1 - soft, q);
+};
 
-/** The black-and-white cow, side-on facing right, her head lowered towards the pizza and turned to us. */
+/** Where the cows stand: the grass line under their near hooves. */
+const G = 256;
+
+/** The Holstein's head: where it hangs off her neck, lowered towards the pizza and turned to us. */
+const HH: [number, number] = [232, 160];
+const HOL_MUZZLE: [number, number, number, number, number] = [HH[0], HH[1] + 28, 24, 16, 0];
+const HOL_UDDER: [number, number, number, number, number] = [78, 201, 16, 10, 0];
+/** Her hide: the patches; her head's own colouring (a white blaze, the far side of her face black) blended in over
+ *  her poll, the pink muzzle and udder, the hooves. */
+const holsteinHide = cowHide((x: number, y: number): RGB => {
+  let c = holstein(x, y);
+  const hw = smooth(40, 30, Math.hypot(x - HH[0], (y - HH[1]) * 1.1));
+  if (hw > 0) {
+    const head: RGB = Math.abs(x - HH[0]) < 8 - (y - HH[1] + 30) * 0.12 && y < HH[1] + 16 ? HOL_W : x < HH[0] ? HOL_B : holstein(x, y);
+    c = mixC(c, head, hw);
+  }
+  c = mixC(c, PINK, Math.max(inEll(x, y, HOL_MUZZLE), inEll(x, y, HOL_UDDER), smooth(204, 207, y) * smooth(92, 88, Math.abs(x - 78) + 75) * smooth(220, 214, y)));
+  return c;
+}, 251);
+
+/** The black-and-white cow, side-on facing right, her head lowered towards the pizza and turned to us: one outline
+ *  (Tron's drawing rule): the barrel, the haunch and the shoulder flowing down into her near legs, the neck running on
+ *  into her head and muzzle, the udder; her far legs behind, their tops under her belly; her ears and horns behind her
+ *  poll; the tail behind the rump. */
 function holsteinCow(ctx: Ctx): void {
-  const G = 256;
   // far legs first, in the body's shade
-  for (const p of [...leg([86, 176], [96, G - 2], 15, 9, holstein, 0.5), ...leg([170, 178], [178, G - 2], 14, 9, holstein, 0.5)]) paintPart(ctx, p);
-  // the tail, hanging off the rump with its tuft
-  paintPart(ctx, { prims: [{ c: [18, 120, 8, 168, 4, 3] }, { c: [8, 168, 12, 206, 3, 2.5] }], R: 3, col: holstein, fur: 1 });
-  paintPart(ctx, { prims: [{ e: [12, 214, 6, 11, 0.1] }], R: 5, col: flat(HOL_B), fur: 2.5 });
-  // the body: rump, barrel, chest and belly as one round mass
-  paintPart(ctx, {
-    prims: [{ e: [52, 142, 44, 40, -0.1] }, { e: [112, 150, 82, 40, 0] }, { e: [168, 152, 44, 42, 0.15] }, { e: [112, 170, 72, 30, 0] }, { e: [58, 114, 20, 12, 0] }, { e: [160, 116, 24, 12, 0.1] }, { c: [180, 136, 222, 162, 32, 25] }, { e: [206, 182, 14, 20, 0.2] }],
+  paintPart(ctx, farLeg([86, 176], [96, G - 2], 15, 9, holstein));
+  paintPart(ctx, farLeg([170, 178], [178, G - 2], 14, 9, holstein));
+  // (her tail, hanging off the rump behind her, is a sprite of its own: it swishes live, holTail)
+  // ears out to the sides (the sun glowing through them) and short horns, behind her poll
+  paintPart(ctx, { prims: [{ e: [HH[0] + 33, HH[1] - 19, 15, 7.5, 0.35] }], R: 6, col: (x, y) => mixC(HOL_W, PINK, inEll(x, y, [HH[0] + 32, HH[1] - 19, 8.5, 3.8, 0.35], 0.4) * 0.9), glow: 0.5, fur: 1.4 });
+  paintPart(ctx, { prims: [{ c: [HH[0] - 14, HH[1] - 26, HH[0] - 20, HH[1] - 40, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
+  paintPart(ctx, { prims: [{ c: [HH[0] + 14, HH[1] - 26, HH[0] + 19, HH[1] - 40, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
+  paintPart(ctx, HOL_BODY);
+  // (her near ear, the flap lying out over her neck in front of it, is a sprite of its own: it flicks live, holEar)
+  face(ctx, HH[0], HH[1], 0.25, 0.6, false);
+}
+
+/** The Holstein's tail, hanging off the rump, its tuft the end of it (behind her: holTail cuts her out of it). */
+const HOL_TAIL: Part = {
+  prims: [{ c: [18, 120, 8, 168, 4, 3] }, { c: [8, 168, 12, 206, 3, 2.5] }, { e: [12, 214, 6, 11, 0.1], k: 4 }],
+  k: 3,
+  R: 3,
+  col: (x, y) => mixC(holstein(x, y), HOL_B, smooth(201, 205, y)),
+  fur: 1.4,
+};
+/** Her near ear, the flap lying out over her neck (in front of it, as an ear is), the sun glowing through it. */
+const HOL_EAR: Part = { prims: [{ e: [HH[0] - 30, HH[1] - 19, 15, 7.5, -0.35] }], R: 6, col: (x, y) => mixC(HOL_B, PINK, inEll(x, y, [HH[0] - 32, HH[1] - 20, 8.5, 3.8, -0.35], 0.4) * 0.9), glow: 0.8, fur: 1.6 };
+/** Her: rump, barrel, chest and belly as one round mass; the haunch flowing down into the near hind leg and the
+ *  shoulder into the near foreleg; the neck on into the head, the brow narrowing to the muzzle; the udder. */
+const HOL_BODY: Part = {
+    prims: [
+      { e: [52, 142, 44, 40, -0.1] },
+      { e: [112, 150, 82, 40, 0] },
+      { e: [168, 152, 44, 42, 0.15] },
+      { e: [112, 170, 72, 30, 0] },
+      { e: [58, 114, 20, 12, 0] },
+      { e: [160, 116, 24, 12, 0.1] },
+      { c: [180, 136, 212, 150, 31, 21] },
+      { e: [206, 182, 14, 20, 0.2] },
+      // the haunch and the near hind leg
+      { e: [60, 166, 24, 30, 0.12], k: 14 },
+      ...legPrims([62, 178], [58, G + 4], 17, 10, 12),
+      // the shoulder and the near foreleg
+      { e: [180, 166, 20, 26, -0.15], k: 14 },
+      ...legPrims([183, 180], [196, G + 6], 15, 10, 12),
+      // the udder between the hind legs, its teats
+      { e: HOL_UDDER, k: 7 },
+      { c: [70, 205, 70, 215, 3, 2.4], k: 2 },
+      { c: [86, 205, 87, 215, 3, 2.4], k: 2 },
+      // the head on the neck's end: a broad brow, narrowing to the muzzle
+      { e: [HH[0], HH[1] - 8, 26, 24, 0], k: 14 },
+      { e: [HH[0], HH[1] + 10, 21, 22, 0], k: 12 },
+      { e: HOL_MUZZLE, k: 8 },
+    ],
     k: 22,
     R: 14,
-    col: holstein,
+    col: holsteinHide,
     fur: 4.6,
     ink: 1.3,
-  });
-  // the udder, pink, between the hind legs
-  paintPart(ctx, { prims: [{ e: [78, 194, 17, 11, 0] }, { c: [70, 198, 70, 207, 3, 2.5] }, { c: [86, 198, 87, 207, 3, 2.5] }], k: 4, R: 9, col: flat(PINK), fur: 0 });
-  // near legs
-  for (const p of [...leg([62, 168], [58, G + 4], 18, 10, holstein), ...leg([182, 170], [196, G + 6], 16, 10, holstein)]) paintPart(ctx, p);
-}
-
-/** Her head, turned three-quarters to us, lowered, looking at the slice. */
-function holsteinHead(ctx: Ctx): void {
-  const H0: [number, number] = [232, 160];
-  // ears out to the sides, the sun glowing through them
-  paintPart(ctx, { prims: [{ e: [H0[0] - 32, H0[1] - 18, 16, 8, -0.35] }], R: 6, col: flat(HOL_B), glow: 0.8, fur: 1.6 });
-  paintPart(ctx, { prims: [{ e: [H0[0] + 32, H0[1] - 18, 15, 7.5, 0.35] }], R: 6, col: flat(HOL_W), glow: 0.5, fur: 1.4 });
-  paintPart(ctx, { prims: [{ e: [H0[0] - 33, H0[1] - 18, 9, 4, -0.35] }], R: 3, col: flat(PINK), glow: 0.7, ink: 0.4 });
-  paintPart(ctx, { prims: [{ e: [H0[0] + 31, H0[1] - 18, 8.5, 3.8, 0.35] }], R: 3, col: flat(PINK), glow: 0.5, ink: 0.4 });
-  // short horns
-  paintPart(ctx, { prims: [{ c: [H0[0] - 14, H0[1] - 26, H0[0] - 20, H0[1] - 40, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
-  paintPart(ctx, { prims: [{ c: [H0[0] + 14, H0[1] - 26, H0[0] + 19, H0[1] - 40, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
-  // the head: a broad brow, narrowing to the muzzle
-  paintPart(ctx, {
-    prims: [{ e: [H0[0], H0[1] - 8, 26, 24, 0] }, { e: [H0[0], H0[1] + 10, 21, 22, 0] }],
-    k: 12,
-    R: 20,
-    col: (x, y) => (Math.abs(x - H0[0]) < 8 - (y - H0[1] + 30) * 0.12 && y < H0[1] + 16 ? HOL_W : x < H0[0] ? HOL_B : holstein(x, y)),
-    fur: 2,
-  });
-  // the muzzle, pink and round
-  paintPart(ctx, { prims: [{ e: [H0[0], H0[1] + 28, 24, 16, 0] }], R: 12, col: flat(PINK) });
-  face(ctx, H0[0], H0[1], 0.25, 0.6, false);
-}
+};
 
 /** A cow's eyes, nostrils and mouth on her head at (x, y): eyes looking (lx, ly); `moo` shuts them happily and opens
  *  the mouth wide. */
@@ -725,23 +906,6 @@ function face(ctx: Ctx, x: number, y: number, lx: number, ly: number, moo: boole
   }
 }
 
-/** The brown cow, side-on facing left, her head thrown back to moo. */
-function brownCow(ctx: Ctx): void {
-  const G = 256;
-  for (const p of [...leg([476, 176], [470, G - 2], 15, 9, brown, 0.5), ...leg([396, 178], [386, G - 2], 14, 9, brown, 0.5)]) paintPart(ctx, p);
-  paintPart(ctx, { prims: [{ c: [546, 120, 556, 170, 4, 3] }, { c: [556, 170, 552, 206, 3, 2.5] }], R: 3, col: brown, fur: 1 });
-  paintPart(ctx, { prims: [{ e: [552, 214, 6, 11, -0.1] }], R: 5, col: flat(hex('#4a2410')), fur: 2.5 });
-  paintPart(ctx, {
-    prims: [{ e: [510, 142, 44, 40, 0.1] }, { e: [452, 150, 82, 40, 0] }, { e: [396, 152, 44, 42, -0.15] }, { e: [452, 170, 72, 30, 0] }, { e: [504, 114, 20, 12, 0] }, { e: [404, 116, 24, 12, -0.1] }, { c: [404, 140, 384, 104, 33, 26] }, { e: [400, 170, 14, 18, -0.2] }],
-    k: 22,
-    R: 14,
-    col: brown,
-    fur: 4.6,
-    ink: 1.3,
-  });
-  for (const p of [...leg([502, 168], [506, G + 4], 18, 10, brown), ...leg([382, 170], [372, G + 6], 16, 10, brown)]) paintPart(ctx, p);
-}
-
 /** The brown cow's head: its centre and its tilt (thrown back to the left). */
 const BH: [number, number] = [386, 82];
 const BROT = 0.2;
@@ -763,37 +927,87 @@ function mooRings(ctx: Ctx, ts: number[], a = 1): void {
   ctx.restore();
 }
 
-/** Her head, thrown back, eyes shut, mouth wide: MOO. */
-function brownHead(ctx: Ctx): void {
-  const H0 = BH;
+/** Her head's own frame (its centre BH, turned BROT): a point dx across, dy down it in card units. */
+const bAt = (dx: number, dy: number): [number, number] => [BH[0] + dx * Math.cos(BROT) - dy * Math.sin(BROT), BH[1] + dx * Math.sin(BROT) + dy * Math.cos(BROT)];
+const BRN_MUZZLE: [number, number, number, number, number] = [...bAt(0, 28), 24, 17, BROT];
+const MUZ_C = hex('#e8a090');
+/** Her hide, her head's own colouring (paler, a white blaze down her face) blended in over her poll, the muzzle, the
+ *  hooves. */
+const brownHide = cowHide((x: number, y: number): RGB => {
+  let c = brown(x, y);
+  const hw = smooth(40, 30, Math.hypot(x - BH[0], y - BH[1]));
+  if (hw > 0) {
+    const lx = (x - BH[0]) * Math.cos(-BROT) - (y - BH[1]) * Math.sin(-BROT);
+    const ly = (x - BH[0]) * Math.sin(-BROT) + (y - BH[1]) * Math.cos(-BROT);
+    const head = Math.abs(lx) < 4.5 + (ly + 26) * 0.12 && ly > -26 && ly < 16 ? HOL_W : brown(x, y + 60);
+    c = mixC(c, head, hw);
+  }
+  return mixC(c, MUZ_C, inEll(x, y, BRN_MUZZLE));
+}, 251);
+
+/** The brown cow, side-on facing left, her head thrown back to moo: one outline, as the Holstein's (the neck running
+ *  up into her head and muzzle, her haunch and shoulder flowing into her near legs). */
+function brownCow(ctx: Ctx): void {
+  paintPart(ctx, farLeg([476, 176], [470, G - 2], 15, 9, brown));
+  paintPart(ctx, farLeg([396, 178], [386, G - 2], 14, 9, brown));
+  // (her tail, behind her rump, is a sprite of its own: it swishes live, brnTail)
   const rot = BROT;
-  const at = (dx: number, dy: number): [number, number] => [H0[0] + dx * Math.cos(rot) - dy * Math.sin(rot), H0[1] + dx * Math.sin(rot) + dy * Math.cos(rot)];
-  const [e1x, e1y] = at(-30, -14);
-  const [e2x, e2y] = at(30, -14);
+  const [e1x, e1y] = bAt(-30, -14);
+  const [e2x, e2y] = bAt(30, -14);
   paintPart(ctx, { prims: [{ e: [e1x, e1y, 16, 8, rot - 0.4] }], R: 6, col: brown, glow: 0.9, fur: 1.6 });
   paintPart(ctx, { prims: [{ e: [e2x, e2y, 15, 7.5, rot + 0.4] }], R: 6, col: brown, glow: 0.6, fur: 1.4 });
-  const [h1x, h1y] = at(-14, -24);
-  const [h1tx, h1ty] = at(-22, -38);
-  const [h2x, h2y] = at(14, -24);
-  const [h2tx, h2ty] = at(20, -38);
+  const [h1x, h1y] = bAt(-14, -24);
+  const [h1tx, h1ty] = bAt(-22, -38);
+  const [h2x, h2y] = bAt(14, -24);
+  const [h2tx, h2ty] = bAt(20, -38);
   paintPart(ctx, { prims: [{ c: [h1x, h1y, h1tx, h1ty, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
   paintPart(ctx, { prims: [{ c: [h2x, h2y, h2tx, h2ty, 4, 2] }], R: 3, col: flat(HORN), ink: 0.8 });
-  const [b1x, b1y] = at(0, -6);
-  const [b2x, b2y] = at(0, 10);
-  paintPart(ctx, {
-    prims: [{ e: [b1x, b1y, 26, 24, rot] }, { e: [b2x, b2y, 21, 22, rot] }],
-    k: 12,
-    R: 20,
-    col: (x, y) => {
-      // a white blaze down her face
-      const lx = (x - H0[0]) * Math.cos(-rot) - (y - H0[1]) * Math.sin(-rot);
-      const ly = (x - H0[0]) * Math.sin(-rot) + (y - H0[1]) * Math.cos(-rot);
-      return Math.abs(lx) < 4.5 + (ly + 26) * 0.12 && ly > -26 && ly < 16 ? HOL_W : brown(x, y + 60);
-    },
-    fur: 2,
-  });
-  const [mx, my] = at(0, 28);
-  paintPart(ctx, { prims: [{ e: [mx, my, 24, 17, rot] }], R: 12, col: flat(hex('#e8a090')) });
+  paintPart(ctx, BRN_BODY);
+}
+
+/** The brown cow's tail, behind her rump (brnTail cuts her out of it). */
+const BRN_TAIL: Part = {
+  prims: [{ c: [546, 120, 556, 170, 4, 3] }, { c: [556, 170, 552, 206, 3, 2.5] }, { e: [552, 214, 6, 11, -0.1], k: 4 }],
+  k: 3,
+  R: 3,
+  col: (x, y) => mixC(brown(x, y), hex('#4a2410'), smooth(201, 205, y)),
+  fur: 1.4,
+};
+const [b1x, b1y] = bAt(0, -6);
+const [b2x, b2y] = bAt(0, 10);
+/** Her body, neck, head and near legs as one outline. */
+const BRN_BODY: Part = {
+    prims: [
+      { e: [510, 142, 44, 40, 0.1] },
+      { e: [452, 150, 82, 40, 0] },
+      { e: [396, 152, 44, 42, -0.15] },
+      { e: [452, 170, 72, 30, 0] },
+      { e: [504, 114, 20, 12, 0] },
+      { e: [404, 116, 24, 12, -0.1] },
+      { c: [404, 140, 388, 108, 33, 25] },
+      { e: [400, 170, 14, 18, -0.2] },
+      // the haunch and the near hind leg, the shoulder and the near foreleg
+      { e: [500, 166, 24, 30, -0.12], k: 14 },
+      ...legPrims([502, 178], [506, G + 4], 17, 10, 12),
+      { e: [384, 166, 20, 26, 0.15], k: 14 },
+      ...legPrims([381, 180], [372, G + 6], 15, 10, 12),
+      // the head thrown back on the neck's end, the muzzle
+      { e: [b1x, b1y, 26, 24, BROT], k: 14 },
+      { e: [b2x, b2y, 21, 22, BROT], k: 12 },
+      { e: BRN_MUZZLE, k: 8 },
+    ],
+    k: 22,
+    R: 14,
+    front: { prims: [{ e: BRN_MUZZLE }], join: [{ e: [b1x, b1y, 26, 24, BROT] }, { e: [b2x, b2y, 21, 22, BROT] }] },
+    col: brownHide,
+    fur: 4.6,
+    ink: 1.3,
+};
+
+/** Her face on her head, thrown back, eyes shut, mouth wide: MOO. */
+function brownHead(ctx: Ctx): void {
+  const rot = BROT;
+  const at = bAt;
   // mouth wide open: a dark oval with a pink tongue, on the muzzle's lower half
   const [ox, oy] = at(0, 34);
   ctx.save();
@@ -852,7 +1066,6 @@ function cows(ctx: Ctx): void {
   for (const [x, y, a] of HOOVES) L.contact(ctx, x + 2, y, 15, 4, 0.8 * a);
   holsteinCow(ctx);
   brownCow(ctx);
-  holsteinHead(ctx);
   brownHead(ctx);
 }
 
@@ -1241,6 +1454,15 @@ function pull(ctx: Ctx): void {
 
 // ——— the picture ———
 
+/** The pizza's warm glow where it reaches the Holstein's near ear (pizza's own, laid on the ear sprite's light). */
+function pullGlow(ctx: Ctx): void {
+  glowAt(ctx, HOME[0], HOME[1] - LIFT * 0.45, 110, '#ffa830', 0.4);
+}
+
+/** The tails' boxes (each with its fur and its pad, inside the frame) and the near ear's. */
+const HOL_TAIL_BOX = { x: 0, y: 111, w: 28, h: 120 };
+const BRN_TAIL_BOX = { x: 536, y: 111, w: 24, h: 120 };
+const EAR_BOX = { x: 182, y: 121, w: 40, h: 40 };
 const PULL_BOX = { x: PIZ.x - 72, y: SLICE_AT[1] - 8, w: 150, h: HOME[1] - SLICE_AT[1] + 30 };
 const SLICE_BOX = { x: PIZ.x - 64, y: SLICE_AT[1] - 40, w: 140, h: 136 };
 
@@ -1255,6 +1477,14 @@ export const DOUBLECHEESE_CARD: CardSceneSpec = {
     { id: 'cows', draw: (ctx) => cows(ctx) },
     { id: 'churn', draw: (ctx) => churn(ctx) },
     { id: 'pizza', draw: (ctx) => pizza(ctx) },
+    // (the tails and the Holstein's near ear: sprites after the last flat layer, so they don't split it; the tails
+    // behind their cows, cut out where the rump lies over them; live, the tails swish and the ear flicks)
+    { id: 'holTail', motion: 'sprite', box: HOL_TAIL_BOX, draw: (ctx) => paintSplit(ctx, HOL_TAIL, false, HOL_BODY) },
+    { id: 'holTailLit', motion: 'sprite', blend: 'lighter', box: HOL_TAIL_BOX, draw: (ctx) => paintSplit(ctx, HOL_TAIL, true, HOL_BODY) },
+    { id: 'brnTail', motion: 'sprite', box: BRN_TAIL_BOX, draw: (ctx) => paintSplit(ctx, BRN_TAIL, false, BRN_BODY) },
+    { id: 'brnTailLit', motion: 'sprite', blend: 'lighter', box: BRN_TAIL_BOX, draw: (ctx) => paintSplit(ctx, BRN_TAIL, true, BRN_BODY) },
+    { id: 'holEar', motion: 'sprite', box: EAR_BOX, draw: (ctx) => paintSplit(ctx, HOL_EAR, false) },
+    { id: 'holEarLit', motion: 'sprite', blend: 'lighter', box: EAR_BOX, draw: (ctx) => paintSplit(ctx, HOL_EAR, true, undefined, pullGlow) },
     { id: 'pull', motion: 'sprite', box: PULL_BOX, draw: (ctx) => pull(ctx) },
     { id: 'slice', motion: 'sprite', box: SLICE_BOX, draw: (ctx) => slice(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1266,6 +1496,176 @@ export const DOUBLECHEESE_CARD: CardSceneSpec = {
 /** The beat (0…1): the slice dips into its gap (the pull bunching), POP, it springs back up on its stretching pull;
  *  the brown cow moos as it pops. */
 const POP = 0.3;
+
+/** Where each tail hangs from (its root, under the rump's edge) to its tuft's end, which way is in, under her, how hard
+ *  its swishes swing (the Holstein's more: hers goes in behind her haunch and leg), its sway's phase, its swishes'
+ *  starts (shares of the loop). */
+const TAILS = [
+  { id: 'holTail', body: HOL_BODY, root: 118, tip: 226, inward: 1, amp: 0.78, sway: 0.1, flicks: [0.04, 0.7] },
+  { id: 'brnTail', body: BRN_BODY, root: 118, tip: 226, inward: -1, amp: 0.62, sway: 0.62, flicks: [0.2, 0.84] },
+] as const;
+/** How long a tail's swish (or an ear's flick) takes: a share of the loop (0.8 s). */
+const SWISH = 0.16;
+/** The near ear's root (it turns about it, where it meets her poll) and its flicks (shares of the loop). */
+const EAR_PIVOT: [number, number] = [214, 138];
+const EAR_FLICKS = [0.12, 0.92];
+/** An ear's flick (0…1 over SWISH): snapped up in 0.15 s, then ringing back down two swings, damped to rest. */
+const earFlick = (u: number): number => {
+  if (u <= 0 || u >= 1) return 0;
+  if (u < 0.18) return smooth(0, 0.18, u);
+  const v = (u - 0.18) / 0.82;
+  return Math.cos(v * 2.5 * Math.PI) * (1 - v) ** 1.5;
+};
+/** The brown cow's breaths (two a loop): the out-breaths' starts. */
+const BREATHS = [0.02, 0.52];
+
+/** A tail laid along its bend: the tail's picture (its sprite's, `img` over `box`) cut in slices down from its root,
+ *  each turned by the bend at its length `bend(s)` (s 0 at the root … 1 at the tuft), so it swishes as one rope, its
+ *  root still under the rump. Points from the tuft's end up to the box's top (ribbon's way). */
+function tailPath(box: { x: number; y: number; w: number; h: number }, root: number, tip: number, bend: (s: number) => number): [number, number][] {
+  const N = 30;
+  const seg = box.h / N;
+  const pts: [number, number][] = [[box.x + box.w / 2, box.y]];
+  let [x, y] = pts[0];
+  for (let j = 0; j < N; j++) {
+    const s = sat((box.y + (j + 0.5) * seg - root) / (tip - root));
+    const th = bend(s);
+    x += Math.sin(th) * seg;
+    y += Math.cos(th) * seg;
+    pts.push([x, y]);
+  }
+  return pts.reverse();
+}
+
+/** The ambient (all loop, under the beat): pollen and dew drifting up through the low sun's rays, the rays themselves
+ *  breathing, and the cheese pull's warm glow with wisps of steam curling up off the hot pizza; the cows' tails swishing
+ *  at flies (a lazy sway and a whip in now and then, under their rumps), the Holstein's near ear flicking, and the
+ *  brown cow's breath puffing out of her open mouth into the cold morning air. */
+function cheeseAmbient(k: CardLive) {
+  const calm = k.calm;
+  const TAU2 = Math.PI * 2;
+  const ears = [k.sprite('holEar'), k.sprite('holEarLit')];
+  for (const e of ears) e.pivot = [EAR_PIVOT[0], EAR_PIVOT[1]];
+  const tails = TAILS.map((t) => ({ ...t, spr: [k.sprite(t.id), k.sprite(`${t.id}Lit`)], form: k.image(t.id), lit: k.image(`${t.id}Lit`).img }));
+  /** The cover each tail is cut by (its cow's rump and haunch), per device scale and offset, and two scratch canvases
+   *  (the tail's form, its light). */
+  const covers = C.map<string, HTMLCanvasElement>();
+  const scratch = [C.slot<[HTMLCanvasElement, Ctx]>(), C.slot<[HTMLCanvasElement, Ctx]>()];
+  /** A swish at loop phase p: 0 … 1 … 0 over SWISH from each start, the whip's wave running down it as it goes. */
+  const swishAt = (p: number, starts: readonly number[]): number => {
+    for (const f of starts) {
+      const u = (p - f + 1) % 1;
+      if (u < SWISH) return u / SWISH;
+    }
+    return -1;
+  };
+  const motes = ambientMotes({
+    box: { x: 20, y: 30, w: 520, h: 200 },
+    n: 36,
+    cross: 1,
+    size: [0.7, 1.6],
+    col: '#ffe8b0',
+    a: 0.95,
+    lit: (x, y) => 0.3 + 0.7 / (1 + ((x - SUN[0]) ** 2 + (y - SUN[1]) ** 2) / 160 ** 2),
+    calm,
+  });
+  const wisps = calm ? 3 : 6;
+  /** A tail live: laid along its bend into the scratch, cut where its cow lies over it, then onto the card. */
+  const drawTail = (ctx: Ctx, t: (typeof tails)[number], p: number) => {
+    const m = ctx.getTransform();
+    const kd = Math.hypot(m.a, m.b) || 1;
+    const box = t.form.box;
+    // (room for the swish: far in under her, a little out)
+    const R = { x: t.inward > 0 ? box.x - 6 : box.x - 36, y: box.y, w: box.w + 42, h: box.h + 6 };
+    const I0 = Math.floor(m.e + R.x * kd);
+    const J0 = Math.floor(m.f + R.y * kd);
+    const Wp = Math.ceil(R.w * kd) + 2;
+    const Hp = Math.ceil(R.h * kd) + 2;
+    const key = `${t.id} ${m.a} ${m.e} ${m.f}`;
+    let cover = covers.get(key);
+    if (!cover) {
+      if (covers.size > 6) covers.clear();
+      covers.set(key, (cover = coverOf(m, t.body, I0, J0, Wp, Hp)));
+    }
+    // the bend: a lazy sway (whole cycles) leaning in a little, and the swishes: in and back, a whip running down it
+    const sway = 0.05 + 0.06 * Math.sin(TAU2 * (p + t.sway)) + 0.025 * Math.sin(TAU2 * (3 * p + t.sway * 2));
+    const u = swishAt(p, t.flicks);
+    const sw = u < 0 ? 0 : Math.sin(Math.PI * u) ** 2 * (1 - 0.35 * u);
+    const whip = u < 0 ? 0 : Math.sin(Math.PI * u) * 0.32;
+    const bend = (s: number) => t.inward * s * (sway + t.amp * sw) + whip * s * Math.sin(TAU2 * (1.2 * s - 2 * u));
+    const path = tailPath(box, t.root, t.tip, bend);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < 2; i++) {
+      const s = scratch[i];
+      if (!s.v || s.v[0].width < Wp || s.v[0].height < Hp) s.v = makeCanvas(Math.max(Wp, s.v?.[0].width ?? 0), Math.max(Hp, s.v?.[0].height ?? 0));
+      const [sc, sx] = s.v;
+      sx.setTransform(1, 0, 0, 1, 0, 0);
+      sx.globalCompositeOperation = 'source-over';
+      sx.clearRect(0, 0, Wp, Hp);
+      const img = (i ? t.lit : t.form.img) as HTMLCanvasElement;
+      sx.setTransform(kd, 0, 0, kd, m.e - I0, m.f - J0);
+      ribbon(sx, img, { x: 0, y: 0, w: img.width, h: img.height }, path, { width: box.w });
+      sx.setTransform(1, 0, 0, 1, 0, 0);
+      sx.globalCompositeOperation = 'destination-out';
+      sx.drawImage(cover, 0, 0);
+      // (its form, then the light on it adding, as the still lays them)
+      ctx.globalCompositeOperation = i ? 'lighter' : 'source-over';
+      ctx.drawImage(sc, 0, 0, Wp, Hp, I0, J0, Wp, Hp);
+    }
+    ctx.restore();
+  };
+  return {
+    update(p: number) {
+      // the tails are drawn live (bent), their sprites only in the still
+      for (const t of tails) for (const s of t.spr) s.visible = false;
+      // the near ear: a slow twitch, and a flick up and ringing back down at each fly
+      const u = swishAt(p, EAR_FLICKS);
+      for (const e of ears) e.rotation = 0.04 * Math.sin(TAU2 * 2 * p) + 0.42 * (u < 0 ? 0 : earFlick(u));
+    },
+    draw(ctx: Ctx, p: number) {
+      for (const t of tails) drawTail(ctx, t, p);
+      // her breath: two out-breaths a loop, puffs rolling out of her mouth and up into the low sun, thinning
+      for (const b of BREATHS) {
+        for (let i = 0; i < (calm ? 2 : 4); i++) {
+          const f = (p - b - i * 0.045 + 2) % 1;
+          const life = f / 0.42;
+          if (life >= 1) continue;
+          const a = Math.sin(Math.PI * life) ** 1.4;
+          const [mx, my] = MOUTH;
+          glowFast(ctx, mx + 6 + life * 40 + i * 3, my - 6 - life * 34 - i * 2, 7 + life * 16, '#fff1dc', 0.3 * a);
+        }
+      }
+      // the rays: a slow swell, each its own phase (whole cycles)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI + 0.25 + i * 0.36;
+        const k = 0.035 * (0.5 + 0.5 * Math.sin(TAU2 * (p * (1 + (i % 2)) + i * 0.37)));
+        const g = ctx.createLinearGradient(SUN[0], SUN[1], SUN[0] + Math.cos(a) * 260, SUN[1] + Math.sin(a) * 260);
+        g.addColorStop(0, rgba('#ffd890', k));
+        g.addColorStop(1, rgba('#ffd890', 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(SUN[0], SUN[1]);
+        ctx.arc(SUN[0], SUN[1], 260, a - 0.05, a + 0.05);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      motes.draw?.(ctx, p, -1);
+      // steam off the pizza: wisps rising, swaying and thinning out, each once a loop
+      for (let i = 0; i < wisps; i++) {
+        const f = (p + i / wisps) % 1;
+        const x = PIZ.x - 50 + (i * 37) % 100 + Math.sin(TAU2 * (p * 2 + i * 0.3)) * 6;
+        const y = PIZ.y - 6 - f * 60;
+        glowFast(ctx, x, y, 7 + f * 10, '#fff4e4', 0.24 * Math.sin(Math.PI * f));
+      }
+      // the pull's warm glow, breathing
+      glowFast(ctx, HOME[0], (HOME[1] + SLICE_AT[1]) / 2, 46, '#ffc850', 0.1 + 0.06 * Math.sin(TAU2 * 2 * p));
+    },
+  };
+}
 
 registerCardScene(
   DOUBLECHEESE_CARD,
@@ -1315,5 +1715,6 @@ registerCardScene(
         },
       };
     },
+    ambient: (k) => cheeseAmbient(k),
   }),
 );

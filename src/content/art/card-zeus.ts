@@ -565,6 +565,55 @@ export const ZEUS_CARD: CardSceneSpec = {
   shade: cardVignette({ frame: 'full' }, 0.4, '#04101e', 0.5),
 };
 
+/** Cat's-paws: a breath of breeze crossing the lake all the time, one patch at a time, only on open water clear of
+ *  the feet's doubles (the far water on the left, behind the troll, and the near water on the right below Bob's and
+ *  Tina's): where it passes the mirror goes matte and shivers into fine ripples (the sky's light and the deep's shade
+ *  in short hairlines, quivering), then smooths to glass behind it. Each crosses once a loop, the two half a loop
+ *  apart, swelling in and dying away at their ends. */
+const PAWS = [
+  { y: SHORE + 40, w: 130, h: 9, ph: 0, x0: -80, x1: 170 },
+  { y: SHORE + 300, w: 130, h: 20, ph: 0.5, x0: W + 80, x1: 340 },
+];
+function catsPaws(ctx: Ctx, u: number): void {
+  ctx.save();
+  for (const [pi, P] of PAWS.entries()) {
+    const v = (u + P.ph) % 1;
+    const life = Math.sin(Math.PI * v);
+    if (life < 0.02) continue;
+    const cx = P.x0 + (P.x1 - P.x0) * v;
+    // (the matte: the sky's softer blue where the glass is broken up, an ellipse fading out at its rim)
+    const g = ctx.createRadialGradient(cx, P.y, 0, cx, P.y, P.w / 2);
+    g.addColorStop(0, rgba('#6f97d2', 0.36 * life));
+    g.addColorStop(1, rgba('#6f97d2', 0));
+    ctx.save();
+    ctx.translate(cx, P.y);
+    ctx.scale(1, P.h / (P.w / 2));
+    ctx.translate(-cx, -P.y);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, P.y, P.w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // (its ripples: short hairlines across it, light and dark, each quivering on the breeze)
+    ctx.lineWidth = 0.8 + P.h * 0.04;
+    for (let i = 0; i < 60; i++) {
+      const a = hash(i, 40 + pi) * Math.PI * 2;
+      const d = Math.sqrt(hash(i, 50 + pi));
+      const x = cx + Math.cos(a) * d * P.w * 0.5;
+      const y = P.y + Math.sin(a) * d * P.h;
+      const k = (1 - d) * life;
+      const q = Math.sin(Math.PI * 2 * (u * 15 + hash(i, 60 + pi)));
+      const len = (3 + hash(i, 70 + pi) * 7) * (P.h / 10);
+      ctx.strokeStyle = i % 2 ? rgba('#e8f2ff', 0.7 * k * (0.5 + 0.5 * q)) : rgba('#0c2448', 0.5 * k * (0.5 - 0.5 * q));
+      ctx.beginPath();
+      ctx.moveTo(x - len / 2, y + q * 0.6);
+      ctx.lineTo(x + len / 2, y - q * 0.6);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /** When things happen (seconds in the loop). */
 const T = {
   /** The tell: a pinprick flickering high in the blue, growing; the air charging (sparks crawling on the troll's toes,
@@ -649,12 +698,15 @@ registerCardScene(ZEUS_CARD, (k) => {
       // glints: the sky's light caught on the glass's faint swell, twinkling here and there over the far water
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 16; i++) {
-        const tw = Math.max(0, Math.sin(Math.PI * 2 * (u * (2 + (i % 3)) + hash(i, 21)))) ** 10;
+      for (let i = 0; i < 30; i++) {
+        const tw = Math.max(0, Math.sin(Math.PI * 2 * (u * (2 + (i % 4)) + hash(i, 21)))) ** 10;
         if (tw < 0.05) continue;
-        const gx = 20 + hash(i, 22) * (W - 40);
-        const gy = SHORE + 6 + hash(i, 23) ** 1.6 * 110;
-        const s = 1.5 + (gy - SHORE) * 0.03;
+        // (the far water's, and more on the open water clear of the feet's doubles: left of the troll's stone and
+        // its double, and down on the right below Bob's and Tina's)
+        const left = i % 2 === 0;
+        const gx = i < 16 ? 20 + hash(i, 22) * (W - 40) : left ? 12 + hash(i, 22) * 100 : 330 + hash(i, 22) * 210;
+        const gy = i < 16 ? SHORE + 6 + hash(i, 23) ** 1.6 * 110 : left ? SHORE + 70 + hash(i, 23) * 300 : 400 + hash(i, 23) * 170;
+        const s = Math.min(5, 1.5 + (gy - SHORE) * 0.03);
         glowFast(ctx, gx, gy, s * 3, '#eef6ff', 0.5 * tw);
         ctx.strokeStyle = rgba('#ffffff', 0.7 * tw);
         ctx.lineWidth = 0.6;
@@ -664,6 +716,7 @@ registerCardScene(ZEUS_CARD, (k) => {
         ctx.stroke();
       }
       ctx.restore();
+      catsPaws(ctx, u);
       // the lightning's double in the lake
       if (sa > 0 || arcs.some((a) => a > 0)) {
         ctx.save();

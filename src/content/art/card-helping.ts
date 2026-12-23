@@ -2,8 +2,8 @@
 // a bright spring morning, seen from the water: a row of tall narrow houses with stepped gables against a pale sky, a
 // cherry in blossom on the quay, a stork's nest on a chimney with its mate standing in it. High in the middle gable
 // the loading door under the hoist beam stands open, and on its sill three pizzas stand in a row like pies set out to
-// cool, Pedicure Patty beside them. A stork flies in with a bundle hanging from its beak, hovers and lowers it onto the
-// sill; the cloth falls open on a brand-new little pizza; Patty nudges the end one indoors to the table, the row
+// cool, Pedicure Patty beside them. A stork flies in with a bundle hanging from its beak, flares and swoops down to
+// set it on the sill; the cloth falls open on a brand-new little pizza; Patty nudges the end one indoors to the table, the row
 // shuffles along and the little one hops in, growing to the size of the others; the cloth flutters down to the canal;
 // the stork flies off. Below, the canal mirrors it all, a green boat moored with its pots of tulips, petals adrift.
 //
@@ -600,7 +600,7 @@ function partsAt(): Parts {
 /** The beats (seconds). */
 const B = {
   hover: 1.7,
-  lower: 2.1,
+  lower: 1.95,
   set: 2.6,
   letGo: 2.85,
   gone: 5.0,
@@ -615,13 +615,22 @@ const B = {
   cloth1: 5.35,
 };
 
-/** Where the stork hovers to lower the bundle. */
-const HOVER = { x: 116, y: 126 };
+/** Where the stork comes to brake by the window, and how far the bundle hangs below its bill. */
+const HOVER = { x: 116, y: 140 };
+const ROPE = 40;
+/** The wingbeat: slow and deep, nine a loop (1.1 a second; a real white stork's are a little quicker). */
+const FLAP = w(7.07);
+/** The flier's nose-up pitch as it flares to set the bundle down (a stork can't hover: it brakes). */
+const FLARE_TILT = -0.3;
+/** The wingbeat's phase at the loop point: the bottom of the stroke (0 is the top). */
+const TH0 = 3.4;
 
-/** The stork's path: far off and small in the sky on the left, coming in on a long glide with wingbeats, growing,
- *  slowing to hover by the window, the bundle lowered; then up and away over the roofs to the right, small again and
- *  gone; and back far off on the left for the next. Its scale too. */
-function storkAt(t: number): { x: number; y: number; s: number; flap: number; brake: number; tilt: number; on: boolean; a: number } {
+/** The stork's path: far off and small in the sky on the left, coming in on a long descending approach with slow deep
+ *  wingbeats, growing; flaring by the window (body pitched up, wings beating forward, legs dropping), settling lower
+ *  until the bundle touches the sill; then up and away over the roofs to the right, small again and gone; and back far
+ *  off on the left for the next. Its scale, its flare (`brake`), its wingbeat's phase (`th`, the wing at the top of
+ *  its stroke at 0) and the body's rise and fall with the beat (`bob`). */
+function storkAt(t: number): { x: number; y: number; s: number; th: number; bob: number; brake: number; tilt: number; on: boolean; a: number } {
   // (the approach runs over the loop's end into its start)
   const ta = t >= B.back ? t - B.back : t + LOOP - B.back;
   const inSpan = LOOP - B.back + B.hover;
@@ -631,115 +640,471 @@ function storkAt(t: number): { x: number; y: number; s: number; flap: number; br
   let a = 1;
   if (t < B.hover || t >= B.back) {
     const u = sat(ta / inSpan);
-    const e = 1 - (1 - u) ** 2.2;
-    x = lerp(40, HOVER.x, e) + Math.sin(u * Math.PI) * 30;
+    // (always forwards, easing in to the flare but still moving at its end, at the speed the flare carries on at: it
+    // never stops, drifts back or pops)
+    const e = 0.5 * u + 0.5 * (1 - (1 - u) ** 2);
+    x = lerp(20, HOVER.x, e);
     y = lerp(56, HOVER.y, e) - Math.sin(u * Math.PI) * 20;
-    sc = lerp(0.28, 1, e ** 1.3);
+    sc = lerp(0.28, 1, 1 - (1 - u) ** 2);
     a = Math.min(1, u * 8);
   } else {
     const low = sstep(B.lower, B.set, t);
-    const off = sstep(B.letGo, B.gone, t);
-    x = HOVER.x + low * 16 * (1 - off) + (500 - HOVER.x) * off ** 1.2;
-    y = HOVER.y + low * 10 * (1 - off) - off * 120;
+    // (away as soon as the bundle's down)
+    const off = sstep(B.set, B.gone, t);
+    // (never still: it creeps on as it flares, then settles to where the bundle meets the sill)
+    const dr = t - B.hover;
+    const bx = lerp(HOVER.x + (dr * 0.5 * (HOVER.x - 20)) / inSpan, SET[0], low);
+    const by = lerp(HOVER.y + (dr * (0.5 * (HOVER.y - 56) + 20 * Math.PI)) / inSpan, SET[1], low);
+    x = lerp(bx, 500, off ** 1.2);
+    y = by - off * 150;
     sc = lerp(1, 0.3, off ** 0.8);
     a = 1 - sstep(B.gone - 0.4, B.gone, t);
   }
-  const brake = sstep(B.hover - 0.6, B.hover, t) * (1 - sstep(B.letGo, B.letGo + 0.4, t)) * (t < B.back ? 1 : 0);
-  // (gliding beats and quick braking ones, blended by how hard it's braking, so the wings never jump)
-  const flap = lerp(Math.sin(t * w(4.2)), Math.sin(t * w(6.5)), brake);
-  return { x, y, s: sc, flap, brake, tilt: -0.06 + brake * 0.2 - sstep(B.letGo, B.letGo + 0.6, t) * (t < B.back ? 0.25 : 0), on: a > 0.01, a };
+  const brake = sstep(B.hover - 0.7, B.hover, t) * (1 - sstep(B.letGo, B.letGo + 0.5, t)) * (t < B.back ? 1 : 0);
+  // (at the loop point the wings are at the bottom of a beat, turning: the moment the whole wing moves least)
+  const th = t * FLAP + TH0;
+  // (the body rises on the downstroke and sinks on the upstroke: lowest as the wings top out)
+  const bob = 2.6 * Math.cos(th - 0.4);
+  // (nose a touch down on the approach, up in the flare, up again as it climbs away)
+  const climb = sstep(B.letGo, B.letGo + 0.6, t) * (1 - sstep(B.gone - 1.2, B.gone, t)) * (t < B.back ? 1 : 0);
+  return { x, y, s: sc, th, bob, brake, tilt: 0.05 + brake * (FLARE_TILT - 0.05) - climb * 0.18, on: a > 0.01, a };
 }
 
-/** Where the bundle is: hanging from the bill (swinging) until it's set on the sill at the first slot. */
+/** Where the stork sits when the bundle touches the sill: the bundle (ROPE below the bill's tip) on the first slot. */
+const SET: [number, number] = (() => {
+  const [lx, ly] = flierPose(1, 0).tip;
+  const c = Math.cos(FLARE_TILT);
+  const n = Math.sin(FLARE_TILT);
+  return [SLOTS[0] - (lx * c - ly * n), DOOR.sill - 20 - ROPE - (lx * n + ly * c)];
+})();
+
+/** How much the bundle swings while carried: from soon after the stork turns back for the next, until it's lowered. */
+const carried = (t: number) => (t < B.set ? 1 - sstep(B.lower, B.set, t) : sstep(B.back, LOOP, t));
+
+/** Where the bundle is: hanging from the bill (swinging with the wingbeat's rise and fall, and a slower sway) until
+ *  it's set on the sill at the first slot. */
 function bundleAt(t: number, s: ReturnType<typeof storkAt>): { x: number; y: number; swing: number; held: boolean; k: number } {
   const [tx, ty] = billTip(s);
-  const swing = Math.sin(t * w(2.2)) * 0.15 * (1 - sstep(B.lower, B.set, t));
+  const swing = (Math.cos(t * w(2.2)) * 0.1 + Math.sin(s.th - 1.1) * 0.09) * carried(t);
   if (t < B.set || t >= B.back) {
     const k = t >= B.back ? 0 : sstep(B.lower, B.set, t);
     const bk = Math.max(0.55, s.s);
-    return { x: lerp(tx + Math.sin(swing) * 30 * bk, SLOTS[0], k), y: lerp(ty + 40 * bk, DOOR.sill - 20, k), swing, held: true, k: lerp(bk, 1, k) };
+    return { x: lerp(tx + Math.sin(swing) * ROPE * bk, SLOTS[0], k), y: lerp(ty + Math.cos(swing) * ROPE * bk, DOOR.sill - 20, k), swing, held: true, k: lerp(bk, 1, k) };
   }
   return { x: SLOTS[0], y: DOOR.sill - 20, swing: 0, held: false, k: 1 };
 }
 
 /** The tip of the stork's bill (where the bundle's knot hangs). */
 function billTip(s: ReturnType<typeof storkAt>): [number, number] {
-  const hx = 70;
-  const hy = -10 + s.brake * 10;
-  const ba = 0.35 + s.brake * 0.35;
-  const lx = hx + 6 + Math.cos(ba) * 30;
-  const ly = hy + 1 + Math.sin(ba) * 30;
+  const [lx, ly] = flierPose(s.brake, s.bob).tip;
   const c = Math.cos(s.tilt);
   const n = Math.sin(s.tilt);
   return [s.x + (lx * c - ly * n) * s.s, s.y + (lx * n + ly * c) * s.s];
 }
 
-/** One feather: a long rounded blade from its root out along `ang`, `len` long, `wd` wide, in its colour with a lit
- *  edge on the side towards the light and a dark shaft. */
-function feather(ctx: Ctx, x: number, y: number, ang: number, len: number, wd: number, col: string, lit: string): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  // (flat fills, no gradient a feather: a stork is drawn every frame. Its body colour, then its light along its upper
-  // edge and its ink)
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.moveTo(0, -wd * 0.35);
-  ctx.quadraticCurveTo(len * 0.6, -wd * 0.55, len, -wd * 0.08);
-  ctx.quadraticCurveTo(len * 1.02, wd * 0.12, len * 0.92, wd * 0.3);
-  ctx.quadraticCurveTo(len * 0.5, wd * 0.6, 0, wd * 0.35);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = rgba('#1a1a24', 0.75);
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
-  ctx.strokeStyle = lit;
-  ctx.lineWidth = Math.max(0.8, wd * 0.18);
-  ctx.beginPath();
-  ctx.moveTo(wd * 0.3, -wd * 0.3);
-  ctx.quadraticCurveTo(len * 0.6, -wd * 0.42, len * 0.94, -wd * 0.08);
-  ctx.stroke();
-  ctx.restore();
-}
+// ---- the storks' bodies: one outline along a spine ----
+// Each stork is one shape: discs strung along a Catmull-Rom spine from the tail's tip, through the body, up the neck,
+// into the skull and out along the bill to its tip, their radius easing along it, so the body, neck, head and bill
+// share one continuous outline (inked once, round the outside) with nothing stamped on anything. The neck runs into
+// the back-underside of the skull; the bill grows straight out of the face. Colour (the red bill, the black wing on
+// the mate) is painted inside that outline as zones, never as separate inked shapes.
 
-/** A wing: from its shoulder, rows of feathers along its arm, raised by `lift`: pale coverts over black secondaries,
- *  the long black primaries fanning at the tip like fingers. `span` its reach; `dark` darkens it (the far wing). */
-function storkWing(ctx: Ctx, lift: number, span: number, dark: number): void {
-  ctx.save();
-  ctx.rotate(-lift);
-  const blk = mix('#22222c', '#0a0a10', dark);
-  const blkLit = mix('#5a5a6a', '#2a2a34', dark);
-  const wht = mix('#f6f8fc', '#a8b0c0', dark);
-  const whtLit = mix('#ffffff', '#c8d0dc', dark);
-  // primaries at the tip, fanning
-  for (let i = 0; i < 6; i++) {
-    const u = 0.72 + i * 0.05;
-    feather(ctx, span * u * 0.75, -span * u * 0.38, -0.5 + i * 0.16, span * (0.42 - i * 0.025), span * 0.09, blk, blkLit);
-  }
-  // secondaries along the arm, hanging back: the black trailing half of the wing
-  for (let i = 0; i < 9; i++) {
-    const u = 0.08 + i * 0.075;
-    feather(ctx, span * u * 0.75, -span * u * 0.38, 2.05 - i * 0.1, span * 0.4, span * 0.13, blk, blkLit);
-  }
-  // the coverts over them near the leading edge, white: two overlapping rows, short
-  for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 9; i++) {
-      const u = 0.04 + i * 0.075;
-      feather(ctx, span * u * 0.74 - row * 2, -span * u * 0.37 + row * 3, 1.95 - i * 0.1, span * (0.16 - row * 0.03), span * 0.13, wht, whtLit);
+/** A knot on a spine: its point and the body's radius there. */
+type Knot = [number, number, number];
+
+const cr = (a: number, b: number, c: number, d: number, u: number) =>
+  0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+
+/** Discs along the spine through `k`, close enough (well under their radius) that their union reads as one smooth
+ *  shape. */
+function spine(k: Knot[]): Knot[] {
+  const out: Knot[] = [];
+  for (let i = 0; i < k.length - 1; i++) {
+    const p0 = k[Math.max(0, i - 1)];
+    const p1 = k[i];
+    const p2 = k[i + 1];
+    const p3 = k[Math.min(k.length - 1, i + 2)];
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const n = Math.min(48, Math.max(2, Math.ceil(len / (0.35 * Math.max(0.6, Math.min(p1[2], p2[2]))))));
+    for (let j = i ? 1 : 0; j <= n; j++) {
+      const u = j / n;
+      out.push([cr(p0[0], p1[0], p2[0], p3[0], u), cr(p0[1], p1[1], p2[1], p3[1], u), Math.max(0.4, cr(p0[2], p1[2], p2[2], p3[2], u))]);
     }
   }
-  // the leading edge's light
-  ctx.strokeStyle = rgba('#ffffff', 0.7 * (1 - dark));
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, -2);
-  ctx.quadraticCurveTo(span * 0.3, -span * 0.22, span * 0.66, -span * 0.32);
-  ctx.stroke();
+  return out;
+}
+
+/** The union of the discs (grown by `grow`, shifted, their radii scaled by `kr`) as one path (nonzero: one shape). */
+function discs(d: Knot[], grow = 0, dx = 0, dy = 0, kr = 1): Path2D {
+  const p = new Path2D();
+  for (const [x, y, r] of d) {
+    const rr = r * kr + grow;
+    if (rr <= 0) continue;
+    p.moveTo(x + dx + rr, y + dy);
+    p.arc(x + dx, y + dy, rr, 0, TAU);
+  }
+  return p;
+}
+
+const STORK_INK = '#2a2a34';
+
+/** A stork's body from its spine's discs: inked round the outside only, white, the light from the upper left (the
+ *  shade left along its lower edges all the way from tail to bill), then its zones painted inside the outline. */
+function storkShape(ctx: Ctx, d: Knot[], ink: number, lit: number, zones: () => void, under?: () => void): void {
+  ctx.fillStyle = STORK_INK;
+  ctx.fill(discs(d, ink));
+  // (what grows out of the body (a wing, a leg) inks here, under its fill, so the outline runs on round it unbroken)
+  under?.();
+  const body = discs(d);
+  ctx.fillStyle = '#a8b4ca';
+  ctx.fill(body);
+  ctx.save();
+  ctx.clip(body);
+  ctx.fillStyle = '#e8edf5';
+  ctx.fill(discs(d, 0, -lit * 0.45, -lit));
+  ctx.fillStyle = '#ffffff';
+  ctx.fill(discs(d, -lit * 0.9, -lit * 0.9, -lit * 1.7));
+  zones();
   ctx.restore();
 }
 
-/** The stork: a round white body shaded under the sun from the upper left, black tail, its neck stretched forward, red
- *  bill and legs; its far wing behind, its near wing over, both beating (or spread and braking as it hovers). */
+/** A head on the neck's end `n`, looking along `ang`; `side` 1 faces left, -1 right (which way is the skull's top).
+ *  The neck runs into the back-underside of the skull: its centre sits forward of and above the neck's end; the bill
+ *  grows from the face, straight, `bill` long. */
+function headAt(n: [number, number], ang: number, side: number, rc: number, bill: number) {
+  const d: [number, number] = [Math.cos(ang), Math.sin(ang)];
+  const u: [number, number] = [-d[1] * side, d[0] * side];
+  const at = (f: number, g: number, o: [number, number] = n): [number, number] => [o[0] + d[0] * f + u[0] * g, o[1] + d[1] * f + u[1] * g];
+  const c = at(rc * 0.55, rc * 0.5);
+  const base = at(rc * 0.85, -rc * 0.1, c);
+  const tip = at(bill, 0, base);
+  return { d, u, c, base, tip, at };
+}
+
+/** The bill's zone (red, a darker lower mandible, the culmen's light) and its closed gape, with the eye. */
+function billAndEye(ctx: Ctx, h: ReturnType<typeof headAt>, rc: number, len: number, eye: number): void {
+  const { at, base, c } = h;
+  // (the bill from the face on: a half-plane across the spine at the bill's root)
+  const p0 = at(-rc * 0.15, -rc * 2, base);
+  const p1 = at(-rc * 0.15, rc * 2, base);
+  const p2 = at(len + 4, rc * 2, base);
+  const p3 = at(len + 4, -rc * 2, base);
+  ctx.fillStyle = '#d8402c';
+  ctx.beginPath();
+  ctx.moveTo(...p0);
+  ctx.lineTo(...p1);
+  ctx.lineTo(...p2);
+  ctx.lineTo(...p3);
+  ctx.closePath();
+  ctx.fill();
+  // the lower mandible a shade darker, below the gape
+  ctx.fillStyle = '#a8241a';
+  ctx.beginPath();
+  ctx.moveTo(...at(-rc * 0.1, -rc * 0.12, base));
+  ctx.lineTo(...at(len * 0.97, -rc * 0.02, base));
+  ctx.lineTo(...at(len + 4, -rc * 2, base));
+  ctx.lineTo(...at(-rc * 0.15, -rc * 2, base));
+  ctx.closePath();
+  ctx.fill();
+  // the culmen's light along its top, the closed gape from the mouth's corner nearly to the tip
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba('#ffb090', 0.85);
+  ctx.lineWidth = Math.max(0.6, rc * 0.14);
+  ctx.beginPath();
+  ctx.moveTo(...at(rc * 0.1, rc * 0.3, base));
+  ctx.lineTo(...at(len * 0.85, rc * 0.1, base));
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#4a0c08', 0.85);
+  ctx.lineWidth = Math.max(0.5, rc * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(...at(-rc * 0.25, -rc * 0.14, base));
+  ctx.lineTo(...at(len * 0.96, -rc * 0.02, base));
+  ctx.stroke();
+  // the eye: dark, in its bit of bare dark skin, a catchlight
+  const e = at(rc * 0.25, rc * 0.18, c);
+  ctx.fillStyle = rgba('#3a3440', 0.55);
+  ctx.beginPath();
+  ctx.ellipse(e[0], e[1], eye * 1.7, eye * 1.3, Math.atan2(h.d[1], h.d[0]), 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#141418';
+  ctx.beginPath();
+  ctx.arc(e[0], e[1], eye, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(e[0] - eye * 0.35, e[1] - eye * 0.4, eye * 0.35, 0, TAU);
+  ctx.fill();
+}
+
+/** The flying stork's pose (local, facing right; `b` how hard it's flaring, `bob` the body's rise and fall, screen
+ *  down): its spine from tail to bill tip, its head, its legs. In flight the neck is stretched straight forward a little
+ *  below the back's line, the head in line with it and the bill straight on; the legs trail straight back past the
+ *  tail. Flaring, the body pitches nose-up, so the neck reaches forward and down from it to keep the bill level over the
+ *  sill, and the legs swing down and forward. The body takes the whole bob, the neck less and less towards the head,
+ *  which a flying bird holds steady. */
+function flierPose(b: number, bob: number) {
+  const kb = (x: number) => (x < 24 ? 1 : lerp(1, 0.35, sat((x - 24) / 46)));
+  const k = (x: number, y: number, r: number): Knot => [x, y + bob * kb(x), r];
+  const n = k(lerp(69, 66, b), lerp(-10, 6, b), 4.4);
+  const h = headAt([n[0], n[1]], 0.2 + 0.45 * b, -1, 7, 31);
+  const knots: Knot[] = [
+    k(-67, -3.5, 3.2),
+    k(-58, -4, 6),
+    k(-42, -5, 12),
+    k(-20, -6, 16.5),
+    k(4, -6, 16),
+    k(22, -7, 11.5),
+    k(lerp(34, 33, b), lerp(-8.2, -3.5, b), 6.8),
+    k(lerp(46, 44, b), lerp(-9.2, 0.5, b), 5.1),
+    k(lerp(58, 55, b), lerp(-9.8, 3.5, b), 4.6),
+    n,
+    [...h.at(-1.8, 0.4, h.c), 6.4] as Knot,
+    [...h.at(1.6, -0.3, h.c), 6.2] as Knot,
+    [...h.base, 3.5] as Knot,
+    [...h.at(10, 0, h.base), 2.6] as Knot,
+    [...h.tip, 0.7] as Knot,
+  ];
+  // the legs out of the belly's feathers: trailing straight back past the tail, or dropped in the flare
+  const leg = (dx: number, dy: number, fx: number): Knot[] =>
+    (
+      [
+        [-14, 7, 2.5, -10, 8],
+        [-34, 9.5, 1.9, -14, 27],
+        [-60, 11.5, 1.6, -11, 45],
+        [-86, 13, 1.5, -3, 58],
+        [-97, 15.5, 1.1, 3, 62],
+      ] as [number, number, number, number, number][]
+    ).map(([x, y, r, x2, y2], i) => k(lerp(x + dx, x2 + fx * i, b), lerp(y + dy, y2 + dy, b), r));
+  return { knots, h, tip: h.tip, legNear: leg(0, 0, 0), legFar: leg(2, -2.6, 1.6) };
+}
+
+// ---- the flier's wings ----
+// Each wing is worked out in 3D from its shoulder in the body: the arm out to the wrist, the hand on from it, the
+// secondaries along the arm's trailing edge, eight primaries fanned from the hand (the outer six emarginated, so they
+// part into the stork's fingers). The beat raises and lowers it about the body's long axis; the hand lags the arm (so
+// on the downstroke, under load, the tips bend up, and on the upstroke they trail); on the upstroke the wrist flexes
+// and the hand folds back, the primaries closing up; on the downstroke the wing is spread full, the fingers apart.
+// We look a little up at the stork from the canal, so the far wing shows below the body on the downstroke and over
+// it, foreshortened, on the upstroke; each face takes the card's light from the upper left (the underside in shade).
+
+type V3 = [number, number, number];
+/** The view: a little from below (`PITCH`), a little from behind (`YAW`). */
+const PITCH = -0.24;
+const CPI = Math.cos(PITCH);
+const SPI = Math.sin(PITCH);
+const YAW = -0.12;
+/** Local 3D (x forward, y up, z towards us) to the card (x right, y down). */
+const pr = (v: V3): [number, number] => [v[0] + v[2] * YAW, -(v[1] * CPI + v[2] * SPI)];
+const add = (a: V3, d: V3, k: number): V3 => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+/** A direction in a wing's plane, raised `phi` about the body's long axis, `beta` forward of straight out. */
+const wdir = (side: number, phi: number, beta: number): V3 => [Math.sin(beta), Math.cos(beta) * Math.sin(phi), side * Math.cos(beta) * Math.cos(phi)];
+const LIGHT: V3 = (() => {
+  const v: V3 = [-0.55, 0.7, 0.45];
+  const m = Math.hypot(...v);
+  return [v[0] / m, v[1] / m, v[2] / m];
+})();
+const TO_CAM: V3 = (() => {
+  const v: V3 = [-YAW, -SPI / CPI, 1];
+  const m = Math.hypot(...v);
+  return [v[0] / m, v[1] / m, v[2] / m];
+})();
+/** How lit the face of a wing raised `phi` is that we see (the underside, in shade, still lifted by the light off
+ *  the sky and the town: 0.6 .. 1 full sun). */
+function faceLight(side: number, phi: number): number {
+  const n: V3 = [0, Math.cos(phi), -side * Math.sin(phi)];
+  const sgn = n[1] * TO_CAM[1] + n[2] * TO_CAM[2] >= 0 ? 1 : -1;
+  return 0.6 + 0.4 * Math.max(0, sgn * (n[1] * LIGHT[1] + n[2] * LIGHT[2]));
+}
+/** How open to us the face of a wing raised `phi` is (0 edge-on .. 1 face-on). */
+const faceOpen = (side: number, phi: number) => Math.abs(Math.cos(phi) * TO_CAM[1] - side * Math.sin(phi) * TO_CAM[2]);
+
+/** The wingbeat at phase `th` (`b` the flare): the arm's raise, the hand's, how folded and how spread, the tips' bend,
+ *  how far forward the stroke reaches. */
+function wingbeat(th: number, b: number) {
+  const sn = Math.sin(th);
+  // (eased in and out, never clipped: a kink here is a jolt in the wing, and at the top of the stroke the loop point)
+  const down = sstep(-0.25, 1, sn);
+  // (the wrist flexes through the upstroke and opens again over the top, as the downstroke begins)
+  const up = sstep(-0.25, 0.9, -Math.sin(th - 0.55));
+  const phi = lerp(0.12, 0.3, b) + lerp(0.72, 0.8, b) * Math.cos(th);
+  return {
+    phi,
+    phiH: phi + 0.3 * sn,
+    fold: up * lerp(0.7, 0.45, b),
+    spread: 0.2 + 0.8 * down,
+    bend: 0.38 * down - 0.1 * up,
+    fwd: b * (0.32 + 0.22 * sn),
+  };
+}
+
+const PRIM_LEN = [0.36, 0.41, 0.42, 0.4, 0.37, 0.34, 0.31, 0.29];
+
+/** A wing's shape, projected: the wing's body (arm, hand, the secondaries' scalloped trailing edge), its primaries
+ *  (inner to outer), the white coverts, the lines between the secondaries, its leading edge; and its light. */
+function wingGeom(side: number, wb: ReturnType<typeof wingbeat>, L: number, bob: number) {
+  const { phi, phiH, fold, spread, bend, fwd } = wb;
+  const S: V3 = [6, 12 - bob, side * 6];
+  const bA = 0.08 + fwd - 0.18 * fold;
+  const dA = wdir(side, phi, bA);
+  const back = wdir(side, phi, bA - Math.PI / 2);
+  const arm = 0.42 * L * (1 - 0.14 * fold);
+  const Wr = add(S, dA, arm);
+  const bH = -(0.12 + 0.95 * fold) + fwd * 0.6;
+  const dH = wdir(side, phiH, bH);
+  const backH = wdir(side, phiH, bH - Math.PI / 2);
+  const hl = 0.27 * L * (1 - 0.15 * fold);
+  const Hn = add(Wr, dH, hl);
+  // (the chord: broad along the arm, narrowing into the body at the root, where the innermost feathers lie over the back)
+  const chord = (u: number) => L * (0.2 + 0.15 * sstep(0, 0.4, u));
+  const along = (u: number, c: number): V3 => add(add(S, dA, arm * u), back, c);
+  const body = new Path2D();
+  // the leading edge, bowed a little forward along the arm (the skin from shoulder to wrist), then the hand
+  for (let i = 0; i <= 8; i++) {
+    const u = i / 8;
+    const p = pr(along(u, -0.05 * L * Math.sin(Math.PI * u)));
+    if (i) body.lineTo(...p);
+    else body.moveTo(...p);
+  }
+  body.lineTo(...pr(Hn));
+  body.lineTo(...pr(add(Hn, backH, 0.08 * L)));
+  body.lineTo(...pr(add(Wr, backH, 0.17 * L)));
+  // the secondaries' tips, wrist to body, each a shallow round
+  const NS = 11;
+  const lines: [[number, number], [number, number]][] = [];
+  for (let j = 0; j <= NS; j++) {
+    const u = 1 - j / NS;
+    const tip = along(u, chord(u) * (j === 0 ? 0.92 : 1));
+    if (j === 0) body.lineTo(...pr(tip));
+    else {
+      const um = 1 - (j - 0.5) / NS;
+      body.quadraticCurveTo(...pr(along(um, chord(um) * 1.07)), ...pr(tip));
+    }
+    if (j > 0 && j < NS) lines.push([pr(along(u, chord(u) * 0.52)), pr(along(u, chord(u) * 0.97))]);
+  }
+  body.closePath();
+  // the primaries: fanned from along the hand, the outer six parting into fingers at their ends
+  const prims: Path2D[] = [];
+  for (let i = 7; i >= 0; i--) {
+    const fi = i / 7;
+    const base = add(add(Wr, dH, hl * (1 - fi * 0.92)), backH, 0.03 * L);
+    const ang = bH + (0.1 - 0.17 * i * lerp(0.6, 1, spread));
+    const len = L * PRIM_LEN[i] * (1 - 0.1 * fold);
+    const wd = L * 0.056;
+    const a: [number, number][] = [];
+    const c: [number, number][] = [];
+    for (let f = 0; f <= 1.0001; f += 1 / 7) {
+      const ph = phiH + bend * f * f;
+      const d = wdir(side, ph, ang);
+      const q = wdir(side, ph, ang - Math.PI / 2);
+      const m = add(base, d, len * f);
+      const hw = wd * (f < 0.45 || i > 5 ? 1 : lerp(1, 0.62, (f - 0.45) / 0.55)) * (f > 0.86 ? Math.sqrt(Math.max(0, 1 - ((f - 0.86) / 0.18) ** 2)) * 0.6 + 0.4 : 1);
+      a.push(pr(add(m, q, hw * 0.65)));
+      c.push(pr(add(m, q, -hw * 0.35)));
+      if (f > 0.999) c.push(pr(add(m, d, wd * 0.35)));
+    }
+    const p = new Path2D();
+    p.moveTo(...c[0]);
+    for (const v of c.slice(1)) p.lineTo(...v);
+    for (const v of a.reverse()) p.lineTo(...v);
+    p.closePath();
+    prims.push(p);
+  }
+  // the white coverts over the arm's front half, ending in a row of rounds over the black
+  const white = new Path2D();
+  for (let i = 0; i <= 8; i++) {
+    const u = i / 8;
+    const p = pr(along(u, -0.05 * L * Math.sin(Math.PI * u)));
+    if (i) white.lineTo(...p);
+    else white.moveTo(...p);
+  }
+  white.lineTo(...pr(add(Wr, dH, 0.06 * L)));
+  white.lineTo(...pr(add(Wr, backH, 0.1 * L)));
+  const NC = 9;
+  for (let j = 0; j <= NC; j++) {
+    const u = 1 - j / NC;
+    // (the white reaching further back by the body: the axillaries and the innermost coverts)
+    const pt = along(u, chord(u) * lerp(0.85, 0.48, sstep(0, 0.35, u)));
+    if (j === 0) white.lineTo(...pr(pt));
+    else {
+      const um = 1 - (j - 0.5) / NC;
+      white.quadraticCurveTo(...pr(along(um, chord(um) * lerp(0.9, 0.56, sstep(0, 0.35, um)))), ...pr(pt));
+    }
+  }
+  white.closePath();
+  const le: [number, number][] = [];
+  for (let i = 2; i <= 8; i++) le.push(pr(along(i / 8, -0.05 * L * Math.sin((Math.PI * i) / 8))));
+  le.push(pr(Hn));
+  return { body, prims, white, lines, le, root: pr(S), span: L, lit: faceLight(side, phi), litH: faceLight(side, phiH), open: faceOpen(side, phi) };
+}
+
+type Wing = ReturnType<typeof wingGeom>;
+
+/** A wing's ink: the whole of it a size larger, under its fill (so the primaries' slots and the outline are one line). */
+function inkWing(ctx: Ctx, g: Wing, ink: number): void {
+  ctx.fillStyle = STORK_INK;
+  ctx.strokeStyle = STORK_INK;
+  ctx.lineWidth = ink * 2;
+  ctx.lineJoin = 'round';
+  for (const p of [g.body, ...g.prims]) {
+    ctx.fill(p);
+    ctx.stroke(p);
+  }
+}
+
+/** A wing's fill: the black flight feathers in the light of their face, the primaries each with its edge, the white
+ *  coverts, the lines between the secondaries, the leading edge's light; `far` dims it (the far wing, in the body's
+ *  shadow). */
+function paintWing(ctx: Ctx, g: Wing, far: number): void {
+  const blk = (l: number) => mix(mix('#08080e', '#525466', l), '#08080e', far * 0.5);
+  const wht = (l: number) => mix(mix('#8492ae', '#ffffff', l), '#6a7890', far * 0.45);
+  ctx.fillStyle = blk(g.lit);
+  ctx.fill(g.body);
+  ctx.lineJoin = 'round';
+  for (const p of g.prims) {
+    ctx.fillStyle = blk(g.litH);
+    ctx.fill(p);
+    ctx.strokeStyle = rgba('#000000', 0.55);
+    ctx.lineWidth = 0.7;
+    ctx.stroke(p);
+  }
+  // (the lines between the secondaries fade as the wing turns edge-on, where they'd crowd into stripes)
+  ctx.strokeStyle = rgba(blk(Math.min(1, g.lit + 0.35)), 0.8 * sstep(0.2, 0.55, g.open));
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (const [a, b] of g.lines) {
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+  }
+  ctx.stroke();
+  // (the coverts unstroked: at the root they run on into the white of the back with no line between)
+  // (towards the shoulder the coverts take the body's own white, so the wing grows out of it with no seam)
+  const rg = ctx.createRadialGradient(...g.root, 0, ...g.root, g.span * 0.4);
+  rg.addColorStop(0, mix('#eef2f8', '#6a7890', far * 0.45));
+  rg.addColorStop(0.35, mix('#eef2f8', '#6a7890', far * 0.45));
+  rg.addColorStop(1, wht(g.lit));
+  ctx.fillStyle = rg;
+  ctx.fill(g.white);
+  // the leading edge catching the sun
+  ctx.strokeStyle = rgba('#ffffff', 0.55 * g.lit * (1 - far));
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  g.le.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+  ctx.stroke();
+}
+
+/** A leg's red, lit along its top (its ink is drawn with the body's, or before it for the far leg). */
+function legFill(ctx: Ctx, d: Knot[], col: string, lit: string): void {
+  ctx.fillStyle = col;
+  ctx.fill(discs(d));
+  ctx.fillStyle = lit;
+  ctx.fill(discs(d, -0.7, -0.3, -0.6));
+}
+
+/** The flier: its far wing behind all, beating with the near; its far leg; then one white shape from its tail to its
+ *  bill's tip with the near leg growing out of the belly, inked as one; its near wing rooted in the shoulder over it.
+ *  Slow deep beats on the approach and the flight away; in the flare, the body pitched up, the wings beating forward,
+ *  the legs down. */
 function stork(ctx: Ctx, t: number): void {
   const s = storkAt(t);
   if (!s.on) return;
@@ -748,104 +1113,45 @@ function stork(ctx: Ctx, t: number): void {
   ctx.translate(s.x, s.y);
   ctx.rotate(s.tilt);
   ctx.scale(s.s, s.s);
-  const ink = '#2a2a34';
-  const span = 128;
-  const lift = lerp(s.flap * 0.6, 0.7 + s.flap * 0.45, s.brake);
-  // the far wing
+  const pose = flierPose(s.brake, s.bob);
+  const wb = wingbeat(s.th, s.brake);
+  const L = 128;
+  const far = wingGeom(-1, wb, L, s.bob);
+  const near = wingGeom(1, wb, L, s.bob);
+  inkWing(ctx, far, 1.4);
+  paintWing(ctx, far, 1);
+  const legF = spine(pose.legFar);
+  ctx.fillStyle = STORK_INK;
+  ctx.fill(discs(legF, 1.3));
+  legFill(ctx, legF, '#a8302a', '#c8483a');
+  const legN = spine(pose.legNear);
+  const bodyD = spine(pose.knots);
+  storkShape(
+    ctx,
+    bodyD,
+    1.6,
+    2.6,
+    () => billAndEye(ctx, pose.h, 7, 31, 1.9),
+    () => {
+      ctx.fill(discs(legN, 1.6));
+      inkWing(ctx, near, 1.6);
+      legFill(ctx, legN, '#d8402c', '#f2765a');
+    },
+  );
+  paintWing(ctx, near, 0);
+  // the near wing's root: where it lies over the body by the shoulder it melts into the body's white, so it grows out
+  // of the back rather than sitting on it with a ruled edge
   ctx.save();
-  ctx.translate(8, -6);
-  storkWing(ctx, lift * 0.85 + 0.2, span * 0.8, 0.6);
-  ctx.restore();
-  // legs trailing (dangling as it hovers)
-  ctx.strokeStyle = '#d83a2a';
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  const dg = s.brake;
-  ctx.beginPath();
-  ctx.moveTo(-30, 8);
-  ctx.lineTo(-56 + dg * 26, 14 + dg * 20);
-  ctx.lineTo(-80 + dg * 36, 16 + dg * 38);
-  ctx.moveTo(-28, 10);
-  ctx.lineTo(-52 + dg * 22, 18 + dg * 22);
-  ctx.lineTo(-76 + dg * 30, 22 + dg * 42);
-  ctx.stroke();
-  // the body
-  const body = new Path2D();
-  body.moveTo(46, -6);
-  body.bezierCurveTo(32, -24, -32, -24, -48, -2);
-  body.bezierCurveTo(-32, 20, 32, 20, 46, -6);
-  const bg = ctx.createRadialGradient(-6, -16, 4, 0, -2, 52);
-  bg.addColorStop(0, '#ffffff');
-  bg.addColorStop(0.55, '#eef2f8');
-  bg.addColorStop(1, '#a4b0c8');
-  ctx.fillStyle = bg;
-  ctx.fill(body);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.6;
-  ctx.stroke(body);
-  // the black tail
-  ctx.fillStyle = '#1a1a22';
-  ctx.beginPath();
-  ctx.moveTo(-42, -8);
-  ctx.quadraticCurveTo(-58, -8, -64, -2);
-  ctx.quadraticCurveTo(-58, 6, -44, 4);
-  ctx.closePath();
-  ctx.fill();
-  // the neck stretched forward, a white tube shaded below
-  const hy = -10 + s.brake * 10;
-  const neck = (lw: number, col: string | CanvasGradient) => {
-    ctx.strokeStyle = col;
-    ctx.lineWidth = lw;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(36, -8);
-    ctx.quadraticCurveTo(56, -18 + s.brake * 6, 68, hy);
-    ctx.stroke();
-  };
-  neck(12.5, ink);
-  const ng = ctx.createLinearGradient(0, -22, 0, 4);
-  ng.addColorStop(0, '#ffffff');
-  ng.addColorStop(1, '#b8c4d8');
-  neck(9.5, ng);
-  // the head, the eye with its dark mask, the bill
-  const hg = ctx.createRadialGradient(68, hy - 4, 1, 70, hy, 10);
-  hg.addColorStop(0, '#ffffff');
-  hg.addColorStop(1, '#c8d0e0');
-  ctx.fillStyle = hg;
-  ctx.beginPath();
-  ctx.ellipse(70, hy, 9.5, 7.5, 0.2, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = '#1a1a1a';
-  ctx.beginPath();
-  ctx.arc(73, hy - 2, 1.8, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(73.4, hy - 3, 0.8, 0.8);
-  ctx.save();
-  ctx.translate(76, hy + 1);
-  ctx.rotate(0.35 + s.brake * 0.35);
-  const bill = ctx.createLinearGradient(0, -3.5, 0, 3.5);
-  bill.addColorStop(0, '#ff7a54');
-  bill.addColorStop(1, '#b01c14');
-  ctx.fillStyle = bill;
-  ctx.beginPath();
-  ctx.moveTo(0, -3.5);
-  ctx.lineTo(30, -0.6);
-  ctx.lineTo(30, 0.9);
-  ctx.lineTo(0, 3.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.restore();
-  // the near wing over all
-  ctx.save();
-  ctx.translate(2, -4);
-  storkWing(ctx, lift, span, 0);
+  ctx.clip(discs(bodyD));
+  const wingAll = new Path2D(near.body);
+  for (const p of near.prims) wingAll.addPath(p);
+  ctx.clip(wingAll);
+  const rg = ctx.createRadialGradient(...near.root, 0, ...near.root, L * 0.3);
+  rg.addColorStop(0, rgba('#f6f8fc', 0.95));
+  rg.addColorStop(0.5, rgba('#f2f5fa', 0.6));
+  rg.addColorStop(1, rgba('#eef2f8', 0));
+  ctx.fillStyle = rg;
+  ctx.fillRect(near.root[0] - L * 0.3, near.root[1] - L * 0.3, L * 0.6, L * 0.6);
   ctx.restore();
   ctx.restore();
 }
@@ -954,7 +1260,11 @@ function bundle(ctx: Ctx, P: Parts, t: number): void {
  *  little one hopping in and growing to the others' size. */
 function pizzas(ctx: Ctx, P: Parts, t: number): void {
   const sill = DOOR.sill;
-  const draw = (x: number, k: number, lift: number, a = 1, dark = 0) => {
+  // (each one is queued and they're drawn from right to left (the end one, going indoors, under the rest), so where
+  // they overlap the order is the same at the loop's end as at its start, whichever pizza stands where)
+  const queue: [number, () => void][] = [];
+  const draw = (x: number, k: number, lift: number, a = 1, dark = 0) => queue.push([x, () => paint(x, k, lift, a, dark)]);
+  const paint = (x: number, k: number, lift: number, a: number, dark: number) => {
     const s = PZ * k;
     const fw = P.face.width * k;
     ctx.save();
@@ -1002,6 +1312,8 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
       ctx.restore();
     }
     draw(nx, nk, ny);
+    for (const [, f] of queue.sort((a, b) => b[0] - a[0])) f();
+    queue.length = 0;
     // a sparkle as it appears
     const k = (t - B.open1 + 0.1) / 0.6;
     if (k > 0 && k < 1) {
@@ -1011,6 +1323,7 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
       ctx.restore();
     }
   }
+  for (const [, f] of queue.sort((a, b) => b[0] - a[0])) f();
   // (at the loop's end the row is three again, in the same places: the start)
 }
 
@@ -1019,57 +1332,66 @@ function pizzas(ctx: Ctx, P: Parts, t: number): void {
 function patty(ctx: Ctx, P: Parts, t: number): void {
   const n = sstep(B.nudge0 - 0.2, B.nudge0 + 0.2, t) * (1 - sstep(B.nudge1 - 0.1, B.nudge1 + 0.3, t));
   const joy = t > B.open1 && t < B.open1 + 0.7 ? Math.abs(Math.sin(((t - B.open1) / 0.7) * Math.PI * 2)) * 10 : 0;
-  const breathe = Math.sin(t * w(1.5)) * 0.015;
+  const breathe = Math.cos(t * w(1.5)) * 0.015;
   groundShadow(ctx, PATTY.x + 4, DOOR.sill + 1, PATTY.w * 0.42, 3, 0.5, '#2a1010');
   drawLitFoot(ctx, P.patty, { tilt: -n * 0.35, lift: 0, sx: 1 - breathe, sy: 1 + breathe }, PATTY.x - n * 14, DOOR.sill + 1 - joy, PATTY.w);
 }
 
-/** The mate on the nest: standing tall, its bill tipped back to clatter now and then (whole clatters a loop). */
+/** The mate on the nest: standing in it side-on, looking out over the town, one shape from its tail to its bill like
+ *  the flier (the black of its folded wing a zone in it); now and then it throws its head right back over its
+ *  shoulders, bill to the sky, to clatter (whole clatters a loop), the neck bending back into the S. */
 function mate(ctx: Ctx, t: number): void {
-  const x = NEST.x;
-  const y = NEST.y;
-  const clatter = Math.max(0, Math.sin(t * w(0.75))) ** 4;
+  const c = Math.max(0, Math.sin(t * w(0.75))) ** 4;
   ctx.save();
-  ctx.translate(x, y);
-  // legs in the nest, body upright, neck up, head tipped back as it clatters
-  ctx.fillStyle = '#f4f6fa';
-  ctx.strokeStyle = '#2a2a34';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.ellipse(0, -14, 10, 15, 0.1, 0, TAU);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#1a1a22';
-  ctx.beginPath();
-  ctx.ellipse(-3, -8, 8, 11, 0.2, 0, Math.PI);
-  ctx.fill();
-  ctx.strokeStyle = '#2a2a34';
-  ctx.lineWidth = 6;
+  ctx.translate(NEST.x, NEST.y);
+  // its legs down into the nest
+  ctx.strokeStyle = '#c8302a';
+  ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(2, -26);
-  ctx.quadraticCurveTo(6, -36, 4, -42);
+  ctx.moveTo(-1, -8);
+  ctx.lineTo(-1.5, -1);
+  ctx.moveTo(3, -8);
+  ctx.lineTo(3.5, -1);
   ctx.stroke();
-  ctx.strokeStyle = '#f4f6fa';
-  ctx.lineWidth = 4.4;
-  ctx.stroke();
-  ctx.save();
-  ctx.translate(4, -44);
-  ctx.rotate(-0.3 - clatter * 1.0);
-  ctx.fillStyle = '#f4f6fa';
-  ctx.beginPath();
-  ctx.arc(0, 0, 4, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#d83a2a';
-  ctx.beginPath();
-  ctx.moveTo(3, -1.5);
-  ctx.lineTo(18, 0);
-  ctx.lineTo(3, 1.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  const n: [number, number] = [lerp(-9.5, -5, c), lerp(-39, -36.5, c)];
+  const h = headAt(n, lerp(Math.PI - 0.3, TAU - 1.3, c), 1, 3.6, 15);
+  const knots: Knot[] = [
+    [14, -14.5, 1.6],
+    [9, -14.5, 4.6],
+    [2, -13, 8],
+    [-5, -15, 7.6],
+    [-9, -20.5, 5.2],
+    [-10.5, -27, 3.4],
+    [lerp(-7.5, -10.5, c), lerp(-33, -32.5, c), 3],
+    [n[0], n[1], 3.1],
+    [...h.at(-0.9, 0.2, h.c), 3.3] as Knot,
+    [...h.at(0.8, -0.15, h.c), 3.2] as Knot,
+    [...h.base, 1.75] as Knot,
+    [...h.at(5, 0, h.base), 1.3] as Knot,
+    [...h.tip, 0.45] as Knot,
+  ];
+  // its folded wing's black flight feathers: along its lower back, crossing over the tail to a point
+  const wing = spine([
+    [-1, -11.5, 3.6],
+    [7, -11.5, 3.6],
+    [17, -12.5, 1],
+  ]);
+  const d = spine(knots).concat(wing);
+  storkShape(ctx, d, 1.1, 1.2, () => {
+    ctx.fillStyle = '#16161e';
+    ctx.fill(discs(wing));
+    ctx.strokeStyle = rgba('#5a5a6a', 0.8);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(1, -14.2);
+    ctx.quadraticCurveTo(8, -14.8, 15, -13);
+    ctx.stroke();
+    billAndEye(ctx, h, 3.6, 15, 0.85);
+  });
   ctx.restore();
 }
+
 
 /** Petals drifting down off the blossom and floating on the canal (falling ones on whole paths a loop). */
 function petals(ctx: Ctx, t: number): void {
@@ -1096,7 +1418,7 @@ function ripples(ctx: Ctx, t: number): void {
     const y = QUAY + 30 + r() * 140;
     const k = (((t / LOOP) * 2 + r()) % 1 + 1) % 1;
     const rad = 6 + k * 40;
-    ctx.strokeStyle = rgba('#e8f4ff', 0.3 * (1 - k));
+    ctx.strokeStyle = rgba('#e8f4ff', 0.3 * (1 - k) * sat(k * 6));
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.ellipse(x, y, rad, rad * 0.22, 0, 0, TAU);

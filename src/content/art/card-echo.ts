@@ -6,18 +6,22 @@
 // Lit with the kit's lighting pass (keyLight): the one light is the pizza itself, struck like a drum: its two rings are
 // pale-gold arcs of light thrown off it, warming the bird's breast and crest, the chips and the bark round it; the
 // wood falls away into a cool blue-grey haze of misty trunks; the dawn shaft is only a thin rim down the bird's back and
-// the trunk's right edge. The bird is painted pixel by pixel as one form (head, neck, body and tail melted together,
-// feathers in scalloped rows with a lit side and a shade side), the trunk's plated bark as a lit cylinder.
+// the trunk's right edge. The bird is painted pixel by pixel as one form from one outline (a spine from the tail's tip
+// up the body, the neck curving forward into the head and the head's line running on down the bill, the crest and the
+// primaries melted into it; the crest, the face's stripes and the wing colour zones within it; feathers in scalloped
+// rows that follow it, with a lit side and a shade side), the trunk's plated bark as a lit cylinder.
 //
 // Far to near: the haze and the far trunks, the boughs, the trunk with its old peck holes, the pizza and its nail, the
-// rings, the bird's body and tail (still); the head, crest and beak (a sprite, turning at the neck). Live: tap, tap:
-// the head draws back and strikes twice, each strike a flash, a ring thrown off the pizza and a chip flying.
+// rings (still); the bird (a sprite: it drums by swinging back and forth from its tail's tip, propped on the bark, as a
+// woodpecker does). Live: tap, tap: the bird swings back and strikes twice, each strike a flash, a ring thrown off the
+// pizza and a chip flying; and all loop (the ambient, so it never pauses) mist drifting through the wood, dust rising
+// in the pizza's light and the drum's echo humming on in faint rings spreading off the pizza.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, flash, rareLive } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
 import { registerCardScene } from '../../game/cardArt';
 
@@ -451,339 +455,407 @@ function nail(ctx: Ctx): void {
 }
 
 // ——— the woodpecker ———
+//
+// One bird from one outline (Tron's drawing rule, 2026-12-22): a spine (a smooth curve from the tail's tip up the body,
+// the neck curving forward into the head and on down the bill to its tip) with a radius along it, the bird the round
+// tube round it; the crest a short spine swept back off the crown and the folded wing's long primaries a spine down over
+// the rump, each melted into the main one (a smooth union), so there's one silhouette and the ink only round it. The
+// crest, the face's stripes, the wing and the bill are colour zones within it, never shapes laid on it. The bill is the
+// spine's tapering end in profile: its near side only, a gape line from the tip back to the mouth's corner.
 
-/** One of the bird's parts: an ellipsoid (centre, radii, its turn) melted into the others. */
-interface Blob {
-  x: number;
-  y: number;
-  rx: number;
-  ry: number;
-  ang: number;
-  /** what it is (its colours) */
-  part: 'body' | 'tail' | 'neck' | 'head' | 'wing';
+type Key = [number, number, number];
+/** A spine sampled along a Catmull-Rom curve through its keys (x, y, radius), with its arc length at each sample. */
+interface Spine {
+  x: number[];
+  y: number[];
+  r: number[];
+  s: number[];
+  box: [number, number, number, number];
 }
-/** The head (in the still: struck forward, the beak's tip on the crust). */
-const HEAD = { x: SP[0] + 50, y: SP[1] - 22, r: 27 };
-/** The bird's parts, each melted into the next: the body clinging upright to the trunk's side, its belly to the bark;
- *  the stiff tail propped on the bark; the folded wing over the body's back. The head's own sprite has the neck thrust
- *  forward and the head. */
-const BODY: Blob[] = [
-  { x: 346, y: 200, rx: 36, ry: 72, ang: 0.1, part: 'body' },
-  { x: 326, y: 280, rx: 12, ry: 40, ang: 0.5, part: 'tail' },
-  { x: 364, y: 192, rx: 26, ry: 62, ang: 0.14, part: 'wing' },
-];
-const HEADS: Blob[] = [
-  { x: HEAD.x - 8, y: HEAD.y + 36, rx: 22, ry: 32, ang: -0.3, part: 'neck' },
-  { x: HEAD.x, y: HEAD.y, rx: HEAD.r, ry: HEAD.r * 0.9, ang: -0.1, part: 'head' },
-];
-
-/** A union of blobs: its height (soft max of their domes), which part wins, and its local frame there. */
-function field(blobs: Blob[], x: number, y: number): { h: number; i: number; lx: number; ly: number } {
-  let sum = 0;
-  let best = -1;
-  let bh = -1;
-  let blx = 0;
-  let bly = 0;
-  for (let i = 0; i < blobs.length; i++) {
-    const b = blobs[i];
-    const c = Math.cos(-b.ang);
-    const s = Math.sin(-b.ang);
-    const dx = x - b.x;
-    const dy = y - b.y;
-    const lx = (dx * c - dy * s) / b.rx;
-    const ly = (dx * s + dy * c) / b.ry;
-    const q = lx * lx + ly * ly;
-    if (q >= 1) continue;
-    const h = Math.sqrt(1 - q) * Math.min(b.rx, b.ry);
-    sum += Math.exp(h * 0.25);
-    if (h > bh) {
-      bh = h;
-      best = i;
-      blx = lx;
-      bly = ly;
+const cr = (a: number, b: number, c: number, d: number, t: number): number =>
+  0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+function spine(keys: Key[], per = 10): Spine {
+  const sp: Spine = { x: [], y: [], r: [], s: [], box: [1e9, 1e9, -1e9, -1e9] };
+  const n = keys.length;
+  for (let i = 0; i < n - 1; i++) {
+    const [a, b, c, d] = [keys[Math.max(0, i - 1)], keys[i], keys[i + 1], keys[Math.min(n - 1, i + 2)]];
+    for (let j = 0; j < per; j++) {
+      const t = j / per;
+      sp.x.push(cr(a[0], b[0], c[0], d[0], t));
+      sp.y.push(cr(a[1], b[1], c[1], d[1], t));
+      sp.r.push(Math.max(0.4, cr(a[2], b[2], c[2], d[2], t)));
     }
   }
-  if (best < 0) return { h: -1, i: -1, lx: 0, ly: 0 };
-  return { h: Math.log(sum) / 0.25, i: best, lx: blx, ly: bly };
+  const e = keys[n - 1];
+  sp.x.push(e[0]);
+  sp.y.push(e[1]);
+  sp.r.push(e[2]);
+  let len = 0;
+  for (let i = 0; i < sp.x.length; i++) {
+    if (i) len += Math.hypot(sp.x[i] - sp.x[i - 1], sp.y[i] - sp.y[i - 1]);
+    sp.s.push(len);
+    const m = sp.r[i];
+    sp.box = [Math.min(sp.box[0], sp.x[i] - m), Math.min(sp.box[1], sp.y[i] - m), Math.max(sp.box[2], sp.x[i] + m), Math.max(sp.box[3], sp.y[i] + m)];
+  }
+  return sp;
+}
+/** The nearest point of a spine's tube: d the signed distance to its surface (negative inside), s the arc length
+ *  there, v the side (−1 … 1 across the tube: + to the right of the spine's travel, so the back going up, the top going
+ *  forward), r the radius there. */
+interface Near {
+  d: number;
+  s: number;
+  v: number;
+  r: number;
+}
+function near(sp: Spine, x: number, y: number): Near {
+  const b = sp.box;
+  if (x < b[0] - 12 || y < b[1] - 12 || x > b[2] + 12 || y > b[3] + 12) return { d: 12, s: 0, v: 0, r: 1 };
+  // (the surface from the nearest tube, d; the frame from the nearest point of the spine itself, so s and v run on
+  // smoothly however the radius changes)
+  let best: Near = { d: 1e9, s: 0, v: 0, r: 1 };
+  let bdd = 1e9;
+  for (let i = 0; i < sp.x.length - 1; i++) {
+    const ax = sp.x[i];
+    const ay = sp.y[i];
+    const dx = sp.x[i + 1] - ax;
+    const dy = sp.y[i + 1] - ay;
+    const ll = dx * dx + dy * dy || 1;
+    const t = sat(((x - ax) * dx + (y - ay) * dy) / ll);
+    const qx = x - ax - dx * t;
+    const qy = y - ay - dy * t;
+    const dd = Math.hypot(qx, qy);
+    const r = sp.r[i] + (sp.r[i + 1] - sp.r[i]) * t;
+    const d = dd - r;
+    if (d < best.d) best.d = d;
+    if (dd < bdd) {
+      bdd = dd;
+      best.s = sp.s[i] + (sp.s[i + 1] - sp.s[i]) * t;
+      best.v = (Math.sign(dx * qy - dy * qx) * dd) / r;
+      best.r = r;
+    }
+  }
+  return best;
+}
+function smin(a: number, b: number, k: number): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - (h * h * k) / 4;
 }
 
-/** The feathers' rows: scallops in the part's own frame; f 0 at a feather's tip … 1 at its root (under the next). */
-const feathers = (lx: number, ly: number, sx: number, sy: number): number => {
-  const row = Math.floor(ly * sy);
-  const cu = lx * sx + (row & 1) * 0.5;
-  const c = cu - Math.floor(cu) - 0.5;
-  const v = ly * sy - 0.55 * Math.sqrt(Math.max(0, 1 - 4 * c * c));
+/** The bird at rest (the still: struck forward, the bill's tip on the crust), clinging upright to the trunk's side: the
+ *  stiff tail propped on the bark, the body upright, the neck rising and curving forward into the head, the head's
+ *  line running on straight down the bill. */
+const MAIN = spine([
+  [311, 303, 3.5],
+  [318, 278, 9],
+  [329, 250, 16],
+  [340, 221, 30],
+  [347, 189, 34],
+  [351, 160, 26],
+  [353, 140, 17],
+  [349, 118, 21.5],
+  [334, 120, 8.5],
+  [320, 127.5, 4.2],
+  [SP[0] + 0.5, SP[1], 0.5],
+]);
+/** The crest: a pointed red tuft swept back and up off the crown. */
+const CREST = spine([
+  [346, 101, 9],
+  [362, 92, 8],
+  [380, 87, 5],
+  [396, 86, 1],
+]);
+/** The folded wing's primaries: long and dark, down over the rump past the tail's root. */
+const PRIM = spine([
+  [370, 200, 13],
+  [363, 232, 10],
+  [347, 258, 5],
+  [334, 271, 1],
+]);
+/** Where the bill starts (arc length on the main spine) and the head's frame: its middle, the bill's direction (A), its
+ *  top (U). */
+const BILL_S = (() => {
+  // (the sample nearest the bill-base key)
+  let bi = 0;
+  for (let i = 0; i < MAIN.x.length; i++) if (Math.hypot(MAIN.x[i] - 334, MAIN.y[i] - 120) < Math.hypot(MAIN.x[bi] - 334, MAIN.y[bi] - 120)) bi = i;
+  return MAIN.s[bi] + 1;
+})();
+const HC: [number, number] = [349, 117];
+const HR = 21;
+const HA: [number, number] = (() => {
+  const dx = SP[0] - 334;
+  const dy = SP[1] - 120;
+  const l = Math.hypot(dx, dy);
+  return [dx / l, dy / l];
+})();
+const HU: [number, number] = [-HA[1], HA[0]];
+/** The eye (in the black band between the red crown and the white face stripe). */
+const EYE: [number, number] = [HC[0] + HA[0] * 6 + HU[0] * 3, HC[1] + HA[1] * 6 + HU[1] * 3];
+
+/** A polyline's distance and how far along it (0…1) the nearest point is. */
+function along(pts: [number, number][], x: number, y: number): [number, number] {
+  let bd = 1e9;
+  let bt = 0;
+  let acc = 0;
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i];
+    const dx = pts[i + 1][0] - ax;
+    const dy = pts[i + 1][1] - ay;
+    const l = Math.hypot(dx, dy) || 1;
+    const t = sat(((x - ax) * dx + (y - ay) * dy) / (l * l));
+    const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+    if (d < bd) {
+      bd = d;
+      bt = (acc + t * l) / total;
+    }
+    acc += l;
+  }
+  return [bd, bt];
+}
+/** The white stripe: from the bill's root under the eye, back across the cheek and down the neck's side to the
+ *  shoulder. The red moustache: from the lower bill's root back under it. */
+const STRIPE: [number, number][] = [
+  [335, 123],
+  [346, 125],
+  [355, 128],
+  [358, 137],
+  [357, 149],
+  [354, 161],
+];
+const TACHE: [number, number][] = [
+  [337, 127],
+  [345, 130.5],
+  [351, 132],
+];
+/** The folded wing on the body's back: an ellipse (its leading edge down the body's side). */
+const WING = { x: 367, y: 193, rx: 21, ry: 50, ang: 0.16 };
+const wingQ = (x: number, y: number): number => {
+  const c = Math.cos(-WING.ang);
+  const s = Math.sin(-WING.ang);
+  const dx = x - WING.x;
+  const dy = y - WING.y;
+  return Math.hypot((dx * c - dy * s) / WING.rx, (dx * s + dy * c) / WING.ry);
+};
+
+/** The bird at (x, y): its signed distance (one outline: the spines melted together), how deep in it is (e, card
+ *  units), the radius it rounds over with there, which spine is nearest (0 main, 1 crest, 2 primaries) and that spine's
+ *  frame. */
+interface BirdAt {
+  d: number;
+  R: number;
+  part: number;
+  n: Near;
+  /** how near the primaries' own edge is (for their overlap shade on the body) */
+  pd: number;
+}
+function birdAt(x: number, y: number): BirdAt {
+  const a = near(MAIN, x, y);
+  const b = near(CREST, x, y);
+  const c = near(PRIM, x, y);
+  const d = smin(smin(a.d, b.d, 7), c.d, 6);
+  const ds = [a.d, b.d, c.d];
+  const ns = [a, b, c];
+  let part = 0;
+  for (let i = 1; i < 3; i++) if (ds[i] < ds[part]) part = i;
+  // the radius the form rounds over with: blended softly between the spines, so the height has no step at a join
+  let wsum = 0;
+  let R = 0;
+  for (let i = 0; i < 3; i++) {
+    const w = Math.exp(-(ds[i] - ds[part]) / 3);
+    wsum += w;
+    R += w * ns[i].r;
+  }
+  return { d, R: R / wsum, part, n: ns[part], pd: c.d };
+}
+/** The form's height out of the picture (a round tube over the outline). */
+const heightOf = (f: BirdAt): number => {
+  const e = Math.min(-f.d, f.R);
+  return e > 0 ? Math.sqrt(e * (2 * f.R - e)) : 0;
+};
+
+/** The feathers' rows: scallops in a frame (cu across, rv along); f 0 at a feather's tip … 1 at its root. */
+const feathers = (cu: number, rv: number): number => {
+  const row = Math.floor(rv);
+  const c0 = cu + (row & 1) * 0.5;
+  const c = c0 - Math.floor(c0) - 0.5;
+  const v = rv - 0.55 * Math.sqrt(Math.max(0, 1 - 4 * c * c));
   return v - Math.floor(v);
 };
 
-/** The bird pixel by pixel: its form from the melted field (normals from its slopes), feathered in scallops, coloured
- *  as a pileated woodpecker (sooty black, a white stripe down the neck, a red crest and moustache, a white chin), lit
- *  gold from the pizza on its breast and face, cool in the shade, the dawn's thin rim down its back. */
-function birdPx(blobs: Blob[]): (x: number, y: number, o: Float32Array) => void {
-  return (x, y, o) => {
-    const f0 = field(blobs, x, y);
-    if (f0.i < 0) return;
-    const e = 0.7;
-    const fx1 = field(blobs, x + e, y).h;
-    const fx0 = field(blobs, x - e, y).h;
-    const fy1 = field(blobs, x, y + e).h;
-    const fy0 = field(blobs, x, y - e).h;
-    const gx = (Math.max(0, fx1) - Math.max(0, fx0)) / (2 * e);
-    const gy = (Math.max(0, fy1) - Math.max(0, fy0)) / (2 * e);
-    const b = blobs[f0.i];
-    const { lx, ly } = f0;
-    // the feathers: small scallops on the head and breast, long ones on the wing and tail
-    let ff = 0;
-    let fcol = 0;
-    if (b.part === 'wing') ff = feathers(lx, ly, 2.2, 4.5);
-    else if (b.part === 'tail') ff = feathers(lx * 0.4, ly, 0.6, 1.8);
-    else if (b.part === 'body') ff = feathers(lx, ly, 4.5, 8);
-    else if (b.part === 'neck') ff = feathers(lx, ly, 4, 6);
-    else ff = feathers(lx, ly, 6, 7);
-    const tip = smooth(0.0, 0.18, ff) * (1 - smooth(0.85, 1, ff));
-    fcol = 1 - smooth(0, 0.12, ff);
-    const n = norm3([-gx * 1.1, -gy * 1.1 - (1 - tip) * 0.15, 1]);
-    // its colours
-    let col: RGB = hex('#22222a');
-    if (b.part === 'wing') col = lerp3(hex('#1a1a22'), hex('#2a2a34'), fcol);
-    if (b.part === 'tail') col = hex('#16161c');
-    if (b.part === 'body') col = lerp3(hex('#2a2a32'), hex('#3a3a44'), fcol);
-    if (b.part === 'neck') {
-      // the white stripe from the bill down the neck's side, the black below it
-      const stripe = 1 - smooth(0.12, 0.22, Math.abs(lx + 0.42 - ly * 0.1));
-      col = lerp3(hex('#22222a'), hex('#eeeae2'), stripe * smooth(0.8, 0.3, ly));
-    }
-    if (b.part === 'head') {
-      // the red crest over the crown, the white face stripe through the cheek, a black eye-stripe, a red moustache,
-      // a white chin
-      const crown = smooth(-0.15, -0.35, ly);
-      col = lerp3(hex('#22222a'), hex('#d8241a'), crown);
-      const cheek = (1 - smooth(0.1, 0.2, Math.abs(ly - 0.3 + lx * 0.15))) * smooth(0.7, 0.1, lx);
-      const chin = smooth(0.55, 0.75, ly) * smooth(0.2, -0.5, lx);
-      col = lerp3(col, hex('#eeeae2'), Math.max(cheek, chin));
-      const tache = (1 - smooth(0.06, 0.16, Math.abs(ly - 0.48 + lx * 0.2))) * smooth(0.2, -0.6, lx);
-      col = lerp3(col, hex('#c81e16'), tache);
-    }
-    // lit from the pizza (to the left, in front) and the strike's glow
-    const Lx = L.x - x;
-    const Ly = L.y - y;
-    const Lz = 50;
-    const ll = Math.hypot(Lx, Ly, Lz);
-    const fall = 1 / (1 + (ll / 120) ** 2);
-    const nd = (n[0] * Lx + n[1] * Ly + n[2] * Lz) / ll;
-    const key = smooth(0.02, 0.3, nd) * (0.45 + 0.55 * nd) * fall;
-    const amb = 0.3 + 0.18 * Math.max(0, -n[1]);
-    const dark = col[0] < 80 ? 1 : 0;
-    const kg = dark ? 1.4 : 2.2;
-    // black plumage stays black: the light shows as gold edges on the feather tips and a sheen, not a brown wash
-    const edgeLit = (smooth(0.0, 0.08, ff) * (1 - smooth(0.08, 0.3, ff))) * 1.5;
-    let R = col[0] * (amb * 0.75 + key * kg) + (14 + 120 * edgeLit) * key * dark;
-    let G = col[1] * (amb * 0.85 + key * kg * 0.8) + (9 + 84 * edgeLit) * key * dark;
-    let B = col[2] * (amb * 1.15 + key * kg * 0.45) + (3 + 30 * edgeLit) * key * dark;
-    // the shade side's cool blue-grey sheen off the sky
-    const skyK = Math.max(0, n[0] * 0.5 - n[1] * 0.6 + n[2] * 0.3) * (1 - key) * dark;
-    R += 22 * skyK;
-    G += 30 * skyK;
-    B += 44 * skyK;
-    // a sheen on the black: blue-grey on the shade side, gold on the lit
-    const hv = norm3([Lx / ll, Ly / ll, Lz / ll + 1]);
-    const sp = Math.pow(Math.max(0, n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2]), 16) * fall * 1.6 * tip;
-    R += 255 * sp;
-    G += 210 * sp;
-    B += 140 * sp;
-    // feather tips catch a little light; their roots under the next row are dark
-    const ridge = (1 - tip) * 0.35;
-    R *= 1 - ridge;
-    G *= 1 - ridge;
-    B *= 1 - ridge * 0.8;
-    // the dawn's thin rim down its back (the edges facing up and right)
-    const slope = Math.hypot(gx, gy);
-    const edgeK = smooth(0.8, 2.5, slope);
-    const face = slope > 0 ? (-gx * DAWN[0] - gy * DAWN[1]) / slope : 0;
-    const rim = edgeK * smooth(0.15, 0.75, face) * 1.9;
-    // the pizza's warm rim on the edges facing it, and a bounce off the lit bark up the lower belly
-    const tl = Math.hypot(Lx, Ly) || 1;
-    const faceL = slope > 0 ? (-gx * Lx - gy * Ly) / (slope * tl) : 0;
-    const warmRim = edgeK * smooth(0.1, 0.7, faceL) * (0.4 + 2.2 * fall);
-    R += 255 * warmRim;
-    G += 180 * warmRim;
-    B += 80 * warmRim;
-    const bounce = Math.max(0, -n[0]) * smooth(150, 260, y) * 0.5;
-    R += 60 * bounce;
-    G += 34 * bounce;
-    B += 14 * bounce;
-    R += 200 * rim;
-    G += 190 * rim;
-    B += 170 * rim;
-    // the ink line at the silhouette
-    const ink = f0.h < 1.2 ? 1 - smooth(0.2, 1.2, f0.h) : 0;
-    o[0] = tone(R * (1 - ink) + 8 * ink);
-    o[1] = tone(G * (1 - ink) + 8 * ink);
-    o[2] = tone(B * (1 - ink) + 12 * ink);
-    o[3] = smooth(0, 0.35, f0.h);
-  };
-}
-
-const BODY_BOX = { x: 296, y: 122, w: 110, h: 180 };
-const HEAD_BOX = { x: HEAD.x - 56, y: HEAD.y - 62, w: 112, h: 132 };
-
-/** The crest: a pointed red tuft swept back off the crown, feathered, lit gold on its leading edge. */
-function crest(ctx: Ctx): void {
-  const { x, y, r } = HEAD;
-  const p = new Path2D();
-  p.moveTo(x - r * 0.7, y - r * 0.55);
-  p.bezierCurveTo(x - r * 0.4, y - r * 1.5, x + r * 0.6, y - r * 1.55, x + r * 1.75, y - r * 1.05);
-  p.lineTo(x + r * 1.05, y - r * 0.82);
-  p.lineTo(x + r * 1.45, y - r * 0.55);
-  p.bezierCurveTo(x + r * 0.9, y - r * 0.4, x + r * 0.4, y - r * 0.75, x + r * 0.3, y - r * 0.55);
-  p.closePath();
-  const g = ctx.createLinearGradient(x - r, y - r * 1.4, x + r * 1.2, y - r * 0.5);
-  g.addColorStop(0, '#ff8a4a');
-  g.addColorStop(0.35, '#e82a1a');
-  g.addColorStop(1, '#7a0c08');
-  ctx.fillStyle = g;
-  ctx.fill(p);
-  // its feather lines
-  ctx.save();
-  ctx.clip(p);
-  ctx.strokeStyle = rgba('#5a0804', 0.55);
-  ctx.lineWidth = 0.8;
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8;
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.5 + t * r * 0.9, y - r * 0.6);
-    ctx.quadraticCurveTo(x + t * r * 0.6, y - r * (1.2 - t * 0.1), x + r * (0.6 + t * 1.1), y - r * (1.0 - t * 0.1));
-    ctx.stroke();
+/** The bird pixel by pixel: one form from one outline (normals from its height's slopes), feathered in scallops that
+ *  follow its spine, coloured as a pileated woodpecker (sooty black, the red crest over the crown, a white stripe from
+ *  the bill under the eye and down the neck, a red moustache, a white chin), lit gold from the pizza on its breast and
+ *  face, cool in the shade, the dawn's thin rim down its back. */
+function birdPx(x: number, y: number, o: Float32Array): void {
+  const f0 = birdAt(x, y);
+  if (f0.d >= 0.5) return;
+  const e = 0.7;
+  const h0 = heightOf(f0);
+  const gx = (heightOf(birdAt(x + e, y)) - heightOf(birdAt(x - e, y))) / (2 * e);
+  const gy = (heightOf(birdAt(x, y + e)) - heightOf(birdAt(x, y - e))) / (2 * e);
+  const { part, n: sn } = f0;
+  // the head's frame (in head radii): hx along the bill, hy up over the crown
+  const hx = ((x - HC[0]) * HA[0] + (y - HC[1]) * HA[1]) / HR;
+  const hy = ((x - HC[0]) * HU[0] + (y - HC[1]) * HU[1]) / HR;
+  const isBill = part === 0 && sn.s > BILL_S + 2.2 * sn.v * sn.v;
+  const wq = wingQ(x, y);
+  const onWing = part === 0 && wq < 1 && !isBill;
+  // the feathers: small scallops on the head and neck, bigger on the breast, long on the wing, the primaries and the crest
+  let ff: number;
+  // (scallops a fixed size in card units: smaller up the neck and over the head)
+  const small = smooth(120, 160, sn.s);
+  const across = sn.v * sn.r;
+  if (part === 1) ff = feathers(sn.v * 1.6, sn.s / 9);
+  else if (part === 2) ff = feathers(sn.v * 1.2, sn.s / 14);
+  else if (onWing) ff = feathers(across / 9, sn.s / 11);
+  else ff = feathers(across / (8 - 3 * small), sn.s / (8 - 3.5 * small));
+  // the head's and the throat's feathers are velvet-fine: no scallops near the head (where the spine turns from the neck
+  // into the head, so the rows would meet at an angle under the jaw)
+  const velvet = 1 - smooth(1.25, 1.75, Math.hypot(hx, hy));
+  if (part === 0) ff += (0.5 - ff) * velvet * 0.92;
+  if (isBill) ff = 0.5;
+  const tip = smooth(0.0, 0.18, ff) * (1 - smooth(0.85, 1, ff));
+  const fcol = 1 - smooth(0, 0.12, ff);
+  const n = norm3([-gx * 1.1, -gy * 1.1 - (1 - tip) * 0.12, 1]);
+  // its colours
+  let col: RGB = lerp3(hex('#24242c'), hex('#34343e'), fcol);
+  if (onWing) {
+    col = lerp3(hex('#18181f'), hex('#282832'), fcol);
+    // the white underwing flash at the shoulder
+    const fl = (1 - smooth(0.1, 0.24, Math.hypot((x - WING.x + 12) / 4, (y - WING.y + 30) / 10) / 2.2)) * 0.9;
+    col = lerp3(col, hex('#e6e2da'), fl);
   }
-  // the gold catching its front edge
-  ctx.strokeStyle = rgba('#ffe0a0', 0.85);
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.moveTo(x - r * 0.7, y - r * 0.55);
-  ctx.bezierCurveTo(x - r * 0.4, y - r * 1.5, x + r * 0.2, y - r * 1.55, x + r * 0.7, y - r * 1.45);
-  ctx.stroke();
-  ctx.restore();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.3;
-  ctx.stroke(p);
+  if (part === 2) col = lerp3(hex('#14141a'), hex('#22222a'), fcol);
+  if (part === 0 && sn.s < 60) col = lerp3(hex('#14141a'), hex('#1e1e26'), fcol);
+  // the head: the red crown and crest, the black band through the eye, the white stripe from the bill down the neck,
+  // the red moustache, the white chin
+  let red = 0;
+  if (part === 1) red = 1;
+  else if (part === 0 && sn.s > 150 && !isBill) red = smooth(0.12, 0.3, hy - 0.08 * hx) * smooth(-1.6, -1.1, hx);
+  const [sd, st] = along(STRIPE, x, y);
+  const white = part === 0 && !isBill ? (1 - smooth(2.6 - st * 1.2, 4.4 - st * 1.6, sd)) * smooth(1, 0.8, st) : 0;
+  const [td] = along(TACHE, x, y);
+  const tache = part === 0 && !isBill ? 1 - smooth(1.4, 2.8, td) : 0;
+  const nearHead = 1 - smooth(1.05, 1.35, Math.hypot(hx, hy));
+  const chin = part === 0 && !isBill ? smooth(-0.7, -0.95, hy) * smooth(0.45, 0.8, hx) * (1 - tache) * nearHead : 0;
+  if (red > 0) col = lerp3(col, lerp3(hex('#c41810'), hex('#ee3a22'), fcol * 0.6), red);
+  col = lerp3(col, hex('#ece8e0'), Math.max(white, chin) * (1 - red));
+  col = lerp3(col, hex('#c81e16'), tache * (1 - white));
+  if (isBill) {
+    // the bill: horn grey, the upper mandible lit, the lower darker under the gape (its near side only)
+    col = sn.v > 0 ? lerp3(hex('#8a8476'), hex('#d8ccb0'), smooth(0.1, 0.9, sn.v)) : lerp3(hex('#4a4640'), hex('#6a6458'), smooth(-0.9, -0.2, sn.v));
+  }
+  // lit from the pizza (to the left, in front) and the strike's glow
+  const Lx = L.x - x;
+  const Ly = L.y - y;
+  const Lz = 50;
+  const ll = Math.hypot(Lx, Ly, Lz);
+  const fall = 1 / (1 + (ll / 120) ** 2);
+  const nd = (n[0] * Lx + n[1] * Ly + n[2] * Lz) / ll;
+  const key = smooth(0.02, 0.3, nd) * (0.45 + 0.55 * nd) * fall;
+  const dark = col[0] < 80 ? 1 : 0;
+  // (the pale feathers stay pale in the shade: a cool grey, not a black)
+  const amb = 0.3 + 0.18 * Math.max(0, -n[1]) + (dark ? 0 : 0.3);
+  const kg = dark ? 1.4 : 2.2;
+  // black plumage stays black: the light shows as gold edges on the feather tips and a sheen, not a brown wash
+  const edgeLit = smooth(0.0, 0.08, ff) * (1 - smooth(0.08, 0.3, ff)) * 1.5 * (isBill ? 0 : 1);
+  let R = col[0] * (amb * 0.75 + key * kg) + (14 + 120 * edgeLit) * key * dark;
+  let G = col[1] * (amb * 0.85 + key * kg * 0.8) + (9 + 84 * edgeLit) * key * dark;
+  let B = col[2] * (amb * 1.15 + key * kg * 0.45) + (3 + 30 * edgeLit) * key * dark;
+  // the shade side's cool blue-grey sheen off the sky
+  const skyK = Math.max(0, n[0] * 0.5 - n[1] * 0.6 + n[2] * 0.3) * (1 - key) * dark;
+  R += 22 * skyK;
+  G += 30 * skyK;
+  B += 44 * skyK;
+  // a sheen: gold on the lit side
+  const hv = norm3([Lx / ll, Ly / ll, Lz / ll + 1]);
+  const sp = Math.pow(Math.max(0, n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2]), 16) * fall * 1.6 * (isBill ? 1.3 : tip);
+  R += 255 * sp;
+  G += 210 * sp;
+  B += 140 * sp;
+  // feather tips catch a little light; their roots under the next row are dark
+  const ridge = (1 - tip) * 0.35;
+  R *= 1 - ridge;
+  G *= 1 - ridge;
+  B *= 1 - ridge * 0.8;
+  // shade, not lines: the folded wing's edge lies over the body (a soft shade on the body just outside it, a lit lip
+  // just inside), and the primaries over the rump (the same)
+  if (part === 0 && !isBill) {
+    const lip = smooth(0.84, 0.97, wq) * (1 - smooth(0.97, 1.0, wq));
+    const under = smooth(1.0, 1.04, wq) * (1 - smooth(1.04, 1.2, wq));
+    const ov = f0.pd > 0 ? (1 - smooth(0, 3.5, f0.pd)) * smooth(200, 230, y) : 0;
+    const dk = 1 - 0.55 * Math.max(under, ov);
+    R = R * dk + 26 * lip * key;
+    G = G * dk + 19 * lip * key;
+    B = B * dk + 10 * lip * key;
+  }
+  // the gape: the bill's one dark line, from its tip back to the mouth's corner (the near side only)
+  if (isBill) {
+    const g = 1 - smooth(0.06, 0.2, Math.abs(sn.v + 0.05));
+    R *= 1 - 0.85 * g;
+    G *= 1 - 0.85 * g;
+    B *= 1 - 0.8 * g;
+  }
+  // the dawn's thin rim down its back (the edges facing up and right)
+  const slope = Math.hypot(gx, gy);
+  const edgeK = smooth(0.8, 2.5, slope);
+  const face = slope > 0 ? (-gx * DAWN[0] - gy * DAWN[1]) / slope : 0;
+  const rim = edgeK * smooth(0.15, 0.75, face) * 1.9;
+  // the pizza's warm rim on the edges facing it, and a bounce off the lit bark up the lower belly
+  const tl = Math.hypot(Lx, Ly) || 1;
+  const faceL = slope > 0 ? (-gx * Lx - gy * Ly) / (slope * tl) : 0;
+  const warmRim = edgeK * smooth(0.1, 0.7, faceL) * (0.4 + 2.2 * fall);
+  R += 255 * warmRim;
+  G += 180 * warmRim;
+  B += 80 * warmRim;
+  const bounce = Math.max(0, -n[0]) * smooth(150, 260, y) * 0.5;
+  R += 60 * bounce;
+  G += 34 * bounce;
+  B += 14 * bounce;
+  R += 200 * rim;
+  G += 190 * rim;
+  B += 170 * rim;
+  // the ink line, round the silhouette only
+  const ink = 1 - smooth(0.15, 0.95, -f0.d);
+  o[0] = tone(R * (1 - ink) + 8 * ink);
+  o[1] = tone(G * (1 - ink) + 8 * ink);
+  o[2] = tone(B * (1 - ink) + 12 * ink);
+  o[3] = smooth(0.5, -0.3, f0.d) * (h0 >= 0 ? 1 : 1);
 }
 
-/** The beak: a long grey chisel from the face to the strike, its upper mandible lit, the gape line; the eye: a pale
- *  iris round a black pupil, a glint. */
-function beakAndEye(ctx: Ctx): void {
-  const { x, y, r } = HEAD;
-  const bx = x - r * 0.82;
-  const by = y + r * 0.05;
-  const tx = SP[0] + 1;
-  const ty = SP[1];
-  const dx = tx - bx;
-  const dy = ty - by;
-  const l = Math.hypot(dx, dy);
-  const nx = -dy / l;
-  const ny = dx / l;
-  const up = new Path2D();
-  up.moveTo(bx + nx * 7, by + ny * 7);
-  up.quadraticCurveTo(bx + dx * 0.6 + nx * 3, by + dy * 0.6 + ny * 3, tx, ty);
-  up.lineTo(bx, by);
-  up.closePath();
-  const lo = new Path2D();
-  lo.moveTo(bx - nx * 6, by - ny * 6);
-  lo.quadraticCurveTo(bx + dx * 0.6 - nx * 2.4, by + dy * 0.6 - ny * 2.4, tx, ty);
-  lo.lineTo(bx, by);
-  lo.closePath();
-  const g1 = ctx.createLinearGradient(bx + nx * 7, by + ny * 7, bx, by);
-  g1.addColorStop(0, '#f0e2c0');
-  g1.addColorStop(1, '#8a8274');
-  ctx.fillStyle = g1;
-  ctx.fill(up);
-  ctx.fillStyle = '#4a4640';
-  ctx.fill(lo);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.1;
-  ctx.stroke(up);
-  ctx.stroke(lo);
-  // the eye
-  const ex = x - r * 0.15;
-  const ey = y - r * 0.12;
+/** The bird's box (the whole bird: it's one sprite, rocking on its tail as it drums). */
+const BIRD_BOX = { x: SP[0] - 4, y: 76, w: 404 - SP[0], h: 232 };
+
+/** The eye: a pale iris round a black pupil, a glint, a thin dark ring. */
+function eye(ctx: Ctx): void {
+  const [ex, ey] = EYE;
   ctx.fillStyle = '#f4ecd0';
   ctx.beginPath();
-  ctx.arc(ex, ey, 4, 0, TAU);
+  ctx.arc(ex, ey, 3.6, 0, TAU);
   ctx.fill();
   ctx.fillStyle = '#0a0806';
   ctx.beginPath();
-  ctx.arc(ex - 0.6, ey, 2.4, 0, TAU);
+  ctx.arc(ex - 0.5, ey, 2.2, 0, TAU);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(ex - 1.6, ey - 1.2, 0.9, 0, TAU);
+  ctx.arc(ex - 1.4, ey - 1.1, 0.85, 0, TAU);
   ctx.fill();
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.arc(ex, ey, 4, 0, TAU);
+  ctx.arc(ex, ey, 3.6, 0, TAU);
   ctx.stroke();
 }
 
-function head(ctx: Ctx): void {
-  pixels(ctx, HEAD_BOX, birdPx(HEADS), 2);
-  crest(ctx);
-  beakAndEye(ctx);
-}
-
-function body(ctx: Ctx): void {
+function bird(ctx: Ctx): void {
+  // where it presses on the bark (its belly, its tail's tip): with it, so they go as it swings off
   L.contact(ctx, 322, 228, 10, 30, 0.5);
-  // the tail propped on the bark: a firm dark contact where it presses
-  L.contact(ctx, 316, 296, 9, 6, 0.8);
-  pixels(ctx, BODY_BOX, birdPx(BODY), 2);
-  wingEdge(ctx);
-}
-
-/** The folded wing's edge: its leading edge down the side (a dark crease, a gold rim on its lit lip), the primaries'
- *  long tips stacked at its foot over the tail, a white flash of the underwing at the shoulder. */
-function wingEdge(ctx: Ctx): void {
-  const w = BODY[2];
-  const c = Math.cos(w.ang);
-  const s2 = Math.sin(w.ang);
-  const at = (lx: number, ly: number): [number, number] => [w.x + lx * w.rx * c - ly * w.ry * s2, w.y + lx * w.rx * s2 + ly * w.ry * c];
-  const edge: [number, number][] = [];
-  for (let i = 0; i <= 24; i++) {
-    const t = -0.75 + (i / 24) * 1.6;
-    edge.push(at(-Math.sqrt(Math.max(0, 1 - t * t)) * 0.92, t));
-  }
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba('#050608', 0.85);
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  edge.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
-  ctx.strokeStyle = rgba('#e8c88a', 0.55);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  edge.forEach(([x, y], i) => (i ? ctx.lineTo(x - 2, y) : ctx.moveTo(x - 2, y)));
-  ctx.stroke();
-  // the primaries: long dark feathers fanned at the wing's foot
-  for (let k = 0; k < 4; k++) {
-    const [x0, y0] = at(-0.4 + k * 0.28, 0.72);
-    const [x1, y1] = at(-0.55 + k * 0.22, 1.18 + k * 0.03);
-    const p = new Path2D();
-    p.moveTo(x0 - 5, y0);
-    p.quadraticCurveTo(x1 - 4, (y0 + y1) / 2, x1, y1);
-    p.quadraticCurveTo(x1 + 5, (y0 + y1) / 2, x0 + 5, y0);
-    p.closePath();
-    ctx.fillStyle = k % 2 ? '#15161c' : '#1e1f26';
-    ctx.fill(p);
-    ctx.strokeStyle = rgba('#6a6e80', 0.6);
-    ctx.lineWidth = 0.8;
-    ctx.stroke(p);
-  }
-  // the white underwing flash at the shoulder
-  const [sx, sy] = at(-0.6, -0.55);
-  ctx.fillStyle = rgba('#eeeae2', 0.85);
-  ctx.beginPath();
-  ctx.ellipse(sx + 2, sy + 4, 3.2, 9, 0.2, 0, TAU);
-  ctx.fill();
-  ctx.restore();
+  L.contact(ctx, 314, 297, 9, 6, 0.8);
+  pixels(ctx, BIRD_BOX, birdPx, 2);
+  eye(ctx);
 }
 
 // ——— the rings and chips ———
@@ -903,7 +975,6 @@ function world(ctx: Ctx): void {
   pixels(ctx, { x: PZ.x - PZ.r - 4, y: PZ.y - PZ.r - 4, w: PZ.r * 2 + 8, h: PZ.r * 2 + 8 }, pizzaPx, 2);
   nail(ctx);
   rings(ctx);
-  body(ctx);
 }
 
 /** The still's strike and its two chips, each a sprite of its own: they fade out as the head draws back and the beat's
@@ -921,19 +992,85 @@ export const ECHO_CARD: CardSceneSpec = {
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'chips', motion: 'sprite', box: CHIPS_BOX, draw: (ctx) => CHIPS.forEach((c) => chip(ctx, c[0], c[1], c[2], c[3], c[4])) },
     { id: 'strike', motion: 'sprite', box: STRIKE_BOX, blend: 'lighter', draw: (ctx) => strike(ctx) },
-    { id: 'head', motion: 'sprite', box: HEAD_BOX, draw: (ctx) => head(ctx) },
+    { id: 'bird', motion: 'sprite', box: BIRD_BOX, draw: (ctx) => bird(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.12, cool: 0.3, sat: 0.08 }),
   shade: L.shade({ w: W, h: H }, 0.45, 0.45),
 };
 
-/** The beat (0…1): the head draws back, strikes (TAP1), draws back, strikes again (TAP2), each a flash, a ring thrown
+/** The beat (0…1): the bird draws back, strikes (TAP1), draws back, strikes again (TAP2), each a flash, a ring thrown
  *  off the pizza and a chip; then rests on the crust (the still). */
 const TAP1 = 0.3;
 const TAP2 = 0.58;
-/** The neck's pivot (the head turns about it). */
-const PIV: [number, number] = [HEAD.x + 6, HEAD.y + 42];
+/** How long a chip flies (of the beat): the second's is down and gone before the beat ends (no pop at its end). */
+const CHIP_T = 0.38;
+/** What the bird rocks on as it drums: its tail's tip, propped on the bark (the whole bird swings from it, as a
+ *  woodpecker's does, so the head and neck stay one with the body). */
+const PIV: [number, number] = [313, 299];
+
+/** The ambient (all loop, under the beat): mist drifting slowly through the wood, each wisp swelling in and thinning out
+ *  as it goes; dust rising through the pizza's light; and the drum's echo humming on: faint rings spreading slowly off
+ *  the pizza, one after another. */
+function echoAmbient(calm: boolean) {
+  const h = (i: number, j: number): number => {
+    const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const wisps = Array.from({ length: calm ? 3 : 7 }, (_, i) => ({
+    x: h(i, 1) * W,
+    y: 150 + h(i, 2) * 140,
+    w: 60 + h(i, 3) * 70,
+    ph: h(i, 4),
+    a: 0.05 + h(i, 5) * 0.05,
+  }));
+  const motes = ambientMotes({
+    box: { x: PZ.x - 110, y: 30, w: 220, h: 250 },
+    n: 18,
+    cross: 2,
+    size: [0.6, 1.3],
+    col: '#ffe0a0',
+    a: 0.7,
+    lit: (x, y) => 1 / (1 + ((x - L.x) ** 2 + (y - L.y) ** 2) / 90 ** 2),
+    calm,
+  });
+  return {
+    draw(ctx: Ctx, p: number) {
+      // the mist: each wisp drifts 50 units right over the loop, in and out again
+      ctx.save();
+      for (const m of wisps) {
+        const f = (p + m.ph) % 1;
+        const a = m.a * Math.sin(Math.PI * f) ** 2;
+        ctx.save();
+        ctx.translate(m.x + f * 50, m.y);
+        ctx.scale(m.w / 20, 1);
+        glowFast(ctx, 0, 0, 20, '#7a8a9c', a);
+        ctx.restore();
+      }
+      ctx.restore();
+      motes.draw?.(ctx, p, -1);
+      // the echo's hum: three faint rings a loop spreading off the pizza (broken where the bird is), fading as they go
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const q = (p * 3 + i / 3) % 1;
+        const r = PZ.r + 24 + q * 70;
+        const a = 0.16 * Math.sin(Math.PI * q) ** 1.5;
+        ctx.strokeStyle = rgba('#ffd890', a);
+        ctx.lineWidth = 1.4;
+        // (broken short of the bird: it ends where the arc would reach the trunk's right edge)
+        const a0 = Math.acos(Math.min(1, 58 / r));
+        ctx.beginPath();
+        ctx.arc(PZ.x, PZ.y, r, -Math.PI * 0.92, -a0);
+        ctx.moveTo(PZ.x + Math.cos(a0) * r, PZ.y + Math.sin(a0) * r);
+        ctx.arc(PZ.x, PZ.y, r, a0, Math.PI * 0.92);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
 
 registerCardScene(
   ECHO_CARD,
@@ -941,21 +1078,21 @@ registerCardScene(
     loop: 4.5,
     at: 1.2,
     dur: 2,
-    sprites: { head: 1, chips: 1, strike: 1 },
+    sprites: { bird: 1, chips: 1, strike: 1 },
     setup(k) {
-      const headS = k.sprite('head');
+      const birdS = k.sprite('bird');
       const stillFx = [k.sprite('chips'), k.sprite('strike')];
-      headS.pivot = PIV;
-      /** the head's pull back (rad) at u: back, strike, back, strike, rest on the crust */
+      birdS.pivot = PIV;
+      /** the bird's swing back off the crust (rad) at u: back, strike, back, strike, rest on the crust */
       const back = (u: number): number => {
-        if (u < TAP1) return 0.32 * Math.sin((u / TAP1) * Math.PI) ** 0.7;
-        if (u < TAP2) return 0.26 * Math.sin(((u - TAP1) / (TAP2 - TAP1)) * Math.PI) ** 0.7;
+        if (u < TAP1) return 0.075 * Math.sin((u / TAP1) * Math.PI) ** 0.7;
+        if (u < TAP2) return 0.06 * Math.sin(((u - TAP1) / (TAP2 - TAP1)) * Math.PI) ** 0.7;
         return 0;
       };
       return {
         beat(u) {
-          headS.rotation = back(u);
-          // the still's strike and chips: out as the head draws back, in again as it settles after the second tap
+          birdS.rotation = back(u);
+          // the still's strike and chips: out as the bird draws back, in again as it settles after the second tap
           const a = u < 0.1 ? 1 - u / 0.1 : smooth(TAP2 + 0.1, TAP2 + 0.35, u);
           for (const s of stillFx) s.alpha = a;
         },
@@ -986,7 +1123,7 @@ registerCardScene(
               ctx.restore();
             }
             // a chip flying
-            const cq = q / 0.45;
+            const cq = q / CHIP_T;
             if (cq < 1) {
               const c = CHIPS[i];
               const dx = Math.cos(c[4]) * 90 * cq;
@@ -1000,5 +1137,6 @@ registerCardScene(
         },
       };
     },
+    ambient: (k) => echoAmbient(k.calm),
   }),
 );

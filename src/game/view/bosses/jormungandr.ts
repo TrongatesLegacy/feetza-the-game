@@ -52,7 +52,7 @@ export function jormCardArt(): Record<string, () => HTMLCanvasElement> {
     return c;
   };
   return {
-    // the head poised on its neck, aimed down, jaws parted on the inside of its mouth
+    // the head poised on its neck, aimed down, jaws parted (the card shows through between them)
     p_serpenthead: card(440, 400, (g) => {
       const k = 0.46;
       const rot = -0.38;

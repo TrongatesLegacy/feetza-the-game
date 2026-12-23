@@ -20,11 +20,11 @@ import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1268,6 +1268,125 @@ export const EXTRASHELF_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.55, 0.3),
 };
 
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** Whether (x, y) is on the card (moved `dx`, `dy` with the board), soft-edged over `m`: 1 on it, 0 clear. */
+function onCardAt(x: number, y: number, dx: number, dy: number, m: number): number {
+  // (the card's face as a parallelogram: its across and down coordinates, 0…1 on it)
+  const ux = CARD_U[0] - CARD_O[0];
+  const uy = CARD_U[1] - CARD_O[1];
+  const vx = CARD_V[0] - CARD_O[0];
+  const vy = CARD_V[1] - CARD_O[1];
+  const det = ux * vy - uy * vx;
+  const px = x - CARD_O[0] - dx;
+  const py = y - CARD_O[1] - dy;
+  const a = (px * vy - py * vx) / det;
+  const b = (ux * py - uy * px) / det;
+  const lu = Math.hypot(ux, uy);
+  const lv = Math.hypot(vx, vy);
+  return sat(Math.min(a * lu, (1 - a) * lu, b * lv, (1 - b) * lv) / m + 1);
+}
+
+/** The ambient (all loop, under the beat): sawdust still settling out of the slot onto the new board, flakes turning
+ *  and glinting as they fall; dust drifting up through the card's light round it; and the card's foil catching it, a
+ *  sheen sweeping across its face and its corner stars winking (riding the board as it jolts). */
+function shelfAmbient(k: CardLive) {
+  const sh = k.sprite('shelf');
+  let dx = 0;
+  let dy = 0;
+  const halo = ambientMotes({
+    box: { x: 184, y: 6, w: 250, h: 200 },
+    n: 44,
+    cross: 1,
+    size: [0.7, 1.5],
+    col: '#cfe6ff',
+    a: 0.9,
+    lit: (x, y) => sat(1 - Math.hypot((x - CC[0]) / 1.25, y - CC[1]) / 150) * (1 - onCardAt(x, y, dx, dy, 6)),
+    calm: k.calm,
+  });
+  // the slot's mouth on the screen (a slit along the dresser's side, the board's top edge where it comes out), where the
+  // sawdust comes from: each flake drifts out of it and settles on the board
+  const s0 = pt(SIDE.x, BOARD.y, BOARD.z0 + 0.06);
+  const s1 = pt(SIDE.x, BOARD.y, BOARD.z1 - 0.06);
+  const flakes = Array.from({ length: k.calm ? 10 : 30 }, (_, i) => {
+    const a = h01(i, 1);
+    return {
+      x0: s0[0] + (s1[0] - s0[0]) * a,
+      y0: s0[1] + (s1[1] - s0[1]) * a - 3,
+      drift: 10 + h01(i, 2) * 22,
+      fall: 4 + h01(i, 4) * 12 + (1 - a) * 6,
+      lift: 3 + h01(i, 3) * 8,
+      c: 1 + Math.floor(h01(i, 5) * 2),
+      ph: h01(i, 6),
+      spin: 3 + Math.floor(h01(i, 7) * 4),
+      warm: h01(i, 8) < 0.7,
+      z: 1.3 + h01(i, 9) * 1.1,
+    };
+  });
+  // the face's corner stars and its gem (across, down: 0…1 on the face)
+  const stars: [number, number, number][] = [
+    [0.08, 0.06, 0],
+    [0.92, 0.06, 0.37],
+    [0.08, 0.94, 0.71],
+    [0.92, 0.94, 0.18],
+    [0.5, 0.01, 0.55],
+  ];
+  const face = (u: number, v: number): [number, number] => [CARD_O[0] + dx + (CARD_U[0] - CARD_O[0]) * u + (CARD_V[0] - CARD_O[0]) * v, CARD_O[1] + dy + (CARD_U[1] - CARD_O[1]) * u + (CARD_V[1] - CARD_O[1]) * v];
+  return {
+    draw(ctx: Ctx, p: number) {
+      dx = sh.x;
+      dy = sh.y;
+      halo.draw?.(ctx, p, -1);
+      // the sawdust: each flake drifts out from the slot and settles towards the board, turning (its glint), born and
+      // gone at nothing
+      ctx.save();
+      for (const f of flakes) {
+        const q = (f.c * p + f.ph) % 1;
+        // (puffed up a little out of the slot, then sinking onto the board)
+        const x = f.x0 + f.drift * Math.sqrt(q);
+        const y = f.y0 - f.lift * Math.sin(Math.PI * Math.min(1, q * 1.6)) + f.fall * q * q;
+        const turn = Math.abs(Math.cos(TAU * f.spin * p + f.ph * 9));
+        const a = Math.sin(Math.PI * q) ** 0.8 * (0.35 + 0.65 * turn);
+        if (a < 0.02) continue;
+        ctx.fillStyle = rgba(f.warm ? '#ffe2b8' : '#c8e2ff', a);
+        ctx.fillRect(x - f.z / 2, y - (f.z * (0.4 + 0.6 * turn)) / 2, f.z, f.z * (0.4 + 0.6 * turn));
+      }
+      ctx.restore();
+      // the foil's sheen: a soft band of light crossing the face once a loop, between the beats (from just after one ends
+      // to just before the next starts; off the face the rest of the loop, and it wraps there)
+      const s = -0.45 + 3.5 * ((p + 0.34) % 1);
+      if (s > -0.45 && s < 1.85) {
+        ctx.save();
+        cardPath(ctx, dx);
+        ctx.clip();
+        ctx.transform(CARD_U[0] - CARD_O[0], CARD_U[1] - CARD_O[1], CARD_V[0] - CARD_O[0], CARD_V[1] - CARD_O[1], CARD_O[0] + dx, CARD_O[1] + dy);
+        // (slanted: a band leaning back across the face)
+        ctx.transform(1, 0, 0.45, 1, 0, 0);
+        const g = ctx.createLinearGradient(s - 0.5 - 0.24, 0, s - 0.5 + 0.24, 0);
+        g.addColorStop(0, 'rgba(200,232,255,0)');
+        g.addColorStop(0.35, 'rgba(210,236,255,0.14)');
+        g.addColorStop(0.5, 'rgba(240,250,255,0.32)');
+        g.addColorStop(0.65, 'rgba(210,236,255,0.14)');
+        g.addColorStop(1, 'rgba(200,232,255,0)');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = g;
+        ctx.fillRect(-1, 0, 3, 1);
+        ctx.restore();
+      }
+      // the stars winking, each twice a loop
+      for (const [u, v, ph] of stars) {
+        const a = Math.max(0, Math.sin(TAU * (2 * p + ph))) ** 5;
+        if (a < 0.02) continue;
+        const [x, y] = face(u, v);
+        twinkle(ctx, x, y, 5 + 4 * a, a, 0, '#e8f6ff');
+      }
+    },
+  };
+}
+
 registerCardScene(
   EXTRASHELF_CARD,
   rareLive({
@@ -1275,6 +1394,7 @@ registerCardScene(
     at: 1.8,
     dur: 1.4,
     sprites: { shelf: 1 },
+    ambient: shelfAmbient,
     setup(k) {
       const sh = k.sprite('shelf');
       return {

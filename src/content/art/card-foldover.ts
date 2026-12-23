@@ -17,9 +17,9 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -760,6 +760,9 @@ function pepperoni(ctx: Ctx): void {
  *  and flat ellipses (the puddle on the ledge), joined smoothly. */
 type Blob = { k: 'b'; x: number; y: number; r: number } | { k: 'c'; x0: number; y0: number; x1: number; y1: number; r0: number; r1: number } | { k: 'e'; x: number; y: number; rx: number; ry: number };
 
+/** The drips over the near lip, down the crust: where along the lip (−1…1) and how long. */
+const DRIPS: [number, number][] = [[-0.7, 18], [-0.46, 34], [-0.24, 22], [0.0, 46], [0.24, 30], [0.5, 40], [0.72, 16]];
+
 const CHEESE: Blob[] = (() => {
   const out: Blob[] = [];
   // a bead of cheese along the slit, thickest at the snap
@@ -770,8 +773,7 @@ const CHEESE: Blob[] = (() => {
     out.push({ k: 'b', x: x + (hash(i, 1) - 0.5) * 5, y: y - 2 - 4 * mid + (hash(i, 2) - 0.5) * 3, r: 4 + 2.5 * (1 - Math.abs(u)) + 5 * mid + hash(i, 3) * 2.5 });
   }
   // the drips over the near lip, down the crust
-  const DR: [number, number][] = [[-0.7, 18], [-0.46, 34], [-0.24, 22], [0.0, 46], [0.24, 30], [0.5, 40], [0.72, 16]];
-  for (const [u, len] of DR) {
+  for (const [u, len] of DRIPS) {
     const [x, y0] = lipAt(u, -1);
     out.push({ k: 'c', x0: x, y0: y0 - 4, x1: x - 1, y1: y0 + len, r0: 4.8, r1: 2.4 });
     out.push({ k: 'b', x: x - 1, y: y0 + len + 2.5, r: 3.8 });
@@ -996,12 +998,96 @@ function flap(ctx: Ctx, o: number): void {
   ctx.restore();
 }
 
+// ——— the ambient: what keeps moving between the snaps (loops never pause) ———
+
+/** A wisp of steam off the molten cheese: pale gold where the cheese's light catches it from below. */
+function wisp(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a: number): void {
+  if (a <= 0.005 || r <= 0) return;
+  const g = ctx.createRadialGradient(x, y + r * 0.4, 0, x, y, r);
+  g.addColorStop(0, rgba('#fff8ea', a));
+  g.addColorStop(0.5, rgba('#e8c8a0', a * 0.55));
+  g.addColorStop(1, rgba('#4a4a5a', 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
+
+/** Steam rising off the cheese along the slit, thickest at the snap: where along it (−0.8…0.8), how often a loop. */
+const STEAM = Array.from({ length: 14 }, (_, i) => ({ u: -0.8 + ((i + hash(i, 301) * 0.7) / 14) * 1.6, c: 1 + (i % 2), ph: hash(i, 302), lean: (hash(i, 303) - 0.5) * 24, r: 6 + hash(i, 304) * 5, sway: 1 + (i % 3) }));
+/** The town's windows beyond the truck (as the backdrop lays them out): lit ones that dim and come back (someone
+ *  moving about, a television), dark ones that light up for a while. */
+const WINDOWS = (() => {
+  const out: { x: number; y: number; lit: boolean; n: number; ph: number }[] = [];
+  for (const [ri, r] of ROOFS.entries()) {
+    for (let wy = 0; r.top + wy * 9 + 9 < 268; wy++) {
+      for (let wx = 0; wx < 3; wx++) {
+        const x = r.x0 + wx * 4.3 + 1.6;
+        if (x + 2.7 > Math.min(CORNER, r.x0 + 13)) continue;
+        // (where two roofs overlap the backdrop paints the first one's windows)
+        if (ROOFS.findIndex((o) => x >= o.x0 && x < o.x0 + 13) !== ri) continue;
+        const lit = hash(wx + r.x0 * 7, wy) > 0.8;
+        const pick = hash(wx * 13 + Math.floor(r.x0), wy * 5 + 7);
+        if (lit ? pick < 0.5 : pick < 0.08) out.push({ x, y: r.top + wy * 9 + 4, lit, n: 1 + Math.floor(pick * 4) % 2, ph: hash(out.length, 305) });
+      }
+    }
+  }
+  return out;
+})();
+
+/** The ambient: steam keeps rising off the molten cheese along the fold, wet light keeps sliding down the drips over
+ *  the lip, the snap's heat throbs, and the town's windows beyond the truck dim and light. The snaps ride on top. */
+function foldAmbient(k: CardLive): RareAmbient {
+  const steam = k.calm ? STEAM.slice(0, 5) : STEAM;
+  const drips = DRIPS.map(([u, len], i) => {
+    const [x, y0] = lipAt(u, -1);
+    return { x, y0, len, c: 1 + (i % 2), ph: hash(i, 306) };
+  });
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      // the windows
+      for (const w of WINDOWS) {
+        const v = 0.5 + 0.5 * Math.sin(TAU * (w.n * p + w.ph));
+        if (w.lit) {
+          ctx.fillStyle = rgba('#0c1428', 0.75 * smooth(0.55, 1, v));
+        } else {
+          ctx.fillStyle = rgba('#e0b070', 0.9 * smooth(0.6, 1, v));
+        }
+        ctx.fillRect(w.x, w.y, 2.7, 5);
+      }
+      // the snap's heat
+      const th = 0.5 + 0.5 * Math.sin(TAU * 3 * p) * (0.7 + 0.3 * Math.sin(TAU * p + 1.3));
+      glowFast(ctx, SN[0], SN[1] - 4, 64, '#ffcc66', 0.08 + 0.22 * th);
+      // wet light sliding down the drips
+      for (const d of drips) {
+        const q = (((p * d.c + d.ph) % 1) + 1) % 1;
+        const y = d.y0 - 2 + q * q * (d.len + 2);
+        const a = Math.sin(Math.PI * q) ** 1.5;
+        glowFast(ctx, d.x - 1.5, y, 7, '#fffaf0', 1 * a);
+        glowFast(ctx, d.x - 1.5, y, 3.5, '#ffffff', 1 * a);
+      }
+      // the steam
+      for (const s of steam) {
+        const q = (((p * s.c + s.ph) % 1) + 1) % 1;
+        const [x0, y0] = slitAt(s.u);
+        const mid = Math.exp(-(s.u * s.u) / 0.1);
+        const x = x0 + s.lean * q + Math.sin(TAU * (s.sway * p + s.ph)) * 5 * q;
+        const y = y0 - 8 - q * (110 + 50 * mid);
+        wisp(ctx, x, y, s.r * (0.7 + 1.6 * q) * (1 + 0.4 * mid), (0.5 + 0.2 * mid) * Math.min(1, q / 0.12) * (1 - q) ** 1.1);
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   FOLDOVER_CARD,
   rareLive({
     loop: 4.5,
     at: 1,
     dur: 2,
+    ambient: foldAmbient,
     setup() {
       return {
         beat() {},

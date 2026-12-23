@@ -14,7 +14,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
+import { beamDust, loopRate } from '../../art/scene/cardLive';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegOn, drawLitFoot, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { softly, surface } from '../../art/scene/paint';
@@ -817,8 +817,19 @@ function shutterImg(): HTMLCanvasElement {
   return c;
 }
 
+/** Baby Toes' own life on the step, live, all loop (none in the still): rocking from heel to toe and back, bouncing a
+ *  little on his toes as he waits for the shutter, his breath; eased down (not out) while he's at the eyepiece, so the
+ *  lean and the jolt ride on it (whole cycles a loop). */
+function babyIdle(t: number, lean: number): { tilt: number; dx: number; lift: number; sy: number } {
+  const a = 1 - 0.5 * lean;
+  const rock = Math.sin(t * w(TAU / 4)) * 0.75 + Math.sin(t * w(TAU / 1.6) + 0.8) * 0.25;
+  const bounce = Math.max(0, Math.sin(t * w(TAU / 1.33) + 0.4)) ** 2;
+  const breath = Math.sin(t * w(TAU / 2));
+  return { tilt: a * rock * 0.035, dx: a * rock * 3, lift: a * (bounce * 2.5 + breath * 1), sy: 1 + a * breath * 0.012 };
+}
+
 /** Baby Toes at t: leaning in, toes to the eyepiece; jolting back in amazement; leaning in again; stepping back. */
-function babyAt(t: number): { tilt: number; dx: number; lift: number; sx: number; sy: number; jolt: boolean } {
+function babyAt(t: number, live = false): { tilt: number; dx: number; lift: number; sx: number; sy: number; jolt: boolean } {
   const lean = sstep(T.lean - 0.4, T.lean + 0.3, t) * (1 - sstep(T.close0 - 0.3, T.close0 + 0.4, t));
   const jk = t - T.jolt;
   const jolt = jk > 0 && jk < 1.3;
@@ -829,12 +840,13 @@ function babyAt(t: number): { tilt: number; dx: number; lift: number; sx: number
   const back = sstep(T.jolt + 0.9, T.back, t);
   // (thrown off the eyepiece at the jolt, a quick ramp, easing back in to look again)
   const leanAmt = lean * (jk > 0 ? lerp(1, lerp(0.2, 1, back), sstep(0, 0.1, jk)) : 1);
+  const id = live ? babyIdle(t, lean) : { tilt: 0, dx: 0, lift: 0, sy: 1 };
   return {
-    tilt: 0.22 * leanAmt + peer - j * 0.38,
-    dx: 14 * leanAmt - j * 26,
-    lift: hop + leanAmt * 6,
+    tilt: 0.22 * leanAmt + peer - j * 0.38 + id.tilt,
+    dx: 14 * leanAmt - j * 26 + id.dx,
+    lift: hop + leanAmt * 6 + id.lift,
     sx: 1 - j * 0.04,
-    sy: 1 + j * 0.06,
+    sy: (1 + j * 0.06) * id.sy,
     jolt: jk > 0 && jk < 1.0,
   };
 }
@@ -959,8 +971,8 @@ function view(ctx: Ctx, P: Parts, t: number): void {
 }
 
 /** Baby Toes on the ladder's top step, his shadow on it; an exclamation over his as he jolts back. */
-function baby(ctx: Ctx, P: Parts, t: number): void {
-  const c = babyAt(t);
+function baby(ctx: Ctx, P: Parts, t: number, live: boolean): void {
+  const c = babyAt(t, live);
   groundShadow(ctx, BABY.x + c.dx + 8, BABY.y + 2, BABY.w * 0.4 * (1 - c.lift / 80), 4, 0.6, '#120a08');
   const img = c.jolt ? P.jolt : P.lean;
   const st = { tilt: c.tilt, lift: c.lift * (220 / BABY.w), sx: c.sx, sy: c.sy };
@@ -970,8 +982,8 @@ function baby(ctx: Ctx, P: Parts, t: number): void {
 }
 
 /** The "!" over his as he jolts back (over the eyepiece's view as it snaps shut). */
-function exclaim(ctx: Ctx, t: number): void {
-  const c = babyAt(t);
+function exclaim(ctx: Ctx, t: number, live: boolean): void {
+  const c = babyAt(t, live);
   const jk = t - T.jolt;
   if (jk > 0.05 && jk < 1.1) {
     const a = Math.min(1, (jk - 0.05) / 0.1) * (1 - sstep(0.8, 1.1, jk));
@@ -1031,17 +1043,73 @@ function shutter(ctx: Ctx, P: Parts, t: number): void {
   ctx.restore();
 }
 
-function sceneFar(ctx: Ctx, t: number): void {
+/** The lamp's light under its shade: a cone from the shade's rim down over the atlas, fading as it goes. */
+const LAMP_CONE = [
+  [LAMP.x - 31, LAMP.y + 13],
+  [LAMP.x + 33, LAMP.y + 13],
+  [LAMP.x + 76, LAMP.y + 92],
+  [LAMP.x - 70, LAMP.y + 98],
+] as const;
+/** Dust hanging in the lamp's light all through the loop, warm, turning slowly (the room's air never stops). */
+const lampDust = beamDust({
+  beams: [{ pts: LAMP_CONE, a: 2.2, fade: [0, LAMP.y + 13, 0, LAMP.y + 100] }],
+  drift: [
+    [0, 1],
+    [1, -1],
+  ],
+  tile: 56,
+  n: 100,
+  col: '#ffe2a8',
+  seed: 13,
+  fadeIn: 0.12,
+  slot: C.slot<HTMLCanvasElement[]>(),
+});
+
+/** Motes turning in the lamp's warm pool on the wall above it and over the desk, each on its own slow loop, catching
+ *  the light as they turn (whole cycles a loop). */
+function lampMotes(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 22; i++) {
+    const ph = hash(i * 5.1) * TAU;
+    const rx = 18 + hash(i * 2.3) * 60;
+    const ry = 10 + hash(i * 4.7) * 40;
+    const cx = LAMP.x - 30 + hash(i * 1.9) * 80;
+    const cy = LAMP.y - 70 + hash(i * 3.7) * 120;
+    const k = (i % 2 ? 1 : -1) * t * w(0.8 + (i % 3) * 0.8) + ph;
+    const x = cx + Math.cos(k) * rx;
+    const y = cy + Math.sin(k * (i % 3 ? 1 : 2)) * ry;
+    // (brightest near the bulb, gone out in the dark)
+    const d = Math.hypot(x - LAMP.x, (y - LAMP.y - 20) * 1.3);
+    const lit = sat(1 - d / 120);
+    const glint = 0.45 + 0.55 * Math.max(0, Math.sin(t * w(2 + (i % 4) * 1.1) + ph * 2)) ** 3;
+    const a = lit * glint;
+    // (none over the lamp's shade: they'd read as specks on its glass)
+    const inShade = Math.abs(x - LAMP.x - 1) < 36 && y > LAMP.y - 14 && y < LAMP.y + 14;
+    if (a < 0.03 || x > W || inShade) continue;
+    ctx.fillStyle = rgba('#fff0c8', 0.85 * a);
+    ctx.beginPath();
+    ctx.arc(x, y, 0.8 + hash(i * 6.3) * 0.9, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function sceneFar(ctx: Ctx, t: number, live = false): void {
   const P = partsAt();
+  if (live) {
+    lampDust(ctx, t / LOOP);
+    lampMotes(ctx, t);
+  }
   twinkles(ctx, t);
   streak(ctx, t);
   shutter(ctx, P, t);
 }
-function sceneNear(ctx: Ctx, t: number): void {
+function sceneNear(ctx: Ctx, t: number, live = false): void {
   const P = partsAt();
-  baby(ctx, P, t);
+  baby(ctx, P, t, live);
   view(ctx, P, t);
-  exclaim(ctx, t);
+  exclaim(ctx, t, live);
 }
 
 /** The still: the Kid in the eyepiece's view, the streak across the slit, Baby Toes' toes to the eyepiece. */
@@ -1091,11 +1159,11 @@ registerCardScene(HEROSUMMIT_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.7));
-      sceneFar(ctx, t);
+      sceneFar(ctx, t, true);
       ctx.restore();
       ctx.save();
       ctx.translate(...k.shift(0.45));
-      sceneNear(ctx, t);
+      sceneNear(ctx, t, true);
       ctx.restore();
     },
   };

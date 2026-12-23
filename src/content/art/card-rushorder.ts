@@ -15,13 +15,16 @@
 // flame and the sparks. The beat (top): the motor kicks: the flame flares long, a spit of sparks, a fresh puff of smoke.
 
 import { type CardSceneSpec } from '../../art/scene/card';
+import { cardCache } from '../../art/scene/cardCache';
+import { fireOver } from '../../art/scene/cardLive';
+import { billows, fireJet } from '../../art/scene/fx';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, camera, cross, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
 import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
 import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -703,11 +706,12 @@ export const RUSHORDER_CARD: CardSceneSpec = {
       id: 'smoke',
       draw: (ctx) => {
         pixels(ctx, SMOKE_BOX, smokePx, 2);
-        sparks(ctx);
         L.bloom(ctx, 0.55, 60);
         glowFast(ctx, NZ[0] + AX[0] * 14, NZ[1] + AX[1] * 14, 34, '#fff0c0', 0.7);
       },
     },
+    // the sparks as the still holds them, over the smoke (live they fly: rushAmbient)
+    { id: 'sparks', motion: 'sprite', stillOnly: true, box: { x: 60, y: 150, w: 360, h: 150 }, draw: (ctx) => sparks(ctx) },
     {
       id: 'rocket',
       motion: 'sprite',
@@ -725,6 +729,144 @@ export const RUSHORDER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.4, 0.4),
 };
 
+// ——— the ambient: the motor roaring all loop ———
+
+const TAU = Math.PI * 2;
+/** The fire's billows: the card's own (counted in its budget, let go with its caches), small. */
+const C = cardCache('rushorder');
+const BILLOWS = { cache: C.map<string, HTMLCanvasElement[]>(), size: 32 };
+/** The exhaust's colours, white-hot at the nozzle to deep red (the still's flame's). */
+const EXHAUST = ['#fffbe8', '#ffe8a0', '#ffb030', '#ff6a18', '#c8320e'];
+/** The guide stick on the card (from the tube down out of the frame): the smoke keeps off it (it's in front). */
+const STICK = [CAM.proj(world(STICK_A[0], STICK_A[1], STICK_A[2])), CAM.proj(world(STICK_B[0], STICK_B[1], STICK_B[2]))];
+/** A soft round puff of smoke (a radial fade, squashed to `sq` tall). */
+function softPuff(ctx: Ctx, x: number, y: number, r: number, sq: number, col: string, a: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, sq);
+  const g = ctx.createRadialGradient(0, -r * 0.2, 0, 0, 0, r);
+  g.addColorStop(0, rgba(col, a));
+  g.addColorStop(0.6, rgba(col, a * 0.75));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): the motor roaring: its exhaust a live jet of fire (fx.ts's fireJet) rolling
+ *  out of the nozzle over the painted flame, the rocket shivering with it; sparks streaming off the flame's tip,
+ *  arcing out and falling as they cool; the smoke under it churning, billows rolling out either way along the lawn,
+ *  their bellies lit by the flame (kept off the stick and the flame, which are in front); a few stars twinkling. */
+function rushAmbient(k: CardLive) {
+  const rk = k.sprite('rocket');
+  const over = fireOver({ x: NZ[0] - 80, y: NZ[1] - 20, w: 160, h: 140 }, { res: 0.6, glow: 0.6 });
+  const NS = k.calm ? 10 : 26;
+  const sparkList = Array.from({ length: NS }, (_, i) => ({ a: (hash(i, 122) - 0.5) * 2.4, v: 60 + hash(i, 123) * 90, c: 1 + Math.floor(hash(i, 124) * 2), ph: hash(i, 121), w: hash(i, 125) }));
+  const NP = k.calm ? 6 : 14;
+  const puffs = Array.from({ length: NP }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    return { side, ph: hash(i, 131), out: 110 + hash(i, 132) * 130, r: 16 + hash(i, 133) * 12, dy: hash(i, 134) * 18 };
+  });
+  const stars = Array.from({ length: k.calm ? 4 : 9 }, (_, i) => {
+    const right = i % 2 === 1;
+    return { x: right ? 400 + hash(i, 141) * 150 : 130 + hash(i, 141) * 40 + (hash(i, 145) > 0.5 ? -110 : 0), y: 10 + hash(i, 142) * 60, c: 1 + Math.floor(hash(i, 143) * 3), ph: hash(i, 144) };
+  }).filter((q) => Math.hypot(q.x - 85, q.y - 58) > 26);
+  // (the stick and the flame on the card, which the smoke keeps off: a band round each)
+  const offFront = (ox: number, oy: number) => {
+    const p = new Path2D();
+    p.rect(-20, -20, W + 40, H + 40);
+    const band = (ax: number, ay: number, bx: number, by: number, w0: number, w1: number) => {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const l = Math.hypot(dx, dy) || 1;
+      const nx = -dy / l;
+      const ny = dx / l;
+      p.moveTo(ax + nx * w0, ay + ny * w0);
+      p.lineTo(bx + nx * w1, by + ny * w1);
+      p.lineTo(bx - nx * w1, by - ny * w1);
+      p.lineTo(ax - nx * w0, ay - ny * w0);
+      p.closePath();
+    };
+    band(STICK[0][0] + ox, STICK[0][1] + oy, STICK[1][0] + ox, STICK[1][1] + oy, 5, 5);
+    band(NZ[0] + ox, NZ[1] + oy, NZ[0] + AX[0] * 66 + ox, NZ[1] + AX[1] * 66 + oy, 16, 10);
+    return p;
+  };
+  return {
+    update(p: number) {
+      // the motor's shiver (on top of the beat's jolt): a quick tremble round and round (the same speed every frame, so it
+      // never lurches a whole pixel in one frame between two still ones), roughened by two slower wobbles
+      rk.x += Math.cos(TAU * 37 * p) * 0.45 + Math.sin(TAU * 23 * p + 1) * 0.15;
+      rk.y += Math.sin(TAU * 37 * p) * 0.4 + Math.sin(TAU * 41 * p + 2) * 0.12;
+    },
+    draw(ctx: Ctx, p: number) {
+      const ox = rk.x;
+      const oy = rk.y;
+      const ax = AX[0];
+      const ay = AX[1];
+      // stars twinkling
+      for (const q of stars) {
+        const a = Math.max(0, Math.sin(TAU * (q.c * p + q.ph))) ** 3;
+        if (a < 0.02) continue;
+        glowFast(ctx, q.x, q.y, 4, '#d8d0ff', 0.5 * a);
+        ctx.fillStyle = rgba('#ffffff', 0.85 * a);
+        ctx.fillRect(q.x - 0.6, q.y - 0.6, 1.2, 1.2);
+      }
+      // the smoke churning: billows rolling out from under the flame either way along the lawn
+      ctx.save();
+      ctx.clip(offFront(ox, oy), 'evenodd');
+      for (const q of puffs) {
+        const f = (p + q.ph) % 1;
+        const a = Math.sin(Math.PI * f) ** 1.2;
+        if (a < 0.01) continue;
+        const v = 1 - (1 - f) ** 1.5;
+        const x = NZ[0] + ax * 70 + q.side * (16 + q.out * v);
+        const y = NZ[1] + ay * 70 + 6 - q.dy * v - 10 * v;
+        const r = q.r * (0.8 + 0.9 * v);
+        // (a shaded lump: its shade side under, its top lit by the dusk and the flame)
+        softPuff(ctx, x, y + r * 0.15, r, 0.7, '#7a6080', 0.4 * a);
+        softPuff(ctx, x - r * 0.1, y - r * 0.2, r * 0.7, 0.6, '#fff2e4', 0.6 * a);
+        // (its belly lit by the flame, less as it rolls away)
+        glowFast(ctx, x, y + r * 0.25, r * 0.9, '#ff9a50', 0.28 * a * fireK(x, y, 150));
+      }
+      ctx.restore();
+      // the exhaust: a jet of fire rolling out of the nozzle, flaring and dying a little with the motor's roar
+      const roar = 0.85 + 0.1 * Math.sin(TAU * 9 * p) + 0.05 * Math.sin(TAU * 17 * p + 1);
+      over(ctx, (g) => {
+        g.translate(ox, oy);
+        fireJet(g, NZ[0] + ax * 4, NZ[1] + ay * 4, Math.atan2(ay, ax), 78 * roar, 15, 26, (5 * p) % 1, { cols: EXHAUST, n: 18, a: 1, stretch: 1.6, seed: 9, billows: BILLOWS });
+      });
+      // sparks streaming off the flame's tip, arcing out and falling as they cool
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const s0 of sparkList) {
+        const t = (s0.ph + s0.c * p) % 1;
+        const fa = sat(t / 0.08) * sat((1 - t) / 0.3);
+        if (fa < 0.01) continue;
+        const c = Math.cos(s0.a);
+        const sn = Math.sin(s0.a);
+        const dx = ax * c - ay * sn;
+        const dy = ax * sn + ay * c;
+        const at = (tt: number): [number, number] => [NZ[0] + ox + ax * 50 + dx * s0.v * tt, NZ[1] + oy + ay * 50 + dy * s0.v * tt + 70 * tt * tt];
+        const [sx, sy] = at(t);
+        const [qx, qy] = at(Math.max(0, t - 0.09));
+        const hot = 1 - t;
+        glowFast(ctx, sx, sy, 4 + hot * 6, '#ffa040', (0.25 + 0.3 * hot) * fa);
+        ctx.strokeStyle = rgba('#ff7a20', 0.85 * fa);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(qx, qy);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+        ctx.fillStyle = rgba(hot > 0.4 ? '#fff6d0' : '#ffc060', fa);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 0.9 + hot * 0.9, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 /** The beat's spit of sparks: their way out from the nozzle (an angle off the flame's) and speed. */
 const SPIT = Array.from({ length: 22 }, (_, i) => ({ a: (hash(i, 31) - 0.5) * 1.8, v: 70 + hash(i, 32) * 90, w: hash(i, 33) }));
 
@@ -735,11 +877,18 @@ registerCardScene(
     at: 2.4,
     dur: 1.6,
     sprites: { rocket: 1 },
+    ambient: rushAmbient,
     setup(k) {
       const rk = k.sprite('rocket');
       let ox = 0;
       let oy = 0;
       return {
+        *prepare() {
+          for (const col of EXHAUST) {
+            billows(col, false, BILLOWS);
+            yield;
+          }
+        },
         beat(u) {
           // the motor stutters (a shiver), then kicks: a jolt up along its heading and a settle back
           const sh = u < 0.2 ? Math.sin(u * 190) * 2 * rise(u, 0.08) * rise(0.2 - u, 0.05) : 0;
@@ -754,13 +903,14 @@ registerCardScene(
           const f = bump(sat((u - 0.12) / 0.88), 0.2);
           const ax = AX[0];
           const ay = AX[1];
-          const nx = NZ[0] + ox;
-          const ny = NZ[1] + oy;
+          // (where the rocket is now: the beat's jolt and the ambient's shiver)
+          const nx = NZ[0] + rk.x;
+          const ny = NZ[1] + rk.y;
           if (f > 0.01) {
             glowFast(ctx, nx, ny - 30, 150 * f + 20, '#ff9a40', 0.2 * f);
             glowFast(ctx, nx + ax * 30, ny + ay * 30, 50 + 60 * f, '#ffb050', 0.45 * f);
             ctx.save();
-            ctx.translate(ox, oy);
+            ctx.translate(rk.x, rk.y);
             flame(ctx, 1 + 0.8 * f, f, 3);
             ctx.restore();
             glowFast(ctx, nx + ax * 12, ny + ay * 12, 30 * f, '#ffffff', 0.9 * f);

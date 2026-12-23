@@ -15,16 +15,18 @@
 // laid into it, a chrome faceplate; the bed a slab with its top and front faces, a gold band and a steel slide plate.
 //
 // Far to near: the shop, the machine, the cloth and its stitches, the needle's blur (still); the needle and the newest
-// pair's two stitches (sprites). Live: the strike's flash and ring, the spool's glint (top).
+// pair's two stitches (sprites). Live: the strike's flash and ring (top); all loop the needle keeps running, its point
+// flaring as it goes in, the spool's glint races round, the thread shivers and dust drifts in the lamp (the ambient:
+// loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type Box, glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, flash, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1179,10 +1181,81 @@ export const FRENZY_CARD: CardSceneSpec = {
 /** The beat (0…1): the needle lifts and strikes, lifts and strikes (at HITS), a stitch of the new pair at each. */
 const HITS = [0.32, 0.72];
 
+/** The loop (s), and the needle's running strokes in it between the beat's two big strikes (3 a second). */
+const LOOP = 4;
+const RUN_N = 12;
+/** The running stroke's lift (card units; the beat's big strikes lift 34). */
+const RUN_LIFT = 8;
+/** How much the running stroke is held back while the beat plays (0 at rest … 1 in the beat's middle), easing in and
+ *  out so the needle never snaps. */
+const held = (u: number): number => (u < 0 ? 0 : rise(u, 0.14) * rise(1 - u, 0.14));
+
+/** The ambient (all loop, under the beat): the machine never rests. The needle keeps running, a quick crank stroke up
+ *  and down into the cloth (it gives way to the beat's two big strikes and comes back after), a little flare at the
+ *  point each time it goes in; the spool's glint races round on its pin (a turn more through the beat, as the machine
+ *  runs hardest); the thread from the spool shivers; lint and dust drift in the lamp's cone. Whole cycles a loop. */
+function frenzyAmbient(k: CardLive): RareAmbient {
+  const nd = k.sprite('needle');
+  const [lx, ly] = LAMP_C;
+  const [nx, ny] = T(NEEDLE[0], NEEDLE[1]);
+  // the cone: from the lamp's mouth down-left onto the cloth round the needle
+  const cone = (x: number, y: number): number => {
+    const t = (y - ly) / (ny - ly);
+    if (t < -0.1 || t > 1.15) return 0;
+    const cx = lx + (nx - lx) * t;
+    const half = 10 + 46 * Math.max(0, t);
+    return Math.max(0, 1 - Math.abs(x - cx) / half) * (0.55 + 0.45 * Math.min(1, Math.max(0, t)));
+  };
+  const motes = ambientMotes({ box: { x: nx - 70, y: ly - 14, w: lx - nx + 110, h: ny - ly + 18 }, n: 34, cross: 1, size: [0.8, 1.8], col: '#ffe0a8', a: 1, lit: cone, calm: k.calm });
+  const [sx0, sy0] = T(SPOOL.x, SPOOL.y);
+  const sr = SPOOL.r * Z;
+  let run = 0;
+  let down = 0;
+  return {
+    update(p, u) {
+      const w = 1 - held(u);
+      // (0 at the bottom, in the cloth: a crank's stroke)
+      const c = 0.5 - 0.5 * Math.cos(TAU * RUN_N * p);
+      run = w;
+      down = w * (1 - c) ** 6;
+      nd.y += -RUN_LIFT * c * w;
+    },
+    draw(ctx, p, u) {
+      motes.draw?.(ctx, p, u);
+      // the point flaring as it goes in
+      if (down > 0.01) {
+        glowFast(ctx, nx, ny, 34, '#ffb040', 0.32 * down);
+        glowFast(ctx, nx, ny, 12, '#fff4d8', 0.5 * down);
+      }
+      // the spool's glint racing round (5 turns a loop, one more through the beat)
+      const a = TAU * (5 * p + (u < 0 ? 0 : u * u * (3 - 2 * u)));
+      const gx = sx0 + Math.cos(a) * sr * 0.8;
+      const gl = Math.max(0, Math.sin(a));
+      glowFast(ctx, gx, sy0, 9, '#fff0c0', 0.75 * gl);
+      // the thread shivering where it runs from the spool to the guide (a bright tremor along it)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rgba('#ffe08a', 0.4 + 0.2 * run);
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        const mx = SPOOL.x - 6 + (244 - SPOOL.x + 6) * t;
+        const my = SPOOL.y + 4 + (93 - SPOOL.y - 4) * t + Math.sin(t * Math.PI) * 1.4 * Math.sin(TAU * RUN_N * p + i * 1.3);
+        const [qx, qy] = T(mx, my);
+        if (i === 0) ctx.moveTo(qx, qy);
+        else ctx.lineTo(qx, qy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   FRENZY_CARD,
   rareLive({
-    loop: 4,
+    loop: LOOP,
     at: 1.2,
     dur: 1.2,
     sprites: { needle: 1, pair0: 1, pair1: 1 },
@@ -1222,12 +1295,9 @@ registerCardScene(
               ctx.stroke();
             }
           }
-          // the spool's glint racing round
-          const a = u * TAU * 3;
-          const [sx, sy] = T(SPOOL.x + Math.cos(a) * SPOOL.r * 0.8, SPOOL.y);
-          glowFast(ctx, sx, sy, 6, '#fff0c0', 0.7 * Math.max(0, Math.sin(a)));
         },
       };
     },
+    ambient: frenzyAmbient,
   }),
 );

@@ -6,26 +6,28 @@
 // the coir mat, its rounded edge and its riser, all in the bell's light, and a puddle on the pavement holding the bell
 // upside down. On the door, in the street lamp's cool pool, a foot's shadow is coming down, toes spread just above the
 // sill, and on the mat right under its toes the foot's landing spot glows. Every few seconds the bell rings: the button
-// flares, rings of light pulse out of it, the spot flares and the shadow comes down closer.
+// flares, rings of light pulse out of it, the spot flares and the shadow comes down closer. And all the while it
+// rains (the ambient: loops never pause).
 //
 // Lit with the kit's lighting pass (keyLight): the button is the one light, warm amber; the doorstep falls away into a
 // navy night, every form near the bell rimmed amber, the street's blue the fill (and the light the shadow is cast in).
 //
 // Far to near: the brick, the door with its glowing gaps, the night past the pier, the bell, the step, the mat and the
 // pavement (still); the foot's shadow on the door (a sprite). Live: the bell's flare and its rings, the spot's flare
-// (top).
+// (top); under them, all loop, the rain: streaks lit amber by the bell and blue by the street lamp, splashing on the
+// step and the pavement and ringing the puddle (rainAmbient).
 
 import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowFast, lightPool, solid } from '../../art/scene/kit';
 import { drawLitFoot, litFoot } from '../../art/scene/litFoot';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, rise } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { polish, twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -484,6 +486,16 @@ function step(ctx: Ctx, r: R): void {
   pavement(ctx, r);
 }
 
+/** The puddle on the pavement under the bell (its outline). */
+const pud = (p: P) => {
+  p.moveTo(250, KERB + 12);
+  p.bezierCurveTo(330, KERB + 4, 470, KERB + 6, 540, KERB + 12);
+  p.bezierCurveTo(574, KERB + 22, 560, H - 2, 500, H + 2);
+  p.lineTo(236, H + 2);
+  p.bezierCurveTo(200, H - 6, 214, KERB + 18, 250, KERB + 12);
+  p.closePath();
+};
+
 /** The wet pavement in front of the step, right under us: dark flags shining with the night's rain, a puddle holding
  *  the bell's glow, the hall's light and the lamp's pool upside down. */
 function pavement(ctx: Ctx, r: R): void {
@@ -519,14 +531,6 @@ function pavement(ctx: Ctx, r: R): void {
   ctx.fillStyle = sg;
   ctx.fillRect(box.x, KERB, box.w, 9);
   // the puddle: a dark mirror, the lights upside down in it, broken by a ripple or two
-  const pud = (p: P) => {
-    p.moveTo(250, KERB + 12);
-    p.bezierCurveTo(330, KERB + 4, 470, KERB + 6, 540, KERB + 12);
-    p.bezierCurveTo(574, KERB + 22, 560, H - 2, 500, H + 2);
-    p.lineTo(236, H + 2);
-    p.bezierCurveTo(200, H - 6, 214, KERB + 18, 250, KERB + 12);
-    p.closePath();
-  };
   ctx.beginPath();
   pud(ctx);
   ctx.fillStyle = '#060814';
@@ -795,6 +799,142 @@ export const DOORBELL_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+// ——— live: the rain (the ambient) ———
+
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand: the same every loop). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** The rain's light where it is: the bell's amber near it (and the spot's on the mat), the street lamp's blue over the
+ *  door, and a little of the lamp's blue everywhere (it's behind us: the rain between us and the door catches it).
+ *  [amber, blue]. */
+function rainLight(x: number, y: number): [number, number] {
+  const da = Math.hypot(x - BTN.x, (y - BTN.y) * 0.9);
+  const amber = Math.exp(-((da / 150) ** 2)) + 0.35 * Math.exp(-(((x - SPOT.x) / 110) ** 2) - ((y - SILL - 20) / 40) ** 2);
+  const blue = 0.45 + 0.55 * Math.exp(-(((x - SH.x) / 120) ** 2) - ((y - 90) / 170) ** 2);
+  return [amber, blue];
+}
+
+/** A drop's streak or splash colour from its light (amber #ffc070 … the street's blue #a4bcff), or null if it's too
+ *  faint to draw. */
+function rainCol(x: number, y: number, a: number): string | null {
+  const [am, bl] = rainLight(x, y);
+  const w = am / (am + bl);
+  const al = a * Math.min(1, am + bl);
+  if (al < 0.01) return null;
+  return `rgba(${Math.round(164 + 91 * w)},${Math.round(188 + 4 * w)},${Math.round(255 - 143 * w)},${al.toFixed(3)})`;
+}
+
+/** Where a drop lands, by its depth z (0 far … 1 near): the far ones on the step's top in front of the door, the middle
+ *  ones on the pavement, the near ones past the card's foot. */
+const landY = (z: number, j: number): number => (z < 0.3 ? SILL + 8 + j * (EDGE - SILL - 12) : z < 0.75 ? KERB + 6 + j * (H - KERB - 8) : H + 40);
+/** The rain's slant (x per y: a breath of wind from the right). */
+const SLANT = -0.09;
+
+/** The ambient: rain coming down past the porch all loop, a function of the loop's phase p: each drop falls the card a
+ *  whole number of times a loop (it comes round off the card's top), a streak as long as its speed, the nearer drops
+ *  longer, faster and wider; lit amber by the bell near it and blue by the street lamp over the door; the far ones
+ *  splash on the step, the middle ones on the pavement, and drops ring the puddle under the bell, each ripple a whole
+ *  number of times a loop. */
+function rainAmbient(k: CardLive): RareAmbient {
+  const n = k.calm ? 34 : 104;
+  const drops = Array.from({ length: n }, (_, i) => {
+    const z = h01(i, 1);
+    const gy = landY(z, h01(i, 2));
+    const len = 7 + z * 14;
+    return {
+      x0: -20 + h01(i, 3) * (W + 40),
+      f0: h01(i, 7),
+      c: 9 + Math.round(z * 4) + (h01(i, 5) < 0.5 ? 0 : 1),
+      z,
+      gy,
+      len,
+      // (from above the card's top to its landing, and its own length on: its tail comes down too)
+      d: gy + 30 + len,
+      w: 0.7 + z * 0.8,
+      a: 0.32 + z * 0.3 + h01(i, 6) * 0.12,
+    };
+  });
+  /** The puddle's ripples: where, how wide they spread, how many times a loop. */
+  const rings = Array.from({ length: k.calm ? 4 : 9 }, (_, i) => ({
+    x: 262 + h01(i, 11) * 270,
+    y: KERB + 14 + h01(i, 12) * 22,
+    r: 10 + h01(i, 13) * 14,
+    c: 3 + Math.floor(h01(i, 14) * 3),
+    f0: h01(i, 15),
+  }));
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const d of drops) {
+        const f = (d.f0 + d.c * p) % 1;
+        const head = -30 + f * d.d;
+        const y1 = Math.min(head, d.gy);
+        const y0 = head - d.len;
+        if (y0 < d.gy) {
+          // (its tail running into the ground fades it, so it never ends as a dot that winks out; thinner over the
+          // foot's shadow, so its toes stay crisp)
+          const x1 = d.x0 + y1 * SLANT;
+          const over = y1 < SILL ? Math.exp(-(((x1 - SH.x) / 80) ** 2)) : 0;
+          const col = rainCol(x1, y1, d.a * Math.min(1, (y1 - y0) / 4) * (1 - 0.35 * over));
+          if (col) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = d.w;
+            ctx.beginPath();
+            ctx.moveTo(d.x0 + y0 * SLANT, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+        }
+        // its splash where it lands (in view): a little flat ring of spray flicked out round it, gone by the time its
+        // tail is down
+        const s = (head - d.gy) / d.len;
+        if (s > 0 && s < 1 && d.gy < H) {
+          const x = d.x0 + d.gy * SLANT;
+          const col = rainCol(x, d.gy - 2, 0.95 * Math.min(1, s * 5) * (1 - s));
+          if (!col) continue;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 0.9;
+          const rr = (1 + 3.5 * s) * (0.7 + d.z);
+          ctx.beginPath();
+          ctx.ellipse(x, d.gy - 0.6, rr, rr * 0.3, 0, Math.PI + 0.3, TAU - 0.3);
+          ctx.stroke();
+        }
+      }
+      // the puddle's ripples: rings stretched flat, spreading and fading, lit on their near side
+      ctx.beginPath();
+      pud(ctx);
+      ctx.clip();
+      for (const r of rings) {
+        const f = (r.f0 + r.c * p) % 1;
+        if (f > 0.7) continue;
+        const v = f / 0.7;
+        const rx = 1.5 + r.r * v;
+        const a = (1 - v) ** 1.4 * Math.min(1, v * 12);
+        const col = rainCol(r.x, r.y - 30, 0.9 * a);
+        if (!col) continue;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, rx, rx * 0.17, 0, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+        if (v > 0.25) {
+          const ix = rx * 0.55;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.ellipse(r.x, r.y, ix, ix * 0.17, 0, 0.2, Math.PI - 0.2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.6;
 
@@ -845,6 +985,6 @@ registerCardScene(
         },
       };
     },
+    ambient: rainAmbient,
   }),
 );
-

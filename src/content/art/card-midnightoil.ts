@@ -714,8 +714,16 @@ function peelAndFace(ctx: Ctx, P: Parts, t: number): void {
 function flame(ctx: Ctx, t: number): void {
   const flick = 0.85 + Math.sin(t * w(TAU * 5)) * 0.08 + Math.sin(t * w(TAU * 9) + 1) * 0.05;
   // it gathers as the rub ends, then flares with the puff
-  const gather = t > RUB1 - 0.7 && t < PUFF ? ease(sat((t - (RUB1 - 0.7)) / (PUFF - RUB1 + 0.7))) * 0.9 : 0;
-  const flare = gather + (t >= PUFF && t < PUFF + 0.6 ? Math.sin(((t - PUFF) / 0.6) * Math.PI) : 0);
+  // (and after the puff it dies back into the flare over 0.45 s, the spark guttering, rather than out in one frame)
+  const gather =
+    t > RUB1 - 0.7 && t < PUFF
+      ? ease(sat((t - (RUB1 - 0.7)) / (PUFF - RUB1 + 0.7))) * 0.9
+      : t >= PUFF && t < PUFF + 0.45
+        ? 0.9 * (1 - ease(sat((t - PUFF) / 0.45)))
+        : 0;
+  // (the puff's flare rising out of the dying gather: no dip between them, its peak as before)
+  const puff = t >= PUFF && t < PUFF + 0.6 ? Math.sin(((t - PUFF) / 0.6) * Math.PI) : 0;
+  const flare = puff + (1 - puff) * gather;
   const k = flick + flare * 0.6;
   glowFast(ctx, SPOUT.x, SPOUT.y - 6, 70 * k, '#ff9a40', 0.32 * k);
   if (gather > 0) {

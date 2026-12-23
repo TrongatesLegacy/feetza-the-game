@@ -689,8 +689,20 @@ function bursts(ctx: Ctx, t: number): void {
   }
 }
 
+/** A spotlight's drift at t (whole cycles of the loop): how far its aim wanders across and down, its pool's swell. */
+function drift(t: number, i: number): [number, number, number] {
+  const q = t / LOOP;
+  return [
+    9 * Math.sin(TAU * (3 * q + i * 0.37)) + 4 * Math.sin(TAU * (7 * q + i * 0.61)) + 2.5 * Math.sin(TAU * (13 * q + i * 0.43)),
+    6 * Math.sin(TAU * (2 * q + i * 0.53 + 0.2)) + 3 * Math.sin(TAU * (5 * q + i * 0.29)),
+    0.18 * Math.sin(TAU * (4 * q + i * 0.5)),
+  ];
+}
+
 /** The two spotlights: beams from the top corners, sweeping during the drumroll, finding the cannon, then following him
- *  up and over into the nets; dimmed in the blackout. */
+ *  up and over into the nets; dimmed in the blackout. Held by hand up in the rig, never quite still: each drifts a
+ *  little round where it points and its pool breathes (whole cycles of the loop), so the cannon's light lives as it
+ *  waits through the lights coming up and the wrap. */
 function beams(ctx: Ctx, t: number): void {
   const lights = 1 - sstep(T.dark0, T.dark1, t) * (1 - sstep(T.up0, T.up1, t));
   if (lights < 0.02) return;
@@ -711,15 +723,21 @@ function beams(ctx: Ctx, t: number): void {
   for (let i = 0; i < 2; i++) {
     const src = i ? { x: W + 40, y: -30 } : { x: -40, y: -20 };
     const p = sweep(i);
+    // (each drift taken from where it was at the still's moment, so the still is as it was)
+    const [ox, oy, br] = drift(t, i);
+    const [sx0, sy0, sb0] = drift(STILL_T, i);
+    p.x += ox - sx0;
+    p.y += oy - sy0;
+    const breathe = 1 + br - sb0;
     const dx = p.x - src.x;
     const dy = p.y - src.y;
     const len = Math.hypot(dx, dy);
     const nx = -dy / len;
     const ny = dx / len;
-    const wEnd = 32;
+    const wEnd = 32 * (1 + 0.06 * (Math.sin(TAU * ((3 * t) / LOOP + i * 0.21)) - Math.sin(TAU * ((3 * STILL_T) / LOOP + i * 0.21))));
     const g = ctx.createLinearGradient(src.x, src.y, p.x, p.y);
     g.addColorStop(0, rgba('#fff8e8', 0.04 * lights));
-    g.addColorStop(1, rgba('#fff8e8', 0.22 * lights));
+    g.addColorStop(1, rgba('#fff8e8', 0.22 * lights * breathe));
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = g;
@@ -731,7 +749,7 @@ function beams(ctx: Ctx, t: number): void {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    glowFast(ctx, p.x, p.y + 30, 50, '#fff4dc', 0.06 * lights);
+    glowFast(ctx, p.x, p.y + 30, 50, '#fff4dc', 0.06 * lights * breathe);
   }
 }
 
@@ -749,21 +767,50 @@ const BULBS = Array.from({ length: 12 }, (_, i) => {
   return { x: 20 + rr() * 520, y: EAVE + 24 + rr() * 120, ph: rr() };
 });
 
-/** The crowd's flashes going off as he flies and as they bow, and dust drifting in the beams (seamless). */
+/** Flashes going off across the stands in the blackout: where (the upper stands, clear of the cannon and the nets: they're
+ *  drawn over the blackout), and when. */
+const DARK_FLASH: [number, number, number][] = [
+  [70, EAVE + 22, 6.5],
+  [540, EAVE + 32, 6.6],
+  [292, EAVE + 18, 6.69],
+  [128, EAVE + 42, 6.77],
+  [524, EAVE + 50, 6.85],
+  [294, EAVE + 46, 6.93],
+  [36, EAVE + 40, 7.01],
+];
+
+/** The crowd's flashes going off as he flies and as they bow, and in the blackout (cameras in the dark), and dust
+ *  drifting in the beams, bobbing in place (seamless). */
 function crowdLife(ctx: Ctx, t: number): void {
-  const hot = sstep(T.bang, T.bang + 0.3, t) * (1 - sstep(T.bow1, T.dark0, t));
+  const dark = sstep(T.dark0, T.dark1, t) * (1 - sstep(T.up0, T.up1, t));
+  const hot = Math.max(sstep(T.bang, T.bang + 0.3, t) * (1 - sstep(T.bow1, T.dark0, t)), 0.8 * dark);
   for (const [i, { x, y, ph }] of BULBS.entries()) {
     const k = ((t / LOOP) * (2 + (i % 3)) + ph) % 1;
     const pop = Math.exp(-k * 16) * (0.25 + 0.75 * hot);
     if (pop > 0.05) glowFast(ctx, x, y, 14, '#ffffff', 0.8 * pop);
   }
+
   const lights = 1 - sstep(T.dark0, T.dark1, t) * (1 - sstep(T.up0, T.up1, t));
   ctx.fillStyle = rgba('#fff4dc', 0.5 * lights);
   for (let i = 0; i < 30; i++) {
     const ph = ((t / LOOP) * (1 + (i % 2)) + i * 0.137) % 1;
     const x = 100 + ((i * 0.618) % 1) * 360 + Math.sin(ph * TAU + i) * 8;
-    const y = 40 + ((i * 0.37 + ph * 0.2) % 1) * 300;
+    // (bobbing round where the still has it: a wrap of its phase never moves it)
+    const phS = ((STILL_T / LOOP) * (1 + (i % 2)) + i * 0.137) % 1;
+    const y = 40 + ((i * 0.37 + phS * 0.2) % 1) * 300 + 10 * (Math.sin(ph * TAU + i * 1.3) - Math.sin(phS * TAU + i * 1.3));
     ctx.fillRect(x, y, 1.2, 1.2);
+  }
+}
+
+/** A ripple of flashes across the stands as the lights go, one after another through the dark (over the blackout: a
+ *  camera's flash is the brightest thing there): a hot core in a soft halo, dying away. */
+function darkFlashes(ctx: Ctx, t: number): void {
+  for (const [x, y, t0] of DARK_FLASH) {
+    const u = t - t0;
+    if (u <= 0 || u >= 0.5) continue;
+    const e = Math.exp(-u * 9);
+    glowFast(ctx, x, y, 18, '#ffffff', 0.6 * e);
+    glowFast(ctx, x, y, 5, '#ffffff', 0.9 * e);
   }
 }
 
@@ -775,6 +822,7 @@ function scene(ctx: Ctx, t: number): void {
   tony(ctx, t);
   bursts(ctx, t);
   blackout(ctx, t);
+  darkFlashes(ctx, t);
 }
 
 /** The still: the split at the top of the arc, both Tonys flying for their nets. */

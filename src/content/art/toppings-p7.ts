@@ -787,10 +787,10 @@ registerTopping('jormCoil', {
     const R = PIZZA_R * 0.66;
     const head = -Math.PI / 2;
     const pts: Pt[] = [];
-    // from just behind the head, round the pie, to the tail tip in its mouth
+    // from under the back of the head (the neck runs on into the skull), round the pie, to the tail tip in its mouth
     for (let i = 0; i <= 90; i++) {
       const u = i / 90;
-      const t = head + 0.32 + u * (TAU - 0.4);
+      const t = head + 0.07 + u * (TAU - 0.15);
       const r = R + Math.sin(u * TAU * 3) * 6;
       pts.push([C + Math.cos(t) * r, C + Math.sin(t) * r * 0.98]);
     }
@@ -837,23 +837,42 @@ registerTopping('jormCoil', {
     const hx = C + Math.cos(head) * R;
     const hy = C + Math.sin(head) * R;
     ctx.save();
+    // (mirrored, not turned round: its snout points back along the coil at the tail, the eye on top, the jaws below,
+    // the back of the skull towards the neck, which runs on under it)
     ctx.translate(hx + 4, hy);
-    ctx.rotate(Math.PI * 0.95);
-    ctx.scale(1.35, 1.35);
-    ctx.beginPath();
-    ctx.moveTo(-14, -12);
-    ctx.quadraticCurveTo(10, -16, 24, -4);
-    ctx.quadraticCurveTo(28, 0, 24, 4);
-    ctx.quadraticCurveTo(10, 16, -14, 12);
+    ctx.rotate(-Math.PI * 0.05);
+    ctx.scale(-1.35, 1.35);
+    const headPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-14, -12);
+      ctx.quadraticCurveTo(10, -16, 24, -4);
+      ctx.quadraticCurveTo(28, 0, 24, 4);
+      ctx.quadraticCurveTo(10, 16, -14, 12);
+    };
+    headPath();
     ctx.quadraticCurveTo(-20, 0, -14, -12);
     ctx.closePath();
-    drop(ctx, 0.45, 2, 3);
     const hg = ctx.createLinearGradient(0, -16, 0, 16);
     hg.addColorStop(0, '#5fae86');
     hg.addColorStop(0.5, '#3f8a6a');
     hg.addColorStop(1, '#1e5a40');
     ctx.fillStyle = hg;
-    ctx.fill();
+    // solid to the back of the skull, then fading into the neck under it, so the two read as one form (no cut edge,
+    // no shadow of the head laid on its own neck)
+    ctx.save();
+    ctx.clip();
+    // nested layers, each from its own x to the snout, so the cover builds up smoothly with no seams between strips
+    let cover = 0;
+    for (let i = 1; i <= 16; i++) {
+      const f = i / 16;
+      const want = f * f * (3 - 2 * f);
+      ctx.globalAlpha = (want - cover) / (1 - cover);
+      cover = want;
+      ctx.fillRect(-20 + (i - 1), -20, 50 - (i - 1), 40);
+    }
+    ctx.restore();
+    // inked round the snout and jaws only: the back of the skull flows into the neck, no line across the join
+    headPath();
     ctx.strokeStyle = rgba('#0e2a1e', 0.7);
     ctx.lineWidth = 1.1;
     ctx.stroke();

@@ -9,7 +9,9 @@
 //
 // Far to near: the doorway, the steps, the vault, the barrels and the feet (painted once, the feet lit by the bulb:
 // a lit side, a hard terminator, the doorway's cool rim, contact shadows on the treads); the bulb (a sprite that
-// squashes as it fires); the chain as it stands (a sprite of light). Live: the beat (the flare, the live chain).
+// squashes as it fires); the chain as it stands (a sprite of light). Live: the beat (the flare, the live chain); and
+// all loop (the ambient) the chain crackling, the bulb swaying a hair on its cord and flickering, dust drifting down
+// through its light.
 
 import { CARD_LINE, type CardSceneSpec, cardVignette } from '../../art/scene/card';
 import { type R, glowAt, glowFast, groundShadow, lightPool, rim, solid, within } from '../../art/scene/kit';
@@ -17,10 +19,10 @@ import { keyLight } from '../../art/scene/keyLight';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
 import { bolt, sparks, strike } from '../../art/scene/fx';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise, spring, squash } from '../../art/scene/rare';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -636,6 +638,115 @@ const lcg = (seed: number): R => {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 };
 
+// ——— live: the arc never rests (the ambient) ———
+
+const TAU = Math.PI * 2;
+const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smooth = (a: number, b: number, x: number): number => {
+  const t = sat((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** The bulb's flicker at the loop's phase p (about −1…1): a garlic filament's buzz, quick waves over a slow one. */
+const buzzAt = (p: number): number => 0.45 * Math.sin(TAU * 3 * p) + 0.3 * Math.sin(TAU * (11 * p + 0.2)) + 0.25 * Math.sin(TAU * (23 * p + 0.6));
+/** The bulb's sway on its cord (radians), once a loop. */
+const swayAt = (p: number): number => 0.009 * Math.sin(TAU * p) + 0.003 * Math.sin(TAU * (3 * p + 0.3));
+
+/** How clear of what stands in front of the cellar's dust a point is: the bulb, the barrels' ends, Patty's leg and foot
+ *  (the dust only drifts in the bulb's light left of the stair). */
+function dustClear(x: number, y: number): number {
+  const bulb = Math.hypot((x - BULB.x) / 54, (y - BULB.y - 4) / 46) - 1;
+  const neck = Math.max(Math.abs(x - BULB.x) - 18, -y, y - BULB.y + 20);
+  let c = smooth(0, 0.12, bulb) * smooth(0, 4, neck);
+  for (const [bx, by, br] of [[48, 262, 40], [130, 266, 38], [88, 196, 38]] as const) c *= smooth(br + 1, br + 6, Math.hypot(x - bx, y - by));
+  return c * smooth(238, 214, x);
+}
+
+/** The ambient (all loop, under the beat): the chain crackling (its light flickering, a thin live arc flicking along it
+ *  in new shapes, ten a second), the bulb buzzing (its glow and its light on the cellar flickering) and swaying
+ *  a hair on its cord, and dust drifting down through its light. A function of the loop's phase p only, so the loop
+ *  is seamless. */
+function zapAmbient(k: CardLive): RareAmbient {
+  const bulbS = k.sprite('bulb');
+  const chainS = k.sprite('chain');
+  const NM = k.calm ? 16 : 50;
+  const motes = Array.from({ length: NM }, (_, i) => ({
+    x: 12 + h01(i, 1) * 220,
+    f0: h01(i, 2),
+    c: 1,
+    sway: 1 + Math.floor(h01(i, 3) * 2),
+    amp: 4 + h01(i, 4) * 8,
+    glint: 2 + Math.floor(h01(i, 5) * 3),
+    ph: h01(i, 6) * TAU,
+    r: 1 + h01(i, 7) * 1.2,
+  }));
+  const [ax, ay] = inAt(NEAR);
+  const [bx, by] = outAt(NEAR);
+  const [cx, cy] = inAt(FAR);
+  /** The crackle's reshapes a loop. */
+  const SNAPS = 25;
+  return {
+    update(p) {
+      bulbS.rotation = swayAt(p);
+      // (the beat sets the chain's alpha, or the rest puts it back at 1, every frame: the crackle scales it)
+      chainS.alpha *= 0.86 + 0.14 * buzzAt(p + 0.13);
+    },
+    draw(ctx, p, u) {
+      const b = buzzAt(p);
+      // the bulb's light on the cellar, swelling and sinking with its buzz (scaled, so the dark stays dark)
+      ctx.save();
+      const g = ctx.createRadialGradient(BULB.x, BULB.y, 0, BULB.x, BULB.y, 280);
+      const col = b > 0 ? '#4a2c0c' : '#8a7a80';
+      const a = Math.min(1, Math.abs(b) * 0.16);
+      g.addColorStop(0, rgba(col, a));
+      g.addColorStop(0.5, rgba(col, a * 0.6));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.globalCompositeOperation = b > 0 ? 'color-dodge' : 'multiply';
+      ctx.fillStyle = g;
+      ctx.fillRect(BULB.x - 280, BULB.y - 280, 560, 560);
+      ctx.restore();
+      if (b > 0) glowFast(ctx, BULB.x, BULB.y + 6, 50, '#ffd890', 0.2 * b);
+      // the dust
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const m of motes) {
+        const f = (m.f0 + m.c * p) % 1;
+        const y = 8 + f * 220;
+        const x = m.x + Math.sin(TAU * m.sway * p + m.ph) * m.amp;
+        const d = Math.hypot(x - BULB.x, y - BULB.y);
+        const lit = smooth(230, 60, d) * (1 + 0.15 * b);
+        const al = lit * dustClear(x, y) * Math.sin(Math.PI * f) * (0.5 + 0.5 * Math.sin(TAU * m.glint * p + m.ph) ** 2);
+        if (al < 0.02) continue;
+        ctx.fillStyle = rgba('#ffe4b0', al);
+        ctx.beginPath();
+        ctx.arc(x, y, m.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      // the crackle: thin live arcs along the chain, two at a time, each a new shape that flicks up and dies (the same
+      // shapes every loop: none pops, so the loop point is seamless too), quieter in the flare, where the beat draws
+      // its own
+      const env = u < 0 ? 1 : 1 - bump(u, 0.3);
+      for (const off of [0, 0.5]) {
+        const q = p * SNAPS + off;
+        const fr = q - Math.floor(q);
+        const al = env * Math.sin(Math.PI * fr) * (0.32 + 0.22 * (0.5 + 0.5 * buzzAt(p + 0.31)));
+        if (al < 0.02) continue;
+        const rr = lcg(101 + (Math.floor(q) % SNAPS) * 13 + off * 7);
+        ctx.save();
+        ctx.globalAlpha = al;
+        bolt(ctx, rr, BULB.x + BULB.r * 0.55, BULB.y + BULB.r * 0.62, ax, ay, { w: 2.2, forks: 1, col: ARC, amp: 16, glow: 0.5, live: true });
+        bolt(ctx, rr, bx, by, cx, cy, { w: 1.8, forks: 1, col: ARC, amp: 12, glow: 0.5, live: true });
+        ctx.restore();
+      }
+    },
+  };
+}
+
 registerCardScene(
   ZAP_CARD,
   rareLive({
@@ -690,5 +801,6 @@ registerCardScene(
         },
       };
     },
+    ambient: zapAmbient,
   }),
 );

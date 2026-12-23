@@ -707,10 +707,13 @@ function tonyAt(t: number): { s: { tilt: number; sx: number; sy: number; lift: n
 
 /** The crate's top (where Tony lands). */
 const CRATE_TOP = CRATE.y - CRATE.h;
+/** Where Tony's sole is: on the crate, on the ground where it stood after the blast, and lifted back up onto the fresh
+ *  one as it comes in under the dust (over its fade, not in a frame). */
+const tonyY = (t: number) => (t < BOOM ? CRATE_TOP : t < RESET ? CRATE.y : lerp(CRATE.y, CRATE_TOP, ease(sat((t - RESET) / 0.3))));
 /** Tony's leg, behind the plume (his foot sits in front of it). */
 function tonyLeg(ctx: Ctx, P: Parts, t: number): void {
   const { s, down } = tonyAt(t);
-  const y = t < BOOM || t >= RESET ? CRATE_TOP : CRATE.y;
+  const y = tonyY(t);
   ctx.globalAlpha = 0.6 * (1 - sat(s.lift / 200));
   ctx.drawImage(P.shadow, CRATE.x - TONY.w * 0.55, y - 7, TONY.w * 1.1, 14);
   ctx.globalAlpha = 1;
@@ -725,8 +728,7 @@ function tony(ctx: Ctx, P: Parts, t: number): void {
   const { s, down } = tonyAt(t);
   const f = down ? P.tonySquash : P.tony;
   const soot = t >= BOOM && t < BACK0 + 0.6 ? (t < BACK0 ? sat((t - BOOM) / 0.1) : 1 - (t - BACK0) / 0.6) : 0;
-  const crateOn = t < BOOM || t >= RESET;
-  const y = crateOn ? CRATE_TOP : CRATE.y;
+  const y = tonyY(t);
   drawLitFoot(ctx, f, s, CRATE.x, y, TONY.w);
   if (soot > 0) {
     ctx.save();
@@ -770,9 +772,11 @@ function shack(ctx: Ctx, P: Parts, t: number): void {
   if (t >= BOOM && t < RESET) {
     // where it stood: its charred floor and the stumps of its posts, still burning
     const u = t - BOOM;
-    ctx.globalAlpha = 0.75;
+    // (cleared away under the dust before the shack stands again: faded, not gone in a frame)
+    const gone = 1 - sat((t - (RESET - 0.4)) / 0.4);
+    ctx.globalAlpha = 0.75 * gone;
     ctx.drawImage(P.shadow, SHACK.x - SHACK.w * 0.6, SHACK.y - 9, SHACK.w * 1.2, 16);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = gone;
     for (let i = 0; i < 4; i++) {
       const x = SHACK.x - SHACK.w * 0.42 + i * SHACK.w * 0.28;
       const h = 6 + hash(i + 90) * 16;
@@ -792,6 +796,7 @@ function shack(ctx: Ctx, P: Parts, t: number): void {
       const fl = 0.5 + 0.5 * Math.sin(t * w(TAU * 5) + i * 1.7);
       glowFast(ctx, x + Math.sin(lean) * h, SHACK.y - 2 - h, 4 + fl * 2, '#ff8a30', 0.35 * (1 - sat((u - 2.2) / 0.8)));
     }
+    ctx.globalAlpha = 1;
     return;
   }
   ctx.globalAlpha = t >= RESET ? sat((t - RESET) / 0.4) : 1;
@@ -881,7 +886,11 @@ function sideAt(t: number, i: number): { x: number; s: { tilt: number; sx: numbe
   }
   const k = ease((t - BACK0) / (BACK1 - BACK0));
   const step = Math.abs(Math.sin(k * Math.PI * 3)) * 16;
-  return { x: S.x + S.dir * push * (1 - k), s: { tilt: sway, sx: 1, sy: 1, lift: step }, hit: false };
+  // (out of the skid's lean and squash as they set off, from where it left them, not straight to standing)
+  const u0 = BACK0 - BOOM;
+  const k0 = 1 - Math.exp(-u0 * 5);
+  const tilt0 = S.dir * 0.42 * k0 * Math.exp(-Math.max(0, u0 - 0.6) * 1.5);
+  return { x: S.x + S.dir * push * (1 - k), s: { tilt: lerp(tilt0, sway, k), sx: lerp(1 + 0.05 * k0, 1, k), sy: lerp(1 - 0.06 * k0, 1, k), lift: step }, hit: false };
 }
 
 function sides(ctx: Ctx, P: Parts, t: number): void {

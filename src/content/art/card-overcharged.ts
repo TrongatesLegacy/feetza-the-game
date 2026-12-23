@@ -14,16 +14,18 @@
 //
 // Far to near: the traced world (still), the arcs' light on the board (still); the feed's spit and the three hops (four
 // sprites of light), the leap (a sprite of light), the fifth fuse's bloom (a sprite of light). Live: the beat's
-// crackle, flashes and flying sparks (top).
+// crackle, flashes and flying sparks (top); and all loop (the ambient) the arcs crackling (their light flickering,
+// thin live strands flicking along them in new shapes), current pulsing down the filaments, the fifth's cap still
+// spitting molten sparks.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1193,6 +1195,108 @@ const LEAP_AT = 0.48;
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 2;
 
+// ——— live: the current never stops (the ambient) ———
+
+/** An arc's crackle (about −1…1) at the loop's phase p: quick whole-cycle waves, each arc its own. */
+const crackle = (p: number, i: number): number => 0.4 * Math.sin(TAU * (13 * p + hash(i, 61))) + 0.35 * Math.sin(TAU * (29 * p + hash(i, 62))) + 0.25 * Math.sin(TAU * (47 * p + hash(i, 63)));
+/** A fuse's filament's hum (0…1). */
+const hum = (p: number, i: number): number => 0.5 + 0.3 * Math.sin(TAU * (6 * p + hash(i, 64))) + 0.2 * Math.sin(TAU * (19 * p + hash(i, 65)));
+
+/** The ambient (all loop, under the beat): every arc crackling (its light flickering and shivering a hair, thin live
+ *  strands flicking along it in new shapes that flare and die, the same every loop), current pulsing down each fuse's
+ *  filament, the fifth's struck cap spitting molten sparks that arc out and fall as they cool. A function of the
+ *  loop's phase p only, so the loop is seamless. */
+function overchargedAmbient(k: CardLive): RareAmbient {
+  const hops = ARCS.map((_, i) => k.sprite(`hop${i}`));
+  const leap = k.sprite('leap');
+  const bl = k.sprite('bloom');
+  const all = [...hops, leap];
+  const arcs = [...ARCS, LEAP];
+  /** Each arc's own light this frame (the beat's or the rest's, before the crackle), for its strands. */
+  const on = all.map(() => 1);
+  const fil = FX.map((fx, i) => {
+    const pts: [number, number][] = [];
+    const y0 = FUSE.top[1] + 2;
+    const y1 = FUSE.bot[0] - 2;
+    for (let s = 0; s <= 40; s++) {
+      const y = y0 + ((y1 - y0) * s) / 40;
+      pts.push(proj(fx + Math.sin(s * 1.7 + i) * 1.6, y, FUSE.axis + Math.cos(s * 1.7 + i)));
+    }
+    return pts;
+  });
+  const NS = k.calm ? 4 : 12;
+  const spits = Array.from({ length: NS }, (_, i) => ({ f0: i / NS + hash(i, 71) * 0.04, ang: -Math.PI / 2 + (hash(i, 72) - 0.5) * 2.8, sp: 50 + hash(i, 73) * 60 }));
+  /** Spits a loop each, and the strands' reshapes a loop (whole numbers). */
+  const SPIT_C = 5;
+  const SNAPS = 25;
+  return {
+    update(p) {
+      all.forEach((s, i) => {
+        on[i] = s.alpha;
+        s.alpha *= 0.84 + 0.16 * crackle(p, i);
+        s.x += 0.5 * Math.sin(TAU * (23 * p + hash(i, 66)));
+      });
+      bl.alpha *= 0.9 + 0.1 * crackle(p, 7);
+    },
+    draw(ctx, p) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      // current pulsing down each filament: the coil a little dimmer between bright bands that run down it (scaled,
+      // so the coil's turns stay drawn), a halo in the glass round each band, the hum flickering under them
+      fil.forEach((pts, i) => {
+        const h = hum(p, i);
+        for (let s = 0; s < pts.length - 2; s += 2) {
+          const band = Math.max(0, Math.sin(TAU * (s / 40 - 3 * p + hash(i, 67)))) ** 2;
+          const seg = pts.slice(s, s + 3);
+          ctx.globalCompositeOperation = 'multiply';
+          const dim = 0.12 * (1 - band) * (0.7 + 0.3 * h);
+          if (dim > 0.02) strokePts(ctx, seg, 5, rgba('#7a8cc8', dim));
+          ctx.globalCompositeOperation = 'lighter';
+          if (band > 0.05) strokePts(ctx, seg, 12, rgba('#3a6cff', 0.3 * band));
+        }
+        const [mx, my] = pts[20];
+        glowFast(ctx, mx, my, 26, '#6a9cff', 0.1 * h);
+      });
+      ctx.restore();
+      // the strands: thin live arcs along each, two at a time, each a new shape that flares and dies
+      arcs.forEach((a, i) => {
+        if (on[i] < 0.05) return;
+        for (const off of [0, 0.5]) {
+          const q = p * SNAPS + off + hash(i, 68);
+          const fr = q - Math.floor(q);
+          const al = on[i] * Math.sin(Math.PI * fr) * 0.8;
+          if (al < 0.03) continue;
+          const seed = 300 + i * 97 + (Math.floor(q) % SNAPS) * 13 + off * 7;
+          drawArc(ctx, { ...a, w: a.w * (i === 4 ? 0.36 : 0.55), amp: a.amp * 1.8, lift: a.lift * (1 + 0.12 * Math.sin(seed)) }, { a: al, seed, soft: false });
+        }
+      });
+      // the fifth's cap spitting: molten streaks thrown up and out, falling as they cool
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      const lit = bl.alpha;
+      for (const s of spits) {
+        const f = (s.f0 + SPIT_C * p) % 1;
+        const t = f / 0.6;
+        if (t >= 1) continue;
+        const life = Math.min(1, t / 0.08) * (1 - t) * lit;
+        if (life < 0.02) continue;
+        const at = (tt: number): [number, number] => [STRIKE[0] + Math.cos(s.ang) * s.sp * tt, STRIKE[1] + Math.sin(s.ang) * s.sp * tt + 90 * tt * tt];
+        const seg = [at(Math.max(0, t - 0.1)), at(t)];
+        strokePts(ctx, seg, 3.4, rgba('#ff4a00', 0.4 * life));
+        strokePts(ctx, seg, 1.7, rgba('#ff9a2a', 0.95 * life));
+        const [hx, hy] = seg[1];
+        ctx.fillStyle = rgba('#fff0c0', life);
+        ctx.beginPath();
+        ctx.arc(hx, hy, 1.3, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   OVERCHARGED_CARD,
   rareLive({
@@ -1282,5 +1386,6 @@ registerCardScene(
         },
       };
     },
+    ambient: overchargedAmbient,
   }),
 );

@@ -21,9 +21,9 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type Box, glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1235,13 +1235,72 @@ export const STINKBOMB_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.4),
 };
 
+// ——— the ambient: what keeps moving between the belches (loops never pause) ———
+
+const LOOP = 5;
+/** Fumes: soft puffs of the green stink welling up out of the paste between the lines, rising and spreading, gone
+ *  by the lines' tips. */
+const FUMES = Array.from({ length: 14 }, (_, i) => ({ c: 1 + (i % 2), ph: hash(i, 61), x: (hash(i, 62) - 0.5) * 60, dx: (hash(i, 63) - 0.5) * 90, rise: 110 + hash(i, 64) * 50, sway: 1 + (i % 3), r: 12 + hash(i, 65) * 10 }));
+
+/** The ambient: the stink lines waver (the whole bundle swaying and breathing on the paste), green fumes keep welling
+ *  up out of the paste between them, the paste's glow throbs, the canary's cage turns a little on its hook, the
+ *  falling fly tumbles in the air, and a little mist drifts in the doorway's cool light. The belch rides on top. */
+function stinkAmbient(k: CardLive): RareAmbient {
+  const st = k.sprite('stink');
+  const cg = k.sprite('cage');
+  const dr = k.sprite('drop');
+  const fumes = k.calm ? FUMES.slice(0, 5) : FUMES;
+  const door = ambientMotes({
+    box: { x: DOOR.x0 + 6, y: DOOR.spring - 30, w: DOOR.x1 - DOOR.x0 - 12, h: DOOR.sill - DOOR.spring + 20 },
+    n: 16,
+    cross: 1,
+    size: [0.8, 1.5],
+    col: '#c8d8f0',
+    a: 0.5,
+    // in the doorway's light, and never over the cage's brass (it hangs in front)
+    lit: (x, y) => inDoor(x, y) * (Math.hypot(x - CAGE.x, (y - (CAGE.top + CAGE.bot) / 2) * 0.62) < CAGE.r + 6 ? 0 : 1),
+    calm: k.calm,
+  });
+  return {
+    update(p) {
+      // the lines wavering: the bundle sways and breathes about the paste (on top of the belch's heave)
+      st.rotation += 0.022 * Math.sin(TAU * 2 * p) + 0.01 * Math.sin(TAU * 3 * p + 1.1);
+      st.scaleY *= 1 + 0.025 * Math.sin(TAU * 3 * p + 0.5);
+      st.scaleX *= 1 - 0.012 * Math.sin(TAU * 3 * p + 0.5);
+      // the cage turning a little on its hook, the fly tumbling where it falls
+      cg.rotation += 0.018 * Math.sin(TAU * p + 0.7);
+      dr.rotation += 0.14 * Math.sin(TAU * 2 * p + 0.3);
+      dr.y += 2.5 * Math.sin(TAU * 2 * p + 1.9);
+    },
+    draw(ctx, p) {
+      door.draw?.(ctx, p, -1);
+      // the paste's glow throbbing
+      const th = 0.5 + 0.5 * Math.sin(TAU * 4 * p) * (0.7 + 0.3 * Math.sin(TAU * p));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      glowFast(ctx, GLOW[0], GLOW[1] + 4, 70, '#b8f048', 0.16 * th);
+      // the fumes
+      for (const f of fumes) {
+        const q = (((p * f.c + f.ph) % 1) + 1) % 1;
+        const x = GLOW[0] + f.x * (1 - q * 0.3) + f.dx * q * q + Math.sin(TAU * f.sway * p + f.ph * TAU) * 8 * q;
+        const y = GLOW[1] - 4 - f.rise * q;
+        const a = Math.sin(Math.PI * q) ** 1.4 * (1 - q * 0.4) * 0.45;
+        if (a < 0.006) continue;
+        glowFast(ctx, x, y, f.r * (0.7 + 1.8 * q), '#c4f05a', a);
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   STINKBOMB_CARD,
   rareLive({
-    loop: 5,
+    loop: LOOP,
     at: 1.2,
     dur: 2.4,
     sprites: { stink: 1, cage: 1, drop: 1 },
+    ambient: stinkAmbient,
     setup(k) {
       const st = k.sprite('stink');
       const cg = k.sprite('cage');

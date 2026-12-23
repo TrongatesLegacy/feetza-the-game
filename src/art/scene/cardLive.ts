@@ -18,7 +18,7 @@ import { crand } from '../../systems/cosmeticRandom';
 import type { Box } from './kit';
 import { glowFast } from './kit';
 import { twinkle } from './treasure';
-import { makeCanvas, rgba } from '../util';
+import { type Ctx, makeCanvas, rgba } from '../util';
 import { type FireSheetOpts, fireSheet } from './fx';
 
 type C2 = CanvasRenderingContext2D;
@@ -376,5 +376,186 @@ export function fireLive(o: FireLiveOpts): LiveFx {
       ctx.drawImage(c, bx, by, bw, bh);
       ctx.restore();
     },
+  };
+}
+
+/** A card's fire (fx.ts fireJet, fireRow) laid over a lit scene: drawn on a clear canvas of its own over `box` (scene
+ *  units), at `res` of the scale it's drawn at (soft, cheap), then laid over as it is and again in light at `glow`
+ *  strength. fireJet adds its billows in light, which straight over a bright scene (lit snow, a lit hob) washes out to
+ *  white; on its own canvas it keeps its reds and its shape, and the light pass makes it burn. Use the same one in the
+ *  still's sprite and the live draw, so the two match. Each call of the returned function draws one pass (a card's far
+ *  fires, then what stands in front of them, then its near fires). */
+export function fireOver(box: Box, o: { res?: number; glow?: number } = {}): (ctx: Ctx, draw: (g: Ctx) => void) => void {
+  const res = o.res ?? 0.6;
+  const glow = o.glow ?? 0.55;
+  let cv: [HTMLCanvasElement, Ctx] | null = null;
+  return (ctx, draw) => {
+    const k = Math.abs(ctx.getTransform().a) || 1;
+    const w = Math.max(8, Math.round(box.w * k * res));
+    const h = Math.max(8, Math.round(box.h * k * res));
+    if (!cv || cv[0].width !== w || cv[0].height !== h) cv = makeCanvas(w, h);
+    const [c, g] = cv;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(w / box.w, 0, 0, h / box.h, (-box.x * w) / box.w, (-box.y * h) / box.h);
+    draw(g);
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c, box.x, box.y, box.w, box.h);
+    if (glow > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= glow;
+      ctx.drawImage(c, box.x, box.y, box.w, box.h);
+    }
+    ctx.restore();
+  };
+}
+
+export interface BeamDustOpts {
+  /** The beams: each a polygon (scene units), its strength, and the line it fades along (`a` at the start, nothing at
+   *  the end). */
+  beams: readonly { pts: readonly (readonly [number, number])[]; a: number; fade: readonly [number, number, number, number] }[];
+  /** Tiles the dust drifts a loop (whole numbers, so the loop is seamless): the near layer's and the far layer's,
+   *  each [across, down] (default [0, 1] and [1, 0]: settling, and the air carrying it across). */
+  drift?: readonly [readonly [number, number], readonly [number, number]];
+  /** The dust's tile (scene units; the far layer's is 1.6 times it). */
+  tile?: number;
+  /** Specks a tile. */
+  n?: number;
+  col?: string;
+  seed?: number;
+  /** The fade's steps (bands across the beam; more is smoother). */
+  steps?: number;
+  /** How much of the fade's line the dust takes to come in at its start (0…1: none where the beam begins, full by
+   *  then), so a beam's hard top never lights up. */
+  fadeIn?: number;
+  /** Where its two tiles are kept: a card's cache slot (cardCache(id).slot()), so they count in its memory and go when
+   *  it lets go (made again on the next draw); default its own. */
+  slot?: { v: HTMLCanvasElement[] | null };
+  /** The tiles' texels a unit (default 2: crisp at twice the card's size). */
+  px?: number;
+}
+
+/** Dust hanging in a beam of light (a dawn shaft, a spotlight, a window's ray), a function of the loop's phase p (0…1):
+ *  two layers of specks and wisps, a near one and a far one (bigger, softer), drifting through each beam a whole
+ *  number of tiles a loop and swaying, lit by the beam: as strong as it is, fading as it does. Added in light, drawn
+ *  at full resolution, clipped to each beam (no canvas of its own). The beat rides over it; it never stops. */
+export function beamDust(o: BeamDustOpts): (ctx: Ctx, p: number) => void {
+  const T = o.tile ?? 90;
+  const n = o.n ?? 60;
+  const col = o.col ?? '#fff0d0';
+  const drift = o.drift ?? [
+    [0, 1],
+    [1, 0],
+  ];
+  const steps = o.steps ?? 14;
+  const fadeIn = Math.max(0.01, o.fadeIn ?? 0.2);
+  const slot = o.slot ?? { v: null };
+  const px = o.px ?? 2;
+  let pats: { c: HTMLCanvasElement; pat: CanvasPattern | null }[] = [];
+  const make = (size: number, seed: number, soft: number): HTMLCanvasElement => {
+    const [c, g] = makeCanvas(size * px, size * px);
+    let s = seed >>> 0;
+    const r = () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    g.scale(px, px);
+    // (drawn at each of its tile's wraps, so the tile has no seam)
+    const dot = (x: number, y: number, rad: number, a: number, blur: number) => {
+      for (const ox of [-size, 0, size])
+        for (const oy of [-size, 0, size]) {
+          const cx = x + ox;
+          const cy = y + oy;
+          if (cx < -rad * 3 || cx > size + rad * 3 || cy < -rad * 3 || cy > size + rad * 3) continue;
+          if (blur > 0) {
+            const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad * (1 + blur));
+            gr.addColorStop(0, rgba(col, a));
+            gr.addColorStop(1, rgba(col, 0));
+            g.fillStyle = gr;
+            g.beginPath();
+            g.arc(cx, cy, rad * (1 + blur), 0, Math.PI * 2);
+          } else {
+            g.fillStyle = rgba(col, a);
+            g.beginPath();
+            g.arc(cx, cy, rad, 0, Math.PI * 2);
+          }
+          g.fill();
+        }
+    };
+    // a few wisps: soft, long, lying along the drift
+    for (let i = 0; i < 5; i++) dot(r() * size, r() * size, size * (0.08 + r() * 0.1), 0.06 + r() * 0.05, 1);
+    // the specks: most tiny, a few bigger and brighter (catching the light)
+    const m = Math.round(n * (soft ? 0.6 : 1));
+    for (let i = 0; i < m; i++) {
+      const big = r() < 0.12;
+      dot(r() * size, r() * size, (big ? 0.9 + r() * 0.8 : 0.35 + r() * 0.45) * (1 + soft), (big ? 0.85 : 0.35 + r() * 0.45) * (soft ? 0.7 : 1), soft ? 0.6 : 0.15);
+    }
+    return c;
+  };
+  const sizes = [T, T * 1.6];
+  // (each beam's box, once)
+  const boxes = o.beams.map((b) => {
+    const xs = b.pts.map((q) => q[0]);
+    const ys = b.pts.map((q) => q[1]);
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    return { x0, y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
+  });
+  return (ctx, p) => {
+    if (!slot.v) slot.v = [make(sizes[0], (o.seed ?? 5) * 7 + 1, 0), make(sizes[1], (o.seed ?? 5) * 7 + 2, 1)];
+    const tiles = slot.v;
+    if (pats.length !== tiles.length || pats.some((q, i) => q.c !== tiles[i])) pats = tiles.map((c) => ({ c, pat: null }));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    o.beams.forEach((b, bi) => {
+      ctx.save();
+      ctx.beginPath();
+      b.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.clip();
+      const [x0, y0, x1, y1] = b.fade;
+      const { x0: bx0, y0: by0, w: bw, h: bh } = boxes[bi];
+      pats.forEach((L, li) => {
+        if (!L.pat) L.pat = ctx.createPattern(L.c, 'repeat');
+        if (!L.pat) return;
+        const [dx, dy] = drift[li];
+        const size = sizes[li];
+        const sway = Math.sin(Math.PI * 2 * p + li * 2.1) * size * 0.06;
+        L.pat.setTransform(new DOMMatrix().translate(dx * p * size + sway, dy * p * size).scale(1 / px));
+        ctx.fillStyle = L.pat;
+        // (the fade: bands across the line it fades along, each as bright as the beam is there)
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const ux = (x1 - x0) / len;
+        const uy = (y1 - y0) / len;
+        for (let s = 0; s < steps; s++) {
+          const u = (s + 0.5) / steps;
+          const a = b.a * (1 - u) * Math.min(1, u / fadeIn) * (li ? 0.8 : 1);
+          if (a <= 0.004) continue;
+          ctx.save();
+          ctx.beginPath();
+          // (the band: a strip across the fade line from s/steps to (s+1)/steps, wide enough to cover the beam)
+          const big = bw + bh;
+          const ax = x0 + ux * len * (s / steps);
+          const ay = y0 + uy * len * (s / steps);
+          const bx = x0 + ux * len * ((s + 1) / steps);
+          const by = y0 + uy * len * ((s + 1) / steps);
+          ctx.moveTo(ax - uy * big, ay + ux * big);
+          ctx.lineTo(ax + uy * big, ay - ux * big);
+          ctx.lineTo(bx + uy * big, by - ux * big);
+          ctx.lineTo(bx - uy * big, by + ux * big);
+          ctx.closePath();
+          ctx.clip();
+          ctx.globalAlpha = a;
+          ctx.fillRect(bx0, by0, bw, bh);
+          ctx.restore();
+        }
+      });
+      ctx.restore();
+    });
+    ctx.restore();
   };
 }

@@ -7,7 +7,9 @@
 // level, read as a scoop or a boot): a dark blued head with a square poll, the eye's collar with the haft's end and its
 // wedge poking out past it, a narrow bevel and a thin white edge, the beard hooking back; the long ash haft rising at
 // a strong diagonal to a leather grip and a knob; the edge bitten into the block at a slant. The raven stands clear of
-// the axe, painted from one outline.
+// the axe, painted from one outline, its heavy beak growing out of the head in it (the arched ridge running up into the
+// forehead in one curve, the chin running out along the lower mandible: a zone of the outline with one gape line, near
+// side only, never a wedge laid on the face).
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the low dawn sun in a crenel of the far parapet, just
 // behind the axe's head and under its haft, so the edge and the beard flare white-gold and the haft is rimmed; the
@@ -16,18 +18,20 @@
 //
 // Far to near: the dawn sky, the far parapet and the sun, the round tower at the left, the yard's wet setts with the
 // block's long shadow, the block (its end grain on the right), the haft, the head, the bite, the raven's legs (still);
-// the raven (a sprite: it pecks by tipping forward on its feet) and the coin (a sprite). Live: the coin drops to the
-// block, the raven rocks back and pecks, a flash, the coin flips back up spinning and glinting to where the still holds
-// it.
+// the raven (a sprite: it pecks by tipping forward on its feet); the still's coin in the air and its flick (still-only).
+// Live, the coin lies on the block under the beak: the raven rocks back, pecks, a flash, the coin flips up spinning
+// and glinting as high as the still holds it, falls back, bounces and wobbles flat. All loop (the ambient, so it never
+// pauses) the keep's banner flies from its pole on the parapet (a still-only sprite holds its still moment), dust
+// drifts in the dawn light, the raven shifts its weight and breathes on its feet and the sun catches the lying coin's rim.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, flash, rareLive } from '../../art/scene/rare';
 import { coin, twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -817,13 +821,16 @@ function spline(k: [number, number][], n = 8): [number, number][] {
   }
   return out;
 }
-/** The raven's silhouette in its own units (origin at its feet, facing left, leaning in to peck): the face behind the
- *  beak, the crown, a thick neck, the back running up to the cocked tail, the belly, the breast and the shaggy throat
- *  (its hackles as points). The beak is its own piece. */
+/** The raven's silhouette in its own units (origin at its feet, facing left, leaning in to peck), one outline (Tron's
+ *  drawing rule, 2026-12-22): the beak's arched ridge running up into the forehead in one curve, the crown, a thick
+ *  neck, the back running up to the cocked tail, the belly, the breast, the shaggy throat (its hackles as points) and
+ *  the chin running on out along the lower mandible to the tip. The beak is a zone of it, not a piece laid on it. */
 const RAVEN = spline([
-  [-52, -29],
-  [-47, -39],
-  [-38, -46],
+  [-61, -29.5],
+  [-55.5, -34],
+  [-49.5, -38],
+  [-43, -42.5],
+  [-36, -46],
   [-27, -47],
   [-15, -47],
   [0, -54],
@@ -844,9 +851,41 @@ const RAVEN = spline([
   [-35, -11],
   [-40, -13],
   [-45, -11],
-  [-50, -14],
-  [-53, -20],
+  [-50, -13.5],
+  [-57, -13.2],
+  [-63.5, -10.8],
+  [-70, -8.6],
+  [-75, -7],
+  [-78, -6.4],
+  [-76.2, -11.2],
+  [-71.6, -17.8],
+  [-66.2, -24.8],
 ]);
+/** The beak's frame: its root (the middle of where the feathers meet it), its line to the tip (BA), and its gape (the
+ *  mouth's one line, near side only: from the corner of the mouth to the tip). */
+const BEAK_ROOT: [number, number] = [-51.5, -24];
+const BA: [number, number] = (() => {
+  const dx = -78 - BEAK_ROOT[0];
+  const dy = -6.4 - BEAK_ROOT[1];
+  const l = Math.hypot(dx, dy);
+  return [dx / l, dy / l];
+})();
+const GAPE = spline(
+  [
+    [-49.5, -20.5],
+    [-57, -17.4],
+    [-65, -13.6],
+    [-71.5, -10.2],
+    [-77, -7],
+  ],
+  6,
+).slice(0, 25);
+/** How far along the beak a point is from its root (units; < 0 in the feathers) and across it (+ up over the ridge). */
+const beakAt = (lx: number, ly: number): [number, number] => {
+  const dx = lx - BEAK_ROOT[0];
+  const dy = ly - BEAK_ROOT[1];
+  return [dx * BA[0] + dy * BA[1], -dx * BA[1] + dy * BA[0]];
+};
 /** The folded wing over the body: from the shoulder along the back to the primaries' tips over the tail. */
 const WING = spline([
   [-14, -42],
@@ -862,7 +901,7 @@ const WING = spline([
 ]);
 /** The head (for the beak and eye), the beak's tip just over the block's top, the eye. */
 const HEAD_L = { x: -40, y: -31, r: 15 };
-const BEAK_L: [number, number] = [-82, -6];
+const BEAK_L: [number, number] = [-77.5, -6.5];
 const toR = (lx: number, ly: number): [number, number] => [PERCH[0] + lx * RS, PERCH[1] + ly * RS];
 const HEAD = (() => {
   const [x, y] = toR(HEAD_L.x, HEAD_L.y);
@@ -884,7 +923,7 @@ const SUN_R = ((): [number, number] => {
 function ravenPx(x: number, y: number, o: Float32Array): void {
   const lx = (x - PERCH[0]) / RS;
   const ly = (y - PERCH[1]) / RS;
-  if (lx < -58 || lx > 82 || ly < -66 || ly > -4) return;
+  if (lx < -86 || lx > 82 || ly < -66 || ly > -2) return;
   const B = polyDist(RAVEN, lx, ly);
   if (B.d > 0.9 / RS) return;
   const a = 1 - smooth(-0.6 / RS, 0.6 / RS, B.d);
@@ -926,6 +965,11 @@ function ravenPx(x: number, y: number, o: Float32Array): void {
     const v = lx * sx * 0.55 + 0.5 * Math.sqrt(Math.max(0, 1 - 4 * c * c));
     fea = v - Math.floor(v) - 0.5;
   }
+  // the beak: where the feathers end (the root's line bowed forward over the ridge, where the nasal bristles lie along
+  // it), smooth horn: no feathers, a broad gloss down its ridge
+  const [ba, bc] = beakAt(lx, ly);
+  const beak = smooth(-0.5, 1.2, ba - 3.2 * smooth(2, 9, bc));
+  fea *= 1 - beak;
   // black, the wing a touch lighter (its coverts)
   let R0 = 13 + 4 * inWing;
   let G0 = 13 + 4 * inWing;
@@ -933,17 +977,29 @@ function ravenPx(x: number, y: number, o: Float32Array): void {
   // the cold sky's sheen: blue-violet on what faces up and towards us, broad and soft
   const skyK = Math.max(0, -n[1] * 0.75 + n[2] * 0.35 - n[0] * 0.15);
   const irid = 0.5 + 0.5 * Math.sin(n[0] * 3 + n[1] * 4 + lx * 0.04);
-  const sk = skyK * skyK * (0.9 + 0.25 * fea);
+  const sk = skyK * skyK * (0.9 + 0.25 * fea) * (1 - 0.72 * beak);
   R0 += (26 + 16 * irid) * sk;
   G0 += (30 + 4 * irid) * sk;
   B0 += (62 + 14 * (1 - irid)) * sk;
   // the gloss: tight highlights from the sky above and in front
   const hv = norm3([-0.15, -0.75, 0.65]);
   const hd = Math.max(0, n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2]);
-  const sp = Math.pow(hd, 14) * (0.8 + 0.3 * fea) * 0.55 + Math.pow(hd, 50) * 0.45;
+  const sp = (Math.pow(hd, 14) * (0.8 + 0.3 * fea) * 0.55 + Math.pow(hd, 50) * 0.45) * (1 - 0.5 * beak);
   R0 += 110 * sp;
   G0 += 130 * sp;
   B0 += 180 * sp;
+  // the beak's horn: matt black (darker than the glossy head, so it reads as its own part of the one form), its ridge
+  // catching the sky in a long soft streak
+  const ridge = beak * (1 - smooth(1.5, 4.5, Math.abs(bc - 5.4 + ba * 0.16))) * (1 - smooth(18, 30, ba));
+  R0 += 52 * ridge;
+  G0 += 58 * ridge;
+  B0 += 82 * ridge;
+  // the gape: the mouth's one dark line, near side only, from the corner of the mouth to the tip
+  const gp = polyDist(GAPE, lx, ly);
+  const gape = (1 - smooth(0.35, 0.95, Math.abs(gp.d))) * smooth(-3, 0, ba);
+  R0 *= 1 - 0.85 * gape;
+  G0 *= 1 - 0.85 * gape;
+  B0 *= 1 - 0.8 * gape;
   // the feathers' edges: a faint darker line
   const fl = 1 - 0.18 * smooth(0.25, 0.5, Math.abs(fea));
   R0 *= fl;
@@ -1027,63 +1083,24 @@ function legs(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The beak: heavy, arched, glossy black, the cold sky down its ridge, the sun's rim on its upper edge; the nostril
- *  bristles; the eye: dark with a bright glint. */
+/** The nasal bristles lying forward over the beak's root (feathers, not a line: short soft strokes), and the eye: dark
+ *  with a bright glint. */
 function beakAndEye(ctx: Ctx): void {
   const { x, y, r } = HEAD;
-  const bx = x - r * 0.75;
-  const by = y + r * 0.2;
-  const [tx, ty] = BEAK_TIP;
-  const dx = tx - bx;
-  const dy = ty - by;
-  const l = Math.hypot(dx, dy);
-  const nx = -dy / l;
-  const ny = dx / l;
-  const up = new Path2D();
-  up.moveTo(bx - nx * 8, by - ny * 8);
-  up.bezierCurveTo(bx + dx * 0.45 - nx * 8, by + dy * 0.45 - ny * 8, tx - nx * 3 - dx * 0.08, ty - ny * 3 - dy * 0.08, tx + dx * 0.04, ty + dy * 0.04);
-  up.quadraticCurveTo(bx + dx * 0.55, by + dy * 0.55, bx + nx * 1, by + ny * 1);
-  up.closePath();
-  const lo = new Path2D();
-  lo.moveTo(bx + nx * 1, by + ny * 1);
-  lo.quadraticCurveTo(bx + dx * 0.55, by + dy * 0.55, tx - dx * 0.06, ty - dy * 0.06);
-  lo.quadraticCurveTo(bx + dx * 0.5 + nx * 5, by + dy * 0.5 + ny * 5, bx + nx * 7, by + ny * 7);
-  lo.closePath();
-  const g = ctx.createLinearGradient(bx - nx * 8, by - ny * 8, bx + nx * 4, by + ny * 4);
-  g.addColorStop(0, '#6a7088');
-  g.addColorStop(0.35, '#2a2c38');
-  g.addColorStop(1, '#101016');
-  ctx.fillStyle = g;
-  ctx.fill(up);
-  ctx.fillStyle = '#0c0c12';
-  ctx.fill(lo);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1;
-  ctx.stroke(lo);
-  ctx.stroke(up);
-  // the gloss down the ridge and the sun's rim on its upper edge
+  const [rx, ry] = toR(BEAK_ROOT[0], BEAK_ROOT[1]);
+  const ux = -BA[1];
+  const uy = BA[0];
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba('#b8c4e8', 0.55);
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(bx - nx * 5 + dx * 0.08, by - ny * 5 + dy * 0.08);
-  ctx.quadraticCurveTo(bx + dx * 0.45 - nx * 5.5, by + dy * 0.45 - ny * 5.5, tx - nx * 1.5 - dx * 0.12, ty - ny * 1.5 - dy * 0.12);
-  ctx.stroke();
-  ctx.strokeStyle = rgba('#ffe2a8', 0.85);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(bx - nx * 8, by - ny * 8);
-  ctx.bezierCurveTo(bx + dx * 0.3 - nx * 8.5, by + dy * 0.3 - ny * 8.5, bx + dx * 0.5 - nx * 7, by + dy * 0.5 - ny * 7, bx + dx * 0.6 - nx * 6, by + dy * 0.6 - ny * 6);
-  ctx.stroke();
-  // the nasal bristles over the beak's base
-  ctx.strokeStyle = rgba('#30323e', 0.95);
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = rgba('#262834', 0.7);
+  ctx.lineWidth = 0.8;
   for (let i = 0; i < 6; i++) {
     const t = i / 5;
+    const ox = rx + ux * (3 + t * 5) * RS;
+    const oy = ry + uy * (3 + t * 5) * RS;
     ctx.beginPath();
-    ctx.moveTo(bx + 3 - nx * (8 - t * 6), by - ny * (8 - t * 6));
-    ctx.lineTo(bx - 6 + dx * 0.12 - nx * (7 - t * 5), by + dy * 0.12 - ny * (7 - t * 5));
+    ctx.moveTo(ox - BA[0] * 2, oy - BA[1] * 2);
+    ctx.lineTo(ox + BA[0] * (7 - t * 2) * RS - ux * 0.8, oy + BA[1] * (7 - t * 2) * RS - uy * 0.8);
     ctx.stroke();
   }
   ctx.restore();
@@ -1204,6 +1221,88 @@ function world(ctx: Ctx): void {
   legs(ctx);
 }
 
+// ——— the banner ———
+
+/** The keep's banner: a pole on a merlon at the parapet's right end (its foot on the merlon's top), a long swallow-tailed
+ *  pennon of crimson flying from it to the left in the dawn breeze, backlit by the low sun (a gold rim along its edges,
+ *  its folds lighter where the light comes through the cloth). */
+const POLE = { x: 511, foot: WALL_TOP - MERLON, top: 22 };
+const FLAG = { len: 74, h: 22 };
+/** The banner's box (the still's sprite). */
+const BANNER_BOX = { x: POLE.x - FLAG.len - 16, y: POLE.top - 12, w: FLAG.len + 26, h: POLE.foot - POLE.top + 14 };
+
+/** The pennon's centreline and half-height at s (0 at the pole … 1 at the tail), at the loop's phase p: a wave
+ *  travelling out along it (twice a loop and a quicker ripple on it, whole cycles), growing towards the free end. */
+function flagAt(s: number, p: number): { x: number; y: number; hh: number; fold: number } {
+  const ph = TAU * 2 * p - s * 7.5;
+  const rp = TAU * 5 * p - s * 15 + 0.8;
+  const amp = s ** 1.15;
+  const x = POLE.x - 2 - s * FLAG.len + amp * 2.2 * (1 + Math.sin(ph + 1.1));
+  const y = POLE.top + FLAG.h / 2 + 1 + amp * (5.5 * Math.sin(ph) + 1.4 * Math.sin(rp)) + s * s * 6;
+  const hh = (FLAG.h / 2) * (1 - 0.3 * s) * (1 - 0.18 * amp * (0.5 + 0.5 * Math.cos(ph)));
+  // (the cloth's slope: a fold facing the light is brighter)
+  const fold = Math.cos(ph) * 0.75 + Math.cos(rp) * 0.25;
+  return { x, y, hh, fold };
+}
+
+function banner(ctx: Ctx, p: number): void {
+  // the pole: dark iron, the sun's gold down its left edge, a gilt ball on top
+  ctx.save();
+  ctx.fillStyle = '#141a26';
+  ctx.fillRect(POLE.x - 1.4, POLE.top - 2, 2.8, POLE.foot - POLE.top + 2);
+  ctx.fillStyle = rgba('#ffcf8a', 0.55);
+  ctx.fillRect(POLE.x - 1.4, POLE.top, 0.8, POLE.foot - POLE.top);
+  const bg = ctx.createRadialGradient(POLE.x - 1, POLE.top - 4, 0.3, POLE.x, POLE.top - 3, 3.4);
+  bg.addColorStop(0, '#fff2c8');
+  bg.addColorStop(0.45, '#d89a3a');
+  bg.addColorStop(1, '#4a2a10');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(POLE.x, POLE.top - 3, 3.2, 0, TAU);
+  ctx.fill();
+  // the pennon: its outline along the centreline, top edge out to the tail's two points and back along the bottom
+  const N = 24;
+  const pts = Array.from({ length: N + 1 }, (_, i) => flagAt(i / N, p));
+  const tail = pts[N];
+  const notch = flagAt(0.86, p);
+  ctx.beginPath();
+  ctx.moveTo(POLE.x, pts[0].y - pts[0].hh);
+  for (const q of pts) ctx.lineTo(q.x, q.y - q.hh);
+  ctx.lineTo(notch.x - 1, notch.y);
+  for (let i = N; i >= 0; i--) ctx.lineTo(pts[i].x, pts[i].y + pts[i].hh);
+  ctx.lineTo(POLE.x, pts[0].y + pts[0].hh);
+  ctx.closePath();
+  void tail;
+  // (shaded along its length by its folds: the crimson lit through where a fold faces the sun, deep in the troughs)
+  const g = ctx.createLinearGradient(POLE.x, 0, POLE.x - FLAG.len, 0);
+  for (let i = 0; i <= 12; i++) {
+    const q = flagAt(i / 12, p);
+    const l = 0.5 + 0.5 * q.fold;
+    const r = Math.round(52 + 150 * l ** 1.3);
+    const gg = Math.round(10 + 42 * l ** 1.3);
+    const b = Math.round(20 + 22 * l);
+    g.addColorStop(i / 12, `rgb(${r},${gg},${b})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fill();
+  // the gold rim of the low sun through its edges, and a dark seam along the hoist
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = rgba('#ffc878', 0.55);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y + q.hh) : ctx.moveTo(q.x, q.y + q.hh)));
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffd890', 0.3);
+  ctx.beginPath();
+  pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y - q.hh) : ctx.moveTo(q.x, q.y - q.hh)));
+  ctx.stroke();
+  ctx.fillStyle = rgba('#2a0810', 0.6);
+  ctx.fillRect(POLE.x - 5, POLE.top - 2, 4, FLAG.h + 6);
+  ctx.restore();
+  ctx.restore();
+}
+
 /** The flare where the edge comes out of the wood: the sun caught on the bevel, a white-gold star. */
 const HORN = toCard(EDGE_PTS[40][0], EDGE_PTS[40][1]);
 function hornFlare(ctx: Ctx): void {
@@ -1224,36 +1323,105 @@ export const HEADSMAN_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'flare', draw: (ctx) => hornFlare(ctx) },
+    // the keep's banner as the still holds it (live it flies: headsmanAmbient; after the flare, so the world and the
+    // flare stay one piece)
+    { id: 'banner', motion: 'sprite', stillOnly: true, box: BANNER_BOX, draw: (ctx) => banner(ctx, 0) },
     { id: 'raven', motion: 'sprite', box: RAVEN_BOX, draw: (ctx) => raven(ctx) },
     { id: 'flick', motion: 'sprite', stillOnly: true, box: FLICK_BOX, draw: (ctx) => flick(ctx) },
-    { id: 'coin', motion: 'sprite', box: COIN_BOX, draw: (ctx) => coinStill(ctx) },
+    { id: 'coin', motion: 'sprite', stillOnly: true, box: COIN_BOX, draw: (ctx) => coinStill(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.18, cool: 0.3, sat: 0.08 }),
   shade: L.shade({ w: W, h: H }, 0.45, 0.45),
 };
 
-/** The beat (0…1): the raven rocks back on its feet as the coin drops to the block, the peck (PECK) flicks it high,
- *  spinning and glinting each time it turns face-on, and it rises back to where the still holds it as the bird
- *  settles. */
-const PECK = 0.34;
-/** The beak's tip at the peck (the bird tipped forward 0.09 about its perch), where the flash fires. */
+/** The beat (0…1): the raven rocks back on its feet (its head up, eyeing the coin lying by its beak), pecks (PECK) and
+ *  flicks it up spinning, glinting each time it turns face-on to the sun, as high as the still holds it, and it
+ *  falls back to the block, bounces once and wobbles flat (LAND … 1) as the bird settles back over it. */
+const PECK = 0.3;
+const LAND = 0.8;
+const BOUNCE = 0.9;
+/** The beak's tip at the peck (the bird tipped forward 0.06 about its perch), where the flash fires. */
 const PECK_TIP = ((a: number): [number, number] => {
   const dx = BEAK_TIP[0] + 4 - PERCH[0];
   const dy = BEAK_TIP[1] + 2 - PERCH[1];
   return [PERCH[0] + dx * Math.cos(a) - dy * Math.sin(a), PERCH[1] + dx * Math.sin(a) + dy * Math.cos(a)];
-})(-0.09);
-/** How far the coin falls to the block before the peck, how high the peck throws it past its still place, and how many
- *  half-turns it spins. */
-const DROP = BEAK_TIP[1] - 4 - COIN.y;
-const TOSS = 22;
-const SPINS = 7;
-/** The coin's height over its still place at u (negative is up). */
-const coinY = (u: number): number => {
-  if (u < PECK) return DROP * (u / PECK) ** 2;
-  const t = (u - PECK) / (1 - PECK);
-  return DROP * (1 - t) - TOSS * 4 * t * (1 - t);
-};
+})(-0.06);
+/** The coin lying on the block's top under the beak's tip, a little nearer us than it (so it's in front of the beak as
+ *  it flies up past it), seen from a little above (its turn), and how many half-turns it spins in the air (a whole
+ *  number: it lands as it lay). */
+const LIE = { x: BEAK_TIP[0] - 13, y: BEAK_TIP[1] + 11, turn: 1.32 };
+const SPINS = 6;
+/** The coin at u (the beat's progress, or -1 at rest): where, its turn, its roll, its height off the block. */
+function coinAt(u: number): { x: number; y: number; turn: number; rot: number; h: number } {
+  if (u < PECK) return { x: LIE.x, y: LIE.y, turn: LIE.turn, rot: 0, h: 0 };
+  if (u < LAND) {
+    // up from the block to the still's place and back, spinning: straight up past the beak's tip (in front of it),
+    // over to the still's place only up there, and straight down again
+    const t = (u - PECK) / (LAND - PECK);
+    const h = (LIE.y - COIN.y) * 4 * t * (1 - t) * (1 - 0.06 * t);
+    const th = LIE.turn + Math.PI * SPINS * (1 - (1 - t) ** 1.4);
+    const x = LIE.x + (COIN.x - LIE.x) * Math.sin(Math.PI * t) ** 3;
+    return { x, y: LIE.y - h, turn: Math.acos(Math.max(0.06, Math.abs(Math.cos(th)))), rot: 0.35 * Math.sin(Math.PI * t), h };
+  }
+  if (u < BOUNCE) {
+    const t = (u - LAND) / (BOUNCE - LAND);
+    const h = 9 * 4 * t * (1 - t);
+    return { x: LIE.x, y: LIE.y - h, turn: LIE.turn - 0.25 * Math.sin(Math.PI * t), rot: 0.12 * Math.sin(Math.PI * t), h };
+  }
+  // the wobble: rolling round its rim, dying away flat
+  const t = (u - BOUNCE) / (1 - BOUNCE);
+  const w = (1 - t) ** 2;
+  return { x: LIE.x, y: LIE.y, turn: LIE.turn - 0.14 * w * (0.5 - 0.5 * Math.cos(t * Math.PI * 5)), rot: 0.1 * w * Math.sin(t * Math.PI * 5), h: 0 };
+}
+/** The coin drawn where it is: its shadow on the block (tighter and darker the nearer it is), then the coin. */
+function liveCoin(ctx: Ctx, u: number, glint: number): void {
+  const c = coinAt(u);
+  const k = 1 / (1 + c.h / 30);
+  ctx.save();
+  ctx.fillStyle = rgba('#050302', 0.55 * k);
+  ctx.beginPath();
+  ctx.ellipse(c.x + 2 + c.h * 0.08, LIE.y + 3, COIN.r * (0.7 + 0.3 * k), 4 * k + 1.5, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  coin(ctx, c.x, c.y, COIN.r, { turn: c.turn, rot: c.rot, stamp: false, glint: 0.5 + 0.5 * glint });
+}
+
+/** The ambient (all loop, under the beat): the keep's banner flying in the dawn breeze, dust drifting in the dawn's
+ *  light over the block, the raven shifting its weight and breathing on its feet, and the coin lying by its beak, the
+ *  sun catching its rim now and then. */
+function headsmanAmbient(k: CardLive) {
+  const bird = k.sprite('raven');
+  const motes = ambientMotes({
+    box: { x: 190, y: 40, w: 270, h: 170 },
+    n: 34,
+    cross: 1,
+    size: [0.7, 1.7],
+    col: '#ffe2b0',
+    a: 0.85,
+    lit: (x, y) => 0.25 + 0.75 / (1 + ((x - SUN.x) ** 2 + (y - SUN.y) ** 2) / 120 ** 2),
+    calm: k.calm,
+  });
+  return {
+    update(p: number) {
+      // the raven shifting its weight on its feet, restless, and its breast rising and falling (about its feet: they
+      // stay on the block)
+      bird.rotation += 0.032 * Math.sin(TAU * 2 * p) + 0.012 * Math.sin(TAU * 5 * p + 1);
+      const br = Math.sin(TAU * 3 * p + 0.4);
+      // (set, not added to: the beat turns it but never scales it)
+      bird.scaleY = 1 + 0.022 * br;
+      bird.scaleX = 1 - 0.008 * br;
+    },
+    draw(ctx: Ctx, p: number, u: number) {
+      banner(ctx, p);
+      motes.draw?.(ctx, p, u);
+      // the sun on the lying coin's rim: three glints a loop (none while it flies: the beat's own glints)
+      const g = u < 0 ? Math.max(0, Math.sin(TAU * 3 * p)) ** 12 : 0;
+      liveCoin(ctx, u, g);
+      if (g > 0.02) twinkle(ctx, LIE.x - 8, LIE.y - 2, 9 * g, g);
+    },
+  };
+}
 
 registerCardScene(
   HEADSMAN_CARD,
@@ -1261,23 +1429,17 @@ registerCardScene(
     loop: 5,
     at: 1.4,
     dur: 2,
-    sprites: { raven: 1, coin: 1 },
+    sprites: { raven: 1 },
     setup(k) {
       const bird = k.sprite('raven');
-      const coinS = k.sprite('coin');
       bird.pivot = PERCH;
-      coinS.pivot = [COIN.x, COIN.y];
       return {
         beat(u) {
-          // the raven: rocks back, tips forward past the still (the peck), springs back and settles
+          // the raven: rocks back (head up, eyeing the coin), tips forward past the still (the peck), springs back and
+          // settles as the coin comes down by it
           if (u < PECK - 0.1) bird.rotation = 0.12 * smooth(0, PECK - 0.1, u);
-          else if (u < PECK) bird.rotation = 0.12 - 0.21 * smooth(PECK - 0.1, PECK, u);
-          else bird.rotation = -0.09 * (1 - smooth(PECK, PECK + 0.4, u));
-          // the coin: drops to the block, flicked up spinning, back to the still
-          coinS.y = coinY(u);
-          const t = u < PECK ? 0 : (u - PECK) / (1 - PECK);
-          coinS.scaleY = u < PECK ? 1 - 0.3 * Math.sin((u / PECK) * Math.PI) : 0.15 + 0.85 * Math.abs(Math.cos(t * Math.PI * SPINS * 0.5)) * (1 - t) + 0.85 * t * t;
-          coinS.rotation = u < PECK ? 0.3 * smooth(0, PECK, u) : 0.3 * (1 - t) + 0.5 * Math.sin(t * Math.PI) * (1 - t);
+          else if (u < PECK) bird.rotation = 0.12 - 0.18 * smooth(PECK - 0.1, PECK, u);
+          else bird.rotation = -0.06 * (1 - smooth(PECK, PECK + 0.3, u)) + 0.05 * Math.sin(Math.PI * smooth(PECK + 0.1, 1, u));
         },
         draw(ctx, u) {
           const q = u - PECK;
@@ -1287,12 +1449,15 @@ registerCardScene(
             glowFast(ctx, PECK_TIP[0], PECK_TIP[1], 30, '#ffc860', 0.75 * f);
             glowFast(ctx, PECK_TIP[0], PECK_TIP[1], 9, '#fffbe8', 0.75 * f);
           }
-          // the coin's glint each time it turns face-on to the sun: the still's star (baked in the coin) flaring
-          const t = q / (1 - PECK);
-          const g = Math.abs(Math.cos(t * Math.PI * SPINS * 0.5)) ** 10 * (1 - t) ** 0.6;
-          if (g > 0.03) twinkle(ctx, COIN.x + 7, COIN.y - 6 + coinY(u), 14 * g, g);
+          // the coin's glint each time it turns face-on to the sun as it spins
+          if (u < LAND) {
+            const c = coinAt(u);
+            const g = Math.cos(c.turn) ** 10 * (1 - (u - PECK) / (LAND - PECK)) ** 0.4;
+            if (g > 0.03) twinkle(ctx, c.x + 7, c.y - 6, 14 * g, g);
+          }
         },
       };
     },
+    ambient: headsmanAmbient,
   }),
 );

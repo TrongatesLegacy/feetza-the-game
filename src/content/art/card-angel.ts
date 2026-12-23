@@ -15,6 +15,7 @@
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
 import { loopRate } from '../../art/scene/cardLive';
+import { ambientMotes } from '../../art/scene/rare';
 import { type R, glowFast, groundShadow } from '../../art/scene/kit';
 import { shaft } from '../../art/scene/light';
 import { type FootLight, type LitFoot, drawLitFoot, litFootSteps } from '../../art/scene/litFoot';
@@ -1528,6 +1529,54 @@ function motes(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** Beech leaves coming down from the canopy all through the loop (the wood's own fall, whatever the pizza's doing):
+ *  each lets go above the frame, tumbles and swings down through the light, and settles into the litter where it
+ *  lands, one fall a loop; kept clear of the two near trunks (they'd be in front of them, too small for it), and
+ *  behind whatever the loop brings in (the foot, the angel, the pizza): the ones that come down behind the pizza's
+ *  place settle in the litter beyond it. */
+const FALL = [
+  { x: 72, land: 300, s: 0.5, ph: 0.05, sw: 2, amp: 12 },
+  { x: 252, land: 236, s: 0.5, ph: 0.62, sw: 1, amp: 16 },
+  { x: 318, land: 244, s: 0.55, ph: 0.3, sw: 2, amp: 26 },
+  { x: 390, land: 300, s: 0.55, ph: 0.85, sw: 1, amp: 26 },
+  { x: 452, land: 380, s: 0.78, ph: 0.45, sw: 2, amp: 26 },
+  { x: 520, land: 330, s: 0.6, ph: 0.15, sw: 1, amp: 26 },
+  { x: 270, land: 228, s: 0.45, ph: 0.75, sw: 1, amp: 22 },
+];
+function falling(ctx: Ctx, P: Parts, t: number): void {
+  const m = ctx.getTransform();
+  const p = t / LOOP;
+  FALL.forEach((L, i) => {
+    const u = (p + L.ph) % 1;
+    // (a little slower at the start, as it lets go; then drifting down at its own pace)
+    const v = u * u * 0.25 + u * 0.75;
+    const y = lerp(-20, L.land, v);
+    // its swing: whole cycles a fall, wide where it falls freely, settling as it lands
+    const swing = Math.sin(TAU * (L.sw + 1) * u + i);
+    const x = L.x + swing * L.amp * (1 - 0.6 * u);
+    const ang = swing * 0.9 + i;
+    const flip = Math.cos(TAU * (L.sw + 2) * u + i * 1.7);
+    const a = sat(u / 0.08) * (1 - sstep(0.9, 1, u));
+    if (a < 0.01) return;
+    // (lit gold where the sun comes through it, browner where it turns its face away: it changes face edge on, as
+    // it turns over)
+    const img = (flip > 0 ? P.gold : P.brown)[i % P.brown.length];
+    ctx.globalAlpha = a;
+    stamp(ctx, m, img, x, y, ang, L.s * 1.5, L.s * 1.5 * (0.2 + 0.8 * Math.abs(flip)));
+  });
+  ctx.globalAlpha = 1;
+  ctx.setTransform(m);
+}
+
+/** The light in the main shaft (0…1) at (x, y): the dust turning in it shows only there. */
+function inShaft(x: number, y: number): number {
+  const u = sat((y - SUN.y) / (SPOT.y + 10 - SUN.y));
+  const l = lerp(SUN.x - 30, SPOT.x - 120, u);
+  const r = lerp(SUN.x + 30, SPOT.x + 90, u);
+  return sat(Math.min(x - l, r - x) / 24) * (1 - 0.6 * u);
+}
+const shaftMotes = ambientMotes({ box: { x: 20, y: 40, w: 400, h: 260 }, n: 90, down: true, cross: 2, size: [0.7, 1.7], col: '#fff0c8', a: 0.85, lit: inShaft });
+
 function scene(ctx: Ctx, t: number): void {
   const P = partsAt();
   const p = poseAt(t);
@@ -1613,6 +1662,9 @@ registerCardScene(ANGEL_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.4));
+      // the wood going on all the time: dust turning in the sun's shaft, leaves coming down
+      shaftMotes.draw?.(ctx, t / LOOP, 0);
+      falling(ctx, partsAt(), t);
       scene(ctx, t);
       ctx.restore();
     },

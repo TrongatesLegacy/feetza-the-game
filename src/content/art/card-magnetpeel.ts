@@ -12,15 +12,17 @@
 // (a mirror ball: the field's glow in it). The bench is a black epoxy top, seen only in what it reflects.
 //
 // Far to near: the dark lab, the bench, the field and its filings, the magnet and what's stuck to it (still); four
-// things flying in (sprites that snap in) and the bearing (a sprite flung out). Live: the field's pulse (top).
+// things flying in (sprites that snap in) and the bearing (a sprite flung out). Live: the field's pulse (top); all loop
+// light flows along the field lines, the caps breathe, filings glint and the flyers strain at the pull (the ambient:
+// loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -821,6 +823,123 @@ const PULSE = LINES.filter((_, i) => i % 3 === 1);
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 2.2;
 
+/** A field line measured along: its points and the length run to each. */
+const RUNS = LINES.map((pts) => {
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, at, len: at[at.length - 1] };
+});
+/** The point `d` along a run (by its points' index, found by halving). */
+function along(r: (typeof RUNS)[number], d: number): number {
+  let lo = 0;
+  let hi = r.at.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (r.at[m] < d) lo = m;
+    else hi = m;
+  }
+  return lo;
+}
+/** Filings that glint in turn: the still's own filings (the same grid as `filings`) near the poles. */
+const GLINTS = (() => {
+  const out: { x: number; y: number; k: number; n: number; ph: number }[] = [];
+  const step = 4.5;
+  for (let gy = -10; gy < BENCH; gy += step) {
+    for (let gx = -10; gx < W + 10; gx += step) {
+      const i = Math.round(gx / step);
+      const j = Math.round(gy / step);
+      const x = gx + (hash(i, j) - 0.5) * step;
+      const y = gy + (hash(j, i + 77) - 0.5) * step;
+      if (inMagnet(x, y)) continue;
+      const k = nearPoles(x, y);
+      if (k < 0.12 || hash(i + 13, j) > 0.97 * k ** 2.4) continue;
+      if (k < 0.32 || hash(i, j + 301) > 0.09) continue;
+      out.push({ x, y, k, n: 2 + Math.floor(hash(i, j + 302) * 3), ph: hash(i, j + 303) });
+    }
+  }
+  return out;
+})();
+
+/** The ambient (all loop, under the beat): the field is alive. Light flows along every field line from the north cap
+ *  round to the south (dashes running the lines, brighter where the field is strong), the caps' glow breathes, filings
+ *  glint in turn, and the things in flight strain at the pull, trembling along their way in. Whole cycles a loop. */
+function magnetAmbient(k: CardLive): RareAmbient {
+  const fl = FLYERS.map((f, i) => {
+    const [tx, ty] = aim(f);
+    const l = Math.hypot(tx - f.at[0], ty - f.at[1]);
+    return { s: k.sprite(f.id), ux: (tx - f.at[0]) / l, uy: (ty - f.at[1]) / l, n: 3 + (i % 3), ph: hash(i, 211) };
+  });
+  const ball = k.sprite('ball');
+  const per = k.calm ? 1 : 3;
+  // what the flow runs behind: the things in flight (where they are now), the clips hanging off the north cap
+  const [nx] = POLES[0];
+  const stuckAt: [number, number, number][] = [
+    [nx - CAP.hw + 3, CAP.top + 18, 13],
+    [nx - CAP.hw - 2, CAP.top + 38, 13],
+  ];
+  const clear = (x: number, y: number): number => {
+    let c = 1;
+    for (const [cx, cy, r] of stuckAt) c = Math.min(c, smooth(r, r + 6, Math.hypot(x - cx, y - cy)));
+    for (const [i, f] of fl.entries()) {
+      const fx = FLYERS[i].at[0] + f.s.x;
+      const fy = FLYERS[i].at[1] + f.s.y;
+      const r = FLYERS[i].s * 0.42;
+      c = Math.min(c, smooth(r, r + 8, Math.hypot(x - fx, y - fy)) + (1 - f.s.alpha));
+    }
+    // and the bearing, where it is now
+    c = Math.min(c, smooth(BALL.r + 4, BALL.r + 12, Math.hypot(x - BALL.x - ball.x, y - BALL.y - ball.y)) + (1 - ball.alpha));
+    return Math.min(1, c);
+  };
+  return {
+    update(p) {
+      for (const f of fl) {
+        const w = Math.sin(TAU * (f.n * p + f.ph));
+        f.s.x += f.ux * 2.2 * w;
+        f.s.y += f.uy * 2.2 * w;
+        f.s.rotation += 0.035 * Math.sin(TAU * ((f.n + 1) * p + f.ph * 1.7));
+      }
+      ball.y += 1.6 * Math.sin(TAU * 2 * p + 0.6);
+    },
+    draw(ctx, p) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      // the flow: dashes running each line north to south (2 laps a loop; the long lines slower, by length)
+      for (const [li, r] of RUNS.entries()) {
+        const laps = r.len > 500 ? 1 : 2;
+        for (let j = 0; j < per; j++) {
+          const f = (j / per + laps * p + hash(li, 221) * 0.3) % 1;
+          const d = f * r.len;
+          const i0 = along(r, d - 22);
+          const i1 = along(r, d);
+          const [hx, hy] = r.pts[i1];
+          const kk = nearPoles(hx, hy);
+          const im = (i0 + i1) >> 1;
+          const a = (0.25 + 0.65 * kk) * Math.sin(Math.PI * f) ** 0.5 * clear(hx, hy) * clear(r.pts[i0][0], r.pts[i0][1]) * clear(r.pts[im][0], r.pts[im][1]);
+          if (a < 0.03) continue;
+          ctx.strokeStyle = rgba('#cfe6ff', 0.8 * a);
+          ctx.lineWidth = 2.4 + 1.4 * kk;
+          ctx.beginPath();
+          ctx.moveTo(r.pts[i0][0], r.pts[i0][1]);
+          for (let q = i0 + 1; q <= i1; q++) ctx.lineTo(r.pts[q][0], r.pts[q][1]);
+          ctx.stroke();
+          glowFast(ctx, hx, hy, 6 + 6 * kk, '#e8f4ff', 0.6 * a);
+        }
+      }
+      ctx.restore();
+      // the caps' glow breathing, and the hot heart between them
+      const br = 0.5 + 0.5 * Math.sin(TAU * 2 * p);
+      for (const [i, [px, py]] of POLES.entries()) glowFast(ctx, px, py - 8, 58, '#8cc0ff', 0.08 + 0.1 * (i ? 1 - br : br));
+      glowFast(ctx, L.x, L.y + 2, 40, '#d8ecff', 0.06 + 0.08 * Math.sin(TAU * 3 * p) ** 2);
+      // filings glinting in turn
+      for (const g of GLINTS) {
+        const a = Math.max(0, Math.sin(TAU * (g.n * p + g.ph))) ** 8;
+        if (a > 0.05) twinkle(ctx, g.x, g.y, 3 + 6 * g.k * a, a, 0, '#e8f4ff');
+      }
+    },
+  };
+}
+
 registerCardScene(
   MAGNETPEEL_CARD,
   rareLive({
@@ -838,6 +957,8 @@ registerCardScene(
           u0 = u;
           for (const [i, { f, s, to }] of fl.entries()) {
             const at = SNAP[i];
+            // (every placing set each frame: the ambient's strain adds to it)
+            s.rotation = 0;
             if (u < at) {
               // pulled in, faster and faster
               const w = (u / at) ** 2.2;
@@ -845,6 +966,7 @@ registerCardScene(
               s.y = (to[1] - f.at[1]) * w;
               s.alpha = 1;
             } else if (u < 0.75) {
+              s.x = s.y = 0;
               s.alpha = 0;
             } else {
               // back in flight: faded in where the still has it
@@ -857,6 +979,7 @@ registerCardScene(
             ball.alpha = 1 - u / 0.12;
             ball.x = ball.y = 0;
           } else if (u < 0.4) {
+            ball.x = ball.y = 0;
             ball.alpha = 0;
           } else {
             const w = 1 - (1 - smooth(0.4, 0.62, u)) ** 2;
@@ -900,5 +1023,6 @@ registerCardScene(
         },
       };
     },
+    ambient: magnetAmbient,
   }),
 );

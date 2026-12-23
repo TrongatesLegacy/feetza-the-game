@@ -1644,7 +1644,8 @@ export const VALLEY: SceneSpec = {
 // ——— live ———
 
 /** A pterosaur's frame: w×h, its body at (cx, cy), flying right; wings at phase ph of the beat (0: top of the
- * upstroke). Seen from below and in front: wings spread to the sides, the head turned in profile. */
+ * upstroke). Seen from below and in front: wings spread to the sides, the neck curving up and forward out of the body,
+ * the head on it turned in profile. */
 export const PT = { w: 170, h: 96, cx: 85, cy: 46, n: 12 };
 
 export function pteroFrame(c: Ctx, ph: number): void {
@@ -1733,12 +1734,21 @@ export function pteroFrame(c: Ctx, ph: number): void {
     c.lineTo(cx + s * 7, cy + 26);
     c.stroke();
   }
-  // the head in profile: the long beak forward, the crest swept back
-  const hx = cx + 3;
-  const hy = cy - 10 + Math.cos(T) * 1.2;
+  // the neck: up out of the top of the body and curving forward, one silhouette with the body and the head, so the
+  // head turned in profile sits on it as a bird's turned head does (the back of the skull flowing into the back of the
+  // neck, the throat into the chest)
+  const hx = cx + 7;
+  const hy = cy - 17 + Math.cos(T) * 1.2;
   c.beginPath();
-  c.moveTo(cx, cy - 4);
-  c.quadraticCurveTo(cx + 1, hy + 3, hx, hy);
+  c.moveTo(cx - 5, cy - 3);
+  c.quadraticCurveTo(cx - 3.5, hy + 7, hx - 4, hy);
+  c.lineTo(hx + 3.5, hy + 5);
+  c.quadraticCurveTo(cx + 6, hy + 10, cx + 5, cy - 2);
+  c.closePath();
+  c.fill();
+  // the head in profile: the long beak forward, the crest swept back
+  c.beginPath();
+  c.moveTo(hx - 1, hy + 0.5);
   c.lineTo(hx + 36, hy + 3.5);
   c.lineTo(hx + 3, hy + 4.5);
   c.closePath();
@@ -1757,6 +1767,17 @@ export function pteroFrame(c: Ctx, ph: number): void {
   c.beginPath();
   c.moveTo(hx + 4, hy + 4.2);
   c.lineTo(hx + 34, hy + 3.8);
+  c.stroke();
+  // the fire below catching the underside of the neck
+  const rim = c.createLinearGradient(0, hy + 5, 0, cy - 2);
+  rim.addColorStop(0, rgba('#ff8a4a', 0.28));
+  rim.addColorStop(1, rgba('#ff8a4a', 0));
+  c.strokeStyle = rim;
+  c.lineWidth = 1.8;
+  c.lineCap = 'butt';
+  c.beginPath();
+  c.moveTo(hx + 2.5, hy + 5.2);
+  c.quadraticCurveTo(cx + 5, hy + 10, cx + 4.4, cy - 2);
   c.stroke();
   c.fillStyle = rgba('#ffb070', 0.8);
   c.fillRect(hx + 3, hy - 0.5, 1.4, 1.4);

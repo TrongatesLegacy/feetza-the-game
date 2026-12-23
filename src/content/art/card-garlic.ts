@@ -19,9 +19,9 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -962,6 +962,96 @@ function world(ctx: Ctx): void {
   stinkLines(ctx);
 }
 
+// ——— the ambient: what keeps moving between the droops (loops never pause) ———
+
+/** The breath's way up: off the pizza, up the plume into the waft's tail and on into its body (a cubic). */
+const BREATH: [number, number][] = [[PLUME.x0, PLUME.y0 - 2], [PLUME.x0 + 4, PLUME.y0 - 30], [PLUME.x1 - 6, PLUME.y1 + 8], [PLUME.x1 + 30, PLUME.y1 - 34]];
+const breathAt = (t: number): [number, number] => {
+  const q = 1 - t;
+  const [a, b, c, d] = BREATH;
+  return [q * q * q * a[0] + 3 * q * q * t * b[0] + 3 * q * t * t * c[0] + t * t * t * d[0], q * q * q * a[1] + 3 * q * q * t * b[1] + 3 * q * t * t * c[1] + t * t * t * d[1]];
+};
+/** Wisps curling up off the waft's top and drifting right in the breeze: where each leaves the cloud. */
+const WISPS: [number, number][] = [[350, 58], [404, 66], [298, 108], [268, 128], [382, 60]];
+/** Sun flecks through the plane leaves on the cloth at the left, swaying as the leaves move in the breeze. */
+const FLECKS = Array.from({ length: 14 }, (_, i) => ({ x: 70 + hash(i, 91) * 150, y: CLOTH + 22 + hash(i, 92) * 30, r: 8 + hash(i, 93) * 8, n: 2 + (i % 3), ph: hash(i, 94) }));
+/** How far (x, y) is off the pizza and its board: 0 on it, 1 clear (the flecks are on the cloth, faded out at the
+ *  board's edge rather than popping). */
+const offPizza = (x: number, y: number): number => Math.max(0, Math.min(1, (Math.hypot((x - PZ.x) / (PZ.rx + 12), (y - PZ.y) / (PZ.ry + 10)) - 1) * 4));
+
+/** The ambient: the garlic breath keeps rising off the pizza, swelling up the plume into the waft; the waft's glow
+ *  breathes; wisps curl up off its top and drift away on the breeze; and sun flecks through the plane leaves sway on
+ *  the cloth. The droop rides on top. */
+function garlicAmbient(k: CardLive): RareAmbient {
+  const flecks = k.calm ? FLECKS.slice(0, 5) : FLECKS;
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      // the waft breathing: its glow swelling and easing
+      const br = 0.5 + 0.5 * Math.sin(TAU * 2 * p);
+      glowFast(ctx, KC[0], KC[1] + 6, 150, '#8ee040', 0.06 + 0.08 * br);
+      glowFast(ctx, KC[0], KC[1], 44, '#e4ffa0', 0.1 + 0.12 * br);
+      // the breath rising up the plume: puffs swelling as they go, pale currents running up inside them
+      for (let i = 0; i < 6; i++) {
+        const t = (((3 * p + i / 6) % 1) + 1) % 1;
+        const [x, y] = breathAt(t);
+        glowFast(ctx, x + 4 * Math.sin(TAU * (t * 2 + i * 0.3)), y, 10 + 18 * t, '#d0ff78', 0.32 * Math.sin(Math.PI * t));
+      }
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 4; i++) {
+        const t0 = (((4 * p + i * 0.27) % 1) + 1) % 1;
+        const f = (i / 3 - 0.5) * 1.2;
+        ctx.strokeStyle = rgba('#f4ffc8', 0.5 * Math.sin(Math.PI * t0));
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let j = 0; j <= 6; j++) {
+          const t = Math.min(1, t0 * 0.8 + j * 0.03);
+          const [x, y] = breathAt(t * 0.75);
+          const px = x + f * (PLUME.w0 + (PLUME.w1 - PLUME.w0) * t) * 0.8 + Math.sin(t * 7 + f * 3) * 3;
+          if (j) ctx.lineTo(px, y);
+          else ctx.moveTo(px, y);
+        }
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // the wisps curling off the top, drifting right and thinning
+      for (let i = 0; i < WISPS.length; i++) {
+        const [wx, wy] = WISPS[i];
+        const q = (((p + i / WISPS.length) % 1) + 1) % 1;
+        const a = Math.sin(Math.PI * q) * (1 - 0.3 * q);
+        const x0 = wx + q * 30;
+        const y0 = wy - q * 40;
+        ctx.strokeStyle = rgba('#d4f880', 0.8 * a);
+        ctx.lineWidth = 3.8 - 2 * q;
+        ctx.beginPath();
+        for (let j = 0; j <= 12; j++) {
+          const t = j / 12;
+          const x = x0 + Math.sin(t * Math.PI * 2.2 + TAU * q + i) * (4 + 4 * q) + t * 6;
+          const y = y0 - t * (16 + 10 * q);
+          if (j) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+        glowFast(ctx, x0 + 2, y0 - 8, 12 + 8 * q, '#b8ec60', 0.2 * a);
+      }
+      // the sun flecks on the cloth
+      for (const f of flecks) {
+        const sx = f.x + 5 * Math.sin(TAU * (f.n * p + f.ph));
+        const sy = f.y + 1.2 * Math.sin(TAU * (f.n * p + f.ph) * 2);
+        const a = 0.8 * offPizza(sx, sy) * (0.62 + 0.38 * Math.max(0, Math.sin(TAU * ((f.n + 1) * p + f.ph * 1.7))));
+        if (a <= 0.01) continue;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.scale(1, 0.4);
+        glowFast(ctx, 0, 0, f.r, '#ffc870', a);
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export const GARLIC_CARD: CardSceneSpec = {
   id: 'garlic',
   frame: 'window',
@@ -984,6 +1074,7 @@ registerCardScene(
     at: 1,
     dur: 3,
     sprites: { droop: 1 },
+    ambient: garlicAmbient,
     setup(k) {
       const dr = k.sprite('droop');
       dr.pivot = [DROOP.px, DROOP.py];

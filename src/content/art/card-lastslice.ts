@@ -939,6 +939,109 @@ function shimmer(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
+/** The wind that brings the tumbleweed never drops: ribbons of sand skating down the street from the left all
+ *  through the loop, low and quick, each a run of thin drifts with grains bouncing along under it, a whole crossing a
+ *  loop, only on the street between the boardwalks (fading in and out where they meet them), the far ones smaller
+ *  and fainter in the haze. Those beyond the five go behind them, the near ones in front (and under the slice). */
+const TAU = Math.PI * 2;
+/** The street's edge: the boardwalks' inner edge (they run out from the storefronts at EDGE). */
+const WALK = EDGE - 0.3;
+const SAND = [
+  { z: 7.5, ph: 0.1, lift: 1 },
+  { z: 5.2, ph: 0.55, lift: 2 },
+  { z: 4.3, ph: 0.3, lift: 1 },
+  { z: 2.7, ph: 0.8, lift: 3 },
+  { z: 2.2, ph: 0.05, lift: 2 },
+  { z: 1.6, ph: 0.45, lift: 4 },
+];
+function sand(ctx: Ctx, t: number, puffs: HTMLCanvasElement[], near: boolean): void {
+  const p = t / LOOP;
+  SAND.forEach((d, i) => {
+    if (d.z < ROW_Z !== near) return;
+    const k = 3.2 / d.z;
+    const len = 200 * k;
+    const u = (p + d.ph) % 1;
+    // (only on the street: between the boardwalks at its depth, fading where it meets them; it crosses that once a
+    // loop, so the far ones go slower across the card, as they would)
+    const xl = gx(-WALK, d.z);
+    const xr = gx(WALK, d.z);
+    const x0 = xl - 20 * k + u * (xr - xl + len + 40 * k);
+    const y0 = gy(d.z) - d.lift * k;
+    const haze = Math.min(1, 0.45 + 0.6 * k);
+    const edge = (x: number) => sat((x - xl) / (30 * k)) * sat((xr - x) / (30 * k));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(xl, 0, xr - xl, H);
+    ctx.clip();
+    // the drifts: thin, long, rippling, thickest at their head and trailing away behind
+    for (let j = 0; j < 5; j++) {
+      const f = j / 4;
+      const x = x0 - f * len * 0.8;
+      const y = y0 - Math.sin(TAU * (p * 3 + f * 0.8 + i * 0.3)) * 3 * k;
+      const sw = (88 - f * 24) * k;
+      const sh = (12 + 6 * Math.sin(TAU * (p * 2 + f + i * 0.21))) * k;
+      ctx.globalAlpha = 0.75 * haze * (1 - f * 0.6) * edge(x);
+      ctx.drawImage(puffs[(i + j) % puffs.length], x - sw / 2, y - sh * 0.8, sw, sh);
+    }
+    // the grains under it, hopping
+    for (let j = 0; j < 22; j++) {
+      const f = ((j * 0.37 + i * 0.13) % 1) * 0.9;
+      const x = x0 - f * len + Math.sin(j * 4.1) * 10 * k;
+      const hop = Math.abs(Math.sin(TAU * (p * (4 + (j % 3)) + j * 0.29))) * 5 * k;
+      const y = gy(d.z) - hop + Math.cos(j * 2.7) * 2 * k;
+      ctx.globalAlpha = (0.5 + 0.4 * (j % 2)) * haze * (1 - f) * edge(x);
+      ctx.fillStyle = j % 3 ? '#f4e2c0' : '#8a6438';
+      ctx.fillRect(x, y, Math.max(2, 2.2 * k), Math.max(1.5, 1.6 * k));
+    }
+    ctx.restore();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/** A dust devil out on the far flat beyond the mission, twisting all the time, wandering a little back and forth. */
+function devil(ctx: Ctx, t: number, puffs: HTMLCanvasElement[]): void {
+  const p = t / LOOP;
+  const bx = 58 + Math.sin(TAU * p) * 16;
+  const by = HOR + 3;
+  const h = 60;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // (its foot: a scuff of dust spreading on the ground)
+  ctx.fillStyle = rgba('#d8c09a', 0.22);
+  ctx.beginPath();
+  ctx.ellipse(bx, by, 11, 2.4, 0, 0, TAU);
+  ctx.fill();
+  // (its body: a column of dust, thin at the foot, spreading and thinning up it, churning)
+  for (let j = 0; j < 20; j++) {
+    const v = j / 19;
+    const cx = bx + v * 9 + Math.sin(TAU * (p * 2 + v * 0.6)) * 3 * v;
+    const cy = by - v * h;
+    const rx = 4 + v * v * 16;
+    ctx.globalAlpha = 0.5 * (1 - v * 0.55);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, 0.62);
+    ctx.rotate(TAU * (p * 12 + j * 0.37));
+    ctx.drawImage(puffs[j % puffs.length], -rx * 1.3, -rx * 1.3, rx * 2.6, rx * 2.6);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  // (its funnel: rings of sand whipping round, wider and fainter up it, leaning with the wind, its top bending)
+  for (let j = 0; j < 24; j++) {
+    const v = j / 23;
+    const cx = bx + v * 9 + Math.sin(TAU * (p * 2 + v * 0.6)) * 3 * v;
+    const cy = by - v * h;
+    const rx = 3 + v * v * 15;
+    const a0 = TAU * (p * 24 + v * 1.7);
+    ctx.strokeStyle = rgba(j % 2 ? '#e8d2aa' : '#a88458', 0.32 * (1 - v * 0.7));
+    ctx.lineWidth = 1.8 - v * 0.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, rx * 0.22, 0, a0, a0 + Math.PI * 1.1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ——— the still ———
 
 const STILL_T = T.hit + 0.06;
@@ -994,6 +1097,10 @@ registerCardScene(LAST_SLICE_CARD, (k) => {
   const sliceI = k.image('slice');
   const smoke = billows('#c8c0b8', true);
   const dustP = billows('#d8b890', true);
+  // (the blown sand: lit pale by the noon sun)
+  const sandP = billows('#fff0d4', true);
+  // (the dust devil's column, darker against the far mesa)
+  const devilP = billows('#a88458', true);
   let t = 0;
   return {
     loop: LOOP,
@@ -1015,13 +1122,16 @@ registerCardScene(LAST_SLICE_CARD, (k) => {
       ctx.translate(...k.shift(0.45));
       shimmer(ctx, t);
       ctx.save();
-      // (the clock and its doves move with the mission, far off)
+      // (the clock and its doves move with the mission, far off; the dust devil out on the flat)
       ctx.translate(...k.shift(1).map((v, j) => v - k.shift(0.45)[j]) as [number, number]);
+      devil(ctx, t, devilP);
       clockAndDoves(ctx, t);
       ctx.restore();
+      sand(ctx, t, sandP, false);
       for (let i = 0; i < FEET.length; i++) drawFoot(ctx, i, t);
       dust(ctx, t, dustP);
       tumbleweed(ctx, t);
+      sand(ctx, t, sandP, true);
       ctx.restore();
       ctx.save();
       ctx.translate(...k.shift(0.2));

@@ -19,10 +19,10 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, rareLive } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1184,13 +1184,103 @@ function swell(u: number, at: number): number {
   return v < 0.05 ? smooth(0, 0.05, v) : 1 - smooth(0.05, 0.22, v);
 }
 
+// ——— the ambient: what keeps moving between the double thumps (loops never pause) ———
+
+const LOOP = 4.5;
+/** The heart's resting beats (s into the loop): a small lub-dub about once a second outside the big beat. */
+const IDLE = [0.35, 3.15, 4.05];
+/** A resting lub-dub at t (s) after its start: two small swells, 0 outside 0…0.5 s. */
+function lubDub(v: number): number {
+  const sw = (w: number) => (w < 0 || w > 0.3 ? 0 : w < 0.07 ? smooth(0, 0.07, w) : 1 - smooth(0.07, 0.3, w));
+  return sw(v) + 0.65 * sw(v - 0.17);
+}
+/** The resting beat at the loop's phase p (0…1-ish). */
+function idleBeat(p: number): number {
+  const t = p * LOOP;
+  let s = 0;
+  for (const a of IDLE) s += lubDub((((t - a) % LOOP) + LOOP) % LOOP);
+  return s;
+}
+
+/** Live sparks crawling round the blade's rim (as the still's crackles do): each flicks on, crawls a little way round
+ *  and dies, a new shape each time it comes round. */
+const SPARKS = Array.from({ length: 5 }, (_, i) => ({ m: 3 + (i % 3), ph: hash(i, 21), a0: hash(i, 22), len: 7 + hash(i, 23) * 7 }));
+function sparks(ctx: Ctx, p: number, f: number): void {
+  const { x, y, w, h, lean } = PEEL;
+  for (const [i, s] of SPARKS.entries()) {
+    const q = p * s.m + s.ph;
+    const life = q - Math.floor(q);
+    // (which of its m lives this loop: the same one a loop later, so the loop point is seamless)
+    const n = (Math.floor(q) % s.m) + 1;
+    // on over a fifth of its life, off by its end (the shape changes only while it's dark)
+    const a = Math.sin(Math.PI * life) ** 2 * (0.75 + 0.25 * Math.sin(TAU * 6 * life)) * f;
+    if (a < 0.02) continue;
+    const ang = -Math.PI * 1.05 + ((s.a0 + hash(n, i + 30) + life * 0.12) % 1) * Math.PI * 1.1;
+    const [sx, sy] = onPeel(x + Math.cos(ang) * w * 0.52, y - 2 + Math.sin(ang) * h * 0.56);
+    ctx.save();
+    ctx.globalAlpha = a;
+    crackle(ctx, sx, sy, ang + lean, s.len * (0.6 + 0.4 * Math.sin(Math.PI * life)), 100 + i * 37 + n);
+    ctx.restore();
+    glowFast(ctx, sx, sy, 10, '#ff6070', 0.5 * a);
+  }
+}
+
+/** The ambient: the heart keeps beating, slowly, between the double thumps (a small lub-dub about once a second, its
+ *  glow swelling with it out through the glass); dust drifts up through its red light in the attic air; sparks keep
+ *  crawling round the charged blade's rim. The double thump rides on top. */
+function adrenalineAmbient(k: CardLive): RareAmbient {
+  const ht = k.sprite('heart');
+  const motes = ambientMotes({
+    box: { x: 110, y: 16, w: 350, h: 236 },
+    n: 44,
+    cross: 1,
+    size: [1.1, 2.2],
+    col: '#ffc4b8',
+    a: 0.85,
+    lit: (x, y) => {
+      // in the heart's light, and outside the jar's glass (the jar is sealed)
+      const inJar = Math.abs(x - JAR.x) < JAR.r + 3 && y > JAR.dome - JAR.r - 4 && y < JAR.foot + 4 && (y > JAR.dome || Math.hypot(x - JAR.x, y - JAR.dome) < JAR.r + 3);
+      return inJar ? 0 : Math.min(1, heartLight(x, y) * 2.2);
+    },
+    calm: k.calm,
+  });
+  // a few in the moon's cool light under the window
+  const moonMotes = ambientMotes({
+    box: { x: 60, y: 70, w: 120, h: 150 },
+    n: 12,
+    cross: 1,
+    size: [0.9, 1.7],
+    col: '#c8d8ff',
+    a: 0.85,
+    lit: (x, y) => Math.min(1, moonLight(x, y) * 2.2),
+    calm: k.calm,
+  });
+  let b = 0;
+  return {
+    update(p) {
+      b = idleBeat(p);
+      // the resting beat on top of the beat's own scale (none at rest): the two never meet (IDLE is clear of it)
+      ht.scaleX *= 1 + b * 0.022;
+      ht.scaleY *= 1 + b * 0.018;
+    },
+    draw(ctx, p) {
+      glowFast(ctx, HC.x, HC.y, 140, '#ff2a3c', 0.18 * b);
+      glowFast(ctx, HC.x, HC.y, 55, '#ffb0b0', 0.1 * b);
+      motes.draw?.(ctx, p, -1);
+      moonMotes.draw?.(ctx, p, -1);
+      sparks(ctx, p, 1);
+    },
+  };
+}
+
 registerCardScene(
   ADRENALINE_CARD,
   rareLive({
-    loop: 4.5,
+    loop: LOOP,
     at: 1,
     dur: 1.8,
     sprites: { heart: 1 },
+    ambient: adrenalineAmbient,
     setup(k) {
       const ht = k.sprite('heart');
       ht.pivot = [HC.x, HC.y + 10];

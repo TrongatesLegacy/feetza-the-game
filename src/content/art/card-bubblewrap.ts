@@ -23,11 +23,11 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, rareLive, spring, squash } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, spring, squash } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 import { pizzaSolid } from './cardBits';
 
 const W = 560;
@@ -968,6 +968,11 @@ function world(ctx: Ctx): void {
   ctx.translate(-B.x * 0.25, -(B.y + 14));
   pizzaSolid(ctx, 'pepperoni', B.x * 1.25, B.y + 14, 138, 0.46, { rot: -0.08, thick: 0.08 });
   ctx.restore();
+  // (the shield's rings and the little bubbles are the still-only 'smalls' sprite: live they ripple and drift)
+}
+
+/** The still's shield rings by his toes and its little bubbles (live: bubbleAmbient). Light that adds. */
+function smalls(ctx: Ctx): void {
   // where his toes strain nearest the bubble its skin shimmers and rings: the shield holding him off
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -992,6 +997,9 @@ function world(ctx: Ctx): void {
   ctx.restore();
 }
 
+/** The still-only sprite's box: the shield's rings and the little bubbles. */
+const SMALLS_BOX = { x: 200, y: 30, w: 310, h: 232 };
+
 export const BUBBLEWRAP_CARD: CardSceneSpec = {
   id: 'bubblewrap',
   frame: 'window',
@@ -1000,12 +1008,136 @@ export const BUBBLEWRAP_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // the shield's rings and the little bubbles as the still holds them (live they ripple out and drift up)
+    { id: 'smalls', motion: 'sprite', stillOnly: true, blend: 'lighter', box: SMALLS_BOX, draw: (ctx) => smalls(ctx) },
     { id: 'bubble', motion: 'sprite', box: BUB_BOX, blend: 'lighter', draw: (ctx) => bubbleFilm(ctx, B.x, B.y, B.r) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.18 }),
   shade: L.shade({ w: W, h: H }, 0.42, 0.32),
 };
+
+// ——— the ambient: the film alive all loop ———
+
+/** Apply a sprite's placing (its pivot, offset, turn and scale) to the context, so what's drawn next rides it. */
+function onSprite(ctx: Ctx, sp: CardSprite): void {
+  ctx.translate(sp.pivot[0] + sp.x, sp.pivot[1] + sp.y);
+  ctx.rotate(sp.rotation);
+  ctx.scale(sp.scaleX, sp.scaleY);
+  ctx.translate(-sp.pivot[0], -sp.pivot[1]);
+}
+
+/** The film's swirling colour bands: each an arc round the bubble at its own radius (a share of B.r), width, length
+ *  (radians), turns a loop (signed) and colour. */
+const SWIRLS: { r: number; w: number; len: number; n: number; ph: number; col: string }[] = [
+  { r: 0.9, w: 10, len: 1.6, n: 1, ph: 0.0, col: '#ff6ad0' },
+  { r: 0.84, w: 12, len: 1.3, n: -1, ph: 0.35, col: '#60e0ff' },
+  { r: 0.93, w: 7, len: 1.1, n: 2, ph: 0.6, col: '#a0ff80' },
+  { r: 0.78, w: 13, len: 1.0, n: -2, ph: 0.15, col: '#ffd060' },
+  { r: 0.88, w: 9, len: 1.4, n: 1, ph: 0.8, col: '#b080ff' },
+];
+
+/** The little bubbles drifting up the dusk on the right (each crossing once a loop, swaying, its own size), and the two
+ *  trailing the big one bobbing where they are. */
+const DRIFT = [
+  { x: 470, r: 8, ph: 0.0, sway: 9 },
+  { x: 508, r: 6, ph: 0.33, sway: 6 },
+  { x: 462, r: 7, ph: 0.66, sway: 7 },
+];
+
+/** A little soap bubble at (x, y), radius r: a faint skin, a rainbow rim turning (`turn`), a window glint. Light. */
+function littleBubble(ctx: Ctx, x: number, y: number, r: number, turn: number, a: number): void {
+  if (a <= 0.01) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a;
+  const fill = ctx.createRadialGradient(x, y, r * 0.5, x, y, r);
+  fill.addColorStop(0, rgba('#ffe0f0', 0.02));
+  fill.addColorStop(1, rgba('#ffe0c0', 0.22));
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  const cg = ctx.createConicGradient(turn, x, y);
+  cg.addColorStop(0, rgba('#ff70c0', 0.8));
+  cg.addColorStop(0.25, rgba('#ffd070', 0.7));
+  cg.addColorStop(0.5, rgba('#70e0ff', 0.8));
+  cg.addColorStop(0.75, rgba('#a0ff90', 0.6));
+  cg.addColorStop(1, rgba('#ff70c0', 0.8));
+  ctx.strokeStyle = cg;
+  ctx.lineWidth = Math.max(0.9, r * 0.16);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.94, 0, TAU);
+  ctx.stroke();
+  ctx.fillStyle = rgba('#ffffff', 0.85);
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.38, y - r * 0.42, r * 0.2, r * 0.12, -0.6, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): colour swirling round the big bubble's film, bands of it sliding round
+ *  under its skin each its own way (riding its wobble); the shield's rings rippling out from where his toes strain
+ *  nearest; the little bubbles trailing it bobbing, and more drifting up the dusk on the right. Whole cycles a loop. */
+function bubbleAmbient(k: CardLive): RareAmbient {
+  const bub = k.sprite('bubble');
+  const swirls = k.calm ? SWIRLS.slice(0, 3) : SWIRLS;
+  return {
+    draw(ctx, p) {
+      // the swirl: under the skin, faded towards the middle so the pizza stays clear
+      ctx.save();
+      onSprite(ctx, bub);
+      ctx.beginPath();
+      ctx.arc(B.x, B.y, B.r - 1.5, 0, TAU);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const sw of swirls) {
+        const a0 = TAU * (sw.n * p + sw.ph) + 0.25 * Math.sin(TAU * (2 * p + sw.ph));
+        const cg = ctx.createConicGradient(a0, B.x, B.y);
+        const f = sw.len / TAU;
+        cg.addColorStop(0, rgba(sw.col, 0));
+        cg.addColorStop(f * 0.5, rgba(sw.col, 0.27));
+        cg.addColorStop(f, rgba(sw.col, 0));
+        cg.addColorStop(1, rgba(sw.col, 0));
+        ctx.strokeStyle = cg;
+        ctx.lineWidth = sw.w;
+        ctx.beginPath();
+        ctx.arc(B.x, B.y, B.r * (sw.r + 0.03 * Math.sin(TAU * (3 * p + sw.ph))), 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // the shield's rings rippling out from his toes' nearest point, three at a time
+      const [sx, sy] = SHIELD;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineWidth = 1.9;
+      const cols = ['#fff0b0', '#a8e0ff', '#ff9ad8'];
+      for (let i = 0; i < 3; i++) {
+        const q = (i / 3 + 2 * p) % 1;
+        const rr = 6 + q * 22;
+        const a = 0.95 * Math.min(1, q / 0.15) * (1 - q) ** 1.2;
+        ctx.strokeStyle = rgba(cols[(i + Math.floor(2 * p + i / 3)) % 3], a);
+        ctx.beginPath();
+        ctx.arc(sx, sy, rr, -1.6, 1.1);
+        ctx.stroke();
+      }
+      ctx.restore();
+      twinkle(ctx, sx - 2, sy, 10 + 3 * Math.sin(TAU * 4 * p), 0.85 + 0.15 * Math.sin(TAU * 4 * p), 0.3 + 0.2 * Math.sin(TAU * p));
+      // the two trailing the big one, bobbing
+      SMALL.slice(0, 2).forEach(([x, y, r], i) => {
+        littleBubble(ctx, x + Math.sin(TAU * (p + i * 0.4)) * 2, y + Math.sin(TAU * (2 * p + i * 0.3)) * 2.5, r, TAU * (p + i * 0.5), 0.9);
+      });
+      // the ones drifting up the dusk on the right: in at the roofs, out at the top
+      for (const d of DRIFT) {
+        const q = (d.ph + p) % 1;
+        const y = 182 - q * 202;
+        const x = d.x + Math.sin(TAU * (2 * p + d.ph)) * d.sway;
+        const a = Math.min(1, q / 0.15, (1 - q) / 0.15);
+        littleBubble(ctx, x, y, d.r, TAU * (-p + d.ph), a);
+      }
+    },
+  };
+}
 
 registerCardScene(
   BUBBLEWRAP_CARD,
@@ -1014,6 +1146,7 @@ registerCardScene(
     at: 1.2,
     dur: 2,
     sprites: { bubble: 1 },
+    ambient: bubbleAmbient,
     setup(k) {
       const s = k.sprite('bubble');
       return {

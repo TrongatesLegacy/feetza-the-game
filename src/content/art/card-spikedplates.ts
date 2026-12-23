@@ -5,7 +5,7 @@
 // its spines graphic spikes. A foot (Patty, her leg running up out of the picture) comes down over it, curious,
 // toes wiggling, and steps on it: the spines flare, a spike-burst flash, and she leaps straight up out of the pool in a
 // spray of droplets, comes down in the water on the right with a splash, stunned (stars round her), then lifts and
-// hovers back over the urchin to try again. Baby Toes stands on a rock at the left and flinches at the crunch.
+// hovers back over the urchin to try again. A bare wet ledge at the left; no other foot.
 //
 // Far to near: sky, sea, rocks, the pool and its floor, the urchin's rock: painted once. Live: the caustics, glints, the
 // anemones' tentacles, the urchin's spines (wiggling, flaring), the feet, the droplets, splashes and ripples, gulls.
@@ -46,10 +46,9 @@ const URCHIN = { x: 292, y: 212, r: 34, spine: 46 };
 /** The water's surface where the urchin's rock and the feet meet it. */
 const WATER_Y = 240;
 
-/** The stepper (Patty) over the urchin and where she comes down; Baby Toes on the rock at left. */
+/** The stepper (Patty) over the urchin and where she comes down. */
 const PATTY = { id: 'patty', w: 92, x: URCHIN.x + 4, y: URCHIN.y - URCHIN.r - 22 };
 const LAND = { x: 432, y: 272 };
-const BABY = { id: 'baby', w: 62, x: 118, y: 206 };
 
 /** The beats: Bob lowering till STEP; the flare and the leap; down in the water at SPLASH; stunned; lifting back from
  *  BACK0 to BACK1, hovering, lowering again. */
@@ -387,7 +386,7 @@ function urchinRock(ctx: Ctx, r: R): void {
   ctx.stroke();
 }
 
-/** Patty's rock at the left: a flat-topped ledge out of the water, wet and dark at its foot. */
+/** The rock at the left: a flat-topped ledge out of the water, wet and dark at its foot. */
 function pattyRock(ctx: Ctx, r: R): void {
   const pts: [number, number][] = [];
   for (let i = 0; i <= 12; i++) {
@@ -659,10 +658,7 @@ const SUNLIGHT: FootLight = {
 interface Parts {
   bob: LitFoot;
   bobOw: LitFoot;
-  patty: LitFoot;
-  pattyF: LitFoot;
   colB: HTMLCanvasElement;
-  colP: HTMLCanvasElement;
   body: HTMLCanvasElement;
   caustics: CanvasPattern;
   wet: HTMLCanvasElement;
@@ -674,11 +670,6 @@ function* partsSteps(): Generator<void, Parts> {
   const bob = legTop(yield* litFootSteps(PATTY.id, pose({ curl: -0.15, wiggle: [0.3, -0.2, 0.25, -0.2, 0.3] }), PATTY.w, { leg: 40, light: SUNLIGHT }));
   yield;
   const bobOw = legTop(yield* litFootSteps(PATTY.id, pose({ curl: -0.5, wiggle: [-0.6, 0.5, -0.5, 0.6, -0.5] }), PATTY.w, { leg: 40, light: SUNLIGHT }));
-  yield;
-  const patty = legTop(yield* litFootSteps(BABY.id, pose({ curl: 0.05, wiggle: [0.05, 0, 0.05, 0, 0.05] }), BABY.w, { leg: 40, light: SUNLIGHT }));
-  yield;
-  const pattyF = legTop(yield* litFootSteps(BABY.id, pose({ curl: 0.5, wiggle: [0.4, -0.3, 0.3, -0.3, 0.3] }), BABY.w, { leg: 40, light: SUNLIGHT }));
-  const colP = legColumn(patty, { col: '#2a4a6a', a: 0.14 }, 60);
   yield;
   const colB = legColumn(bob, { col: '#2a4a6a', a: 0.12 }, 60);
   const body = bodySprite();
@@ -694,7 +685,7 @@ function* partsSteps(): Generator<void, Parts> {
   wx.fillStyle = wg;
   wx.fillRect(0, 0, 96, 48);
   wx.restore();
-  return (partsC.v = { bob, bobOw, patty, pattyF, colB, colP, body, caustics, wet });
+  return (partsC.v = { bob, bobOw, colB, body, caustics, wet });
 }
 function partsAt(): Parts {
   if (partsC.v) return partsC.v;
@@ -802,7 +793,7 @@ function burst(ctx: Ctx, t: number): void {
   }
 }
 
-/** Rings spreading on the water: round the urchin's rock at the step, where Bob lands, round Patty now and then. */
+/** Rings spreading on the water: round the urchin's rock at the step, where Bob lands. */
 function ripples(ctx: Ctx, t: number): void {
   ctx.lineWidth = 1.4;
   for (const [t0, x, y, rx] of [
@@ -931,16 +922,6 @@ function bob(ctx: Ctx, P: Parts, t: number): void {
   }
 }
 
-function patty(ctx: Ctx, P: Parts, t: number): void {
-  const k = t - STEP;
-  const flinch = k > 0 && k < 0.7 ? Math.sin((k / 0.7) * Math.PI) : 0;
-  const s = { tilt: Math.sin(t * w(TAU * 0.5)) * 0.02 - flinch * 0.08, sx: 1 + flinch * 0.04, sy: 1 - flinch * 0.06, lift: flinch * 50 };
-  const f = flinch > 0.2 ? P.pattyF : P.patty;
-  ctx.drawImage(softShadow(), BABY.x - BABY.w * 0.55, BABY.y - 6, BABY.w * 1.2, 12);
-  drawLegColumn(ctx, f, P.colP, s, BABY.x, BABY.y, BABY.w, 400);
-  drawLitFoot(ctx, f, s, BABY.x, BABY.y, BABY.w);
-}
-
 function scene(ctx: Ctx, P: Parts, t: number): void {
   gulls(ctx, t);
   caustics(ctx, P, t);
@@ -950,13 +931,12 @@ function scene(ctx: Ctx, P: Parts, t: number): void {
   const fl = flareAt(t);
   const s = bobAt(t);
   const press = t >= STEP - 0.04 && t < STEP + 0.3 ? 1 - Math.abs(t - STEP - 0.13) / 0.17 : 0;
-  // Bob behind the urchin while he's high over it (his sole meets its top), in front once he's in the water
-  const over = s.wet <= 0 && t < SPLASH;
+  // Bob behind the urchin's near spines while he's over it (his sole meets its top; hovering back over it at the loop's
+  // end too, so the loop point wraps without a jump), in front once he's in the water
+  const over = s.wet <= 0 && (t < SPLASH || t >= BACK1);
   burst(ctx, t);
   urchin(ctx, P, t, fl, sat(press), over ? () => bob(ctx, P, t) : undefined);
-  if (!over && t < SPLASH) bob(ctx, P, t);
-  patty(ctx, P, t);
-  if (!over && t >= SPLASH) bob(ctx, P, t);
+  if (!over) bob(ctx, P, t);
   droplets(ctx, t);
 }
 

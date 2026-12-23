@@ -16,18 +16,19 @@
 //
 // Far to near: the floor, the table and the pizza with its groove (still); the loop's glow (still); Clara (a sprite that
 // jolts); the cutter (a sprite that flies round the loop's end). Live: the cutter's hot head, the nick's flash and
-// sparks (top).
+// sparks (top); and all loop (the ambient) heat running along the carved loop, steam rising off the hot pie, the
+// pendant's pool breathing a little, the wheel still grinding sparks off her toenail.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -741,6 +742,166 @@ const END = along(1);
 /** How far along the away path the cutter gets before it has faded out. */
 const AWAY_REACH = 0.38;
 
+// ——— live: the loop stays hot (the ambient) ———
+
+/** How much of a sprite covers a point on the card (0…1), from its baked image's alpha sampled once at a third of its
+ *  size, taken back through its live placing (Stampede's coverOf). */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 3): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+
+/** A light swelling (k > 0) or sinking (k < 0) round (x, y), out to r: it scales what's already lit there instead of
+ *  adding over it, so the dark stays dark (card-double's flameLight). */
+function poolLight(ctx: Ctx, x: number, y: number, r: number, k: number): void {
+  if (Math.abs(k) < 0.005) return;
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  const col = k > 0 ? '#5a3410' : '#7a6a78';
+  const a = Math.min(1, Math.abs(k));
+  g.addColorStop(0, rgba(col, a));
+  g.addColorStop(0.5, rgba(col, a * 0.6));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.globalCompositeOperation = k > 0 ? 'color-dodge' : 'multiply';
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): heat running along the carved loop the way the cutter went (bright pulses
+ *  sliding out and round and back to her toes, kept off her foot and the cutter, which lie over it); steam rising off
+ *  the hot pie in slow curling wisps; the pendant's pool breathing a little; the wheel still grinding at her toenail
+ *  (the nick's flash flickering, sparks spitting off it up and away). A function of the loop's phase p only, so the
+ *  loop is seamless. */
+function cutterAmbient(k: CardLive): RareAmbient {
+  const cl = k.sprite('clara');
+  const ct = k.sprite('cutter');
+  const nk = k.sprite('nick');
+  const onClara = coverOf(k, 'clara', cl);
+  const onCutter = coverOf(k, 'cutter', ct);
+  const clear = (x: number, y: number) => (1 - onClara(x, y)) * (1 - onCutter(x, y));
+  const PULSES = 3;
+  const TAIL = 34;
+  const N = CARVE.length;
+  const NW = k.calm ? 3 : 8;
+  const wisps = Array.from({ length: NW }, (_, i) => {
+    const a = hash(i, 61) * TAU;
+    const r = Math.sqrt(hash(i, 62)) * PZ.r * 0.75;
+    return { x: PZ.x + Math.cos(a) * r, y: PZ.y + Math.sin(a) * r, f0: i / NW + hash(i, 63) * 0.08, dx: (hash(i, 64) - 0.5) * 50, dy: -10 - hash(i, 65) * 30, curl: 1 + Math.floor(hash(i, 66) * 2), ph: hash(i, 67) * TAU, s: 22 + hash(i, 68) * 18 };
+  });
+  const NS = k.calm ? 3 : 8;
+  const sparks = Array.from({ length: NS }, (_, i) => ({ f0: i / NS + hash(i, 71) * 0.05, ang: Math.PI * 1.42 + (hash(i, 72) - 0.5) * 1.1, sp: 60 + hash(i, 73) * 60 }));
+  const SPARK_C = 6;
+  return {
+    update(p) {
+      // (the grinding: the nick's flash flickers, wherever the beat has it)
+      nk.alpha *= 0.86 + 0.07 * Math.sin(TAU * (17 * p)) + 0.07 * Math.sin(TAU * (31 * p + 0.3));
+    },
+    draw(ctx, p) {
+      // the pendant's pool breathing: the lamp's warm light swelling and sinking a little
+      poolLight(ctx, LAMP.x + 10, LAMP.y + 20, 230, 0.07 * Math.sin(TAU * 2 * p) + 0.03 * Math.sin(TAU * (5 * p + 0.3)));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      // heat running along the groove: each pulse a bright head with a fading tail, out and round and back
+      for (let j = 0; j < PULSES; j++) {
+        const head = ((j / PULSES + 2 * p) % 1) * (N + TAIL);
+        for (let s = 0; s < TAIL; s += 2) {
+          const i = Math.floor(head) - s;
+          if (i < 1 || i >= N) continue;
+          const [x0, y0] = CARVE[i - 1];
+          const [x1, y1] = CARVE[i];
+          const c = clear((x0 + x1) / 2, (y0 + y1) / 2);
+          // (in at the start of the loop and out at the nick: never a pop)
+          const ends = Math.min(1, i / 20, (N - i) / 20);
+          const a = (1 - s / TAIL) ** 1.5 * c * ends;
+          if (a < 0.03) continue;
+          ctx.strokeStyle = rgba('#ff9a3a', 0.45 * a);
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+          ctx.strokeStyle = rgba('#fff0c0', 0.75 * a);
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+      // sparks off her toenail: streaks thrown up and away from the wheel, falling as they cool
+      const lit = nk.alpha;
+      for (const sp of sparks) {
+        const f = (sp.f0 + SPARK_C * p) % 1;
+        const t = f / 0.6;
+        if (t >= 1) continue;
+        const life = Math.min(1, t / 0.1) * (1 - t) * lit;
+        if (life < 0.03) continue;
+        const at = (tt: number): Pt => [NICK[0] + Math.cos(sp.ang) * sp.sp * tt, NICK[1] + Math.sin(sp.ang) * sp.sp * tt + 30 * tt * tt];
+        const [x0, y0] = at(Math.max(0, t - 0.14));
+        const [x1, y1] = at(t);
+        for (const [w, c, al] of [[4, '#ff7a20', 0.45], [1.9, '#ffd070', 1], [1, '#fff8e0', 1]] as const) {
+          ctx.strokeStyle = rgba(c, al * life);
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // steam rising off the pie towards us: soft wisps swelling, curling and thinning out
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      for (const w of wisps) {
+        const f = (w.f0 + p) % 1;
+        const a = Math.sin(Math.PI * f) ** 1.5 * 0.45;
+        if (a < 0.01) continue;
+        const cx = w.x + w.dx * f + Math.sin(TAU * (w.curl * p) + w.ph) * 8 * f;
+        const cy = w.y + w.dy * f + Math.cos(TAU * (w.curl * p) + w.ph) * 6 * f;
+        const r = w.s * (0.6 + f);
+        for (let b = 0; b < 3; b++) {
+          const ox = Math.cos(w.ph + b * 2.1 + TAU * p) * r * 0.35;
+          const oy = Math.sin(w.ph + b * 2.1 + TAU * p) * r * 0.25;
+          const c = clear(cx + ox, cy + oy);
+          if (c < 0.05) continue;
+          const g = ctx.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, r);
+          g.addColorStop(0, rgba('#fff6e8', a * c));
+          g.addColorStop(0.6, rgba('#ffe8cc', a * c * 0.4));
+          g.addColorStop(1, rgba('#ffe8cc', 0));
+          ctx.fillStyle = g;
+          ctx.fillRect(cx + ox - r, cy + oy - r, r * 2, r * 2);
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   PIZZACUTTER_CARD,
   rareLive({
@@ -812,5 +973,6 @@ registerCardScene(
         },
       };
     },
+    ambient: cutterAmbient,
   }),
 );

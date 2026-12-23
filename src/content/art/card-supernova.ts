@@ -636,17 +636,21 @@ function footAt(i: number, t: number): { x: number; y: number; rot: number; flip
   // (its idle hops fade out as it's hit and back in after its last hop home, so it never jumps)
   const idleOn = fly === 0 ? 1 : 1 - sat(fly * 8) + sstep(0.85, 1, back);
   const idle = Math.max(0, Math.sin(t * w(1.6) + i * 2)) * 9 * Math.min(1, idleOn);
-  let x = f.x;
+  // (and between hops they shift their weight, leaning a little from side to side over their soles: never all still at
+  // once; feetAt turns them round their middles, so the sole's slide is taken back here)
+  const rock = (Math.sin(t * w(2.4) + i * 2.6) * 0.045 + Math.sin(t * w(5.5) + i * 1.1) * 0.014) * Math.min(1, idleOn);
+  const lean = Math.sin(rock) * f.w * 0.62;
+  let x = f.x + lean;
   let y = f.y - idle;
-  let rot = 0;
+  let rot = rock;
   let flipY = 1;
   let sq = 0;
   if (fly > 0 && back < 1) {
     // out: an arc back and up, a whole turn over backwards
     const e = 1 - (1 - fly) * (1 - fly);
-    x = f.x + f.away[0] * e;
+    x = f.x + lean + f.away[0] * e;
     y = f.y + f.away[1] * e - Math.sin(Math.PI * fly) * (90 + f.w * 0.3);
-    rot = f.spin * TAU * e;
+    rot = f.spin * TAU * e + rock;
     if (fly >= 1) {
       // landed out there; a squash, then hops home
       const land = t - f.hit - 0.8;
@@ -656,7 +660,7 @@ function footAt(i: number, t: number): { x: number; y: number; rot: number; flip
         const hops = 3;
         const k = hb * hops;
         const hop = Math.sin((k % 1) * Math.PI);
-        x = lerp(f.x + f.away[0], f.x, hb);
+        x = lerp(f.x + f.away[0], f.x, hb) + lean;
         y = lerp(f.y + f.away[1], f.y, hb) - hop * 16;
       }
     }
@@ -720,7 +724,7 @@ function ballAt(ctx: Ctx, P: Parts, p: Pose, t: number): void {
   }
   if (p.ball <= 0.01) return;
   // (it breathes a little while it's whole; it swells out of the ground when it grows back)
-  const breathe = 1 + Math.sin(t * w(1)) * 0.012;
+  const breathe = 1 + Math.sin(t * w(1)) * 0.018;
   const k = (p.ball < 1 ? p.ball ** 0.8 : 1) * breathe;
   const sx = k * (1 + p.squash * 0.25);
   const sy = k * (1 - p.squash * 0.38);
