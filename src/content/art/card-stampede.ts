@@ -13,7 +13,9 @@
 // hooves); the feet are the roster's own.
 //
 // Far to near: the street, the far bulls, the dust (painted once); the feet (one sprite: knocked back); the lead bull (a
-// sprite: it surges). Live: the beat (the slam's flash and the dust burst).
+// sprite: it surges). Live: the beat (the slam's flash and the dust burst), and all loop (the ambient) the dust the
+// lead bull drags behind it rolling up and away, and dust glinting in the sun over the street (behind the bull and the
+// feet: neither is ever drawn over).
 
 import { type CardSceneSpec, cardVignette } from '../../art/scene/card';
 import { formTone, rampOf, sheen } from '../../art/scene/form';
@@ -22,12 +24,12 @@ import { keyLight } from '../../art/scene/keyLight';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
 import { type V3, dot, norm, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, fbm, hash, lerp3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive, rise, spring } from '../../art/scene/rare';
 import { STANCES } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
 import { softly } from '../../art/scene/paint';
-import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type Ctx, makeCanvas, rgba } from '../../art/util';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -860,6 +862,141 @@ function impact(ctx: Ctx, r: R | null, k: number): void {
   glowFast(ctx, x, y, 7 * k, '#ffffff', 0.95 * Math.min(1, k));
 }
 
+// ——— live: the dust never settles (the ambient) ———
+
+const TAU = Math.PI * 2;
+
+/** A sprite's coverage at a card point (0…1), with its live placing: its baked image's alpha sampled once on a coarse
+ *  grid (a few kB, no canvas kept), the point taken back through the sprite's offset, turn and scale round its pivot. */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 3): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+
+/** A sprite's baked image laid down again with its live placing, clipped to `clip` (card units): over what the ambient
+ *  drew where the sprite stands in front of it (its own pixels exactly as the stack drew them). */
+function redraw(ctx: Ctx, k: CardLive, id: string, s: CardSprite, clip: (c: Ctx) => void): void {
+  const { img, box } = k.image(id);
+  ctx.save();
+  ctx.beginPath();
+  clip(ctx);
+  ctx.clip();
+  const [px, py] = s.pivot;
+  ctx.translate(px + s.x, py + s.y);
+  ctx.rotate(s.rotation);
+  ctx.scale(s.scaleX, s.scaleY);
+  ctx.translate(-px, -py);
+  ctx.drawImage(img, box.x, box.y, box.w, box.h);
+  ctx.restore();
+}
+
+/** One puff of the rolling dust: lit on its sun side (up and left), warm in its shade, as the still's dust. */
+function puff(ctx: Ctx, x: number, y: number, rad: number, a: number): void {
+  const gr = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.45, rad * 0.05, x, y, rad);
+  gr.addColorStop(0, rgba('#f6e2be', a * 0.9));
+  gr.addColorStop(0.45, rgba('#d6b68a', a * 0.75));
+  gr.addColorStop(0.8, rgba('#b08e68', a * 0.4));
+  gr.addColorStop(1, rgba('#a08060', 0));
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, TAU);
+  ctx.fill();
+}
+
+/** The ambient (all loop, under the beat): the dust the lead bull's driving hind hooves throw up behind it rolling up
+ *  and back and thinning, again and again, as the herd's dust never settles; and dust glinting in the sun over the
+ *  street, drifting up on the heat (dim in the left wall's shade, bright in the sun). The bull's hind quarters stand in
+ *  front of its dust, so they're laid down again over it; the motes are kept off the bull and the feet. A function of
+ *  the loop's phase p only (whole cycles), so the loop is seamless. */
+function stampedeAmbient(k: CardLive): RareAmbient {
+  const bull = k.sprite('herd');
+  const fs = k.sprite('feet');
+  const onBull = coverOf(k, 'herd', bull);
+  const onFeet = coverOf(k, 'feet', fs);
+  const [hx, hy] = onCard(LEAD, [-1.45, -0.1, 0]);
+  const DX = hx - 10;
+  const DY = hy + 2;
+  const NP = k.calm ? 5 : 12;
+  const puffs = Array.from({ length: NP }, (_, i) => ({
+    x: DX + (hash(i, 31) - 0.55) * 80,
+    f0: (i + hash(i, 32) * 0.5) / NP,
+    c: hash(i, 33) < 0.35 ? 2 : 1,
+    r: 13 + hash(i, 34) * 11,
+    up: 34 + hash(i, 35) * 30,
+    back: 26 + hash(i, 36) * 40,
+    ph: hash(i, 37) * TAU,
+  }));
+  const NM = k.calm ? 22 : 64;
+  const motes = Array.from({ length: NM }, (_, i) => ({
+    x: 20 + hash(i, 41) * 530,
+    f0: hash(i, 42),
+    c: 1 + Math.floor(hash(i, 43) * 2),
+    sway: 1 + Math.floor(hash(i, 44) * 2),
+    amp: 5 + hash(i, 45) * 12,
+    glint: 3 + Math.floor(hash(i, 46) * 3),
+    ph: hash(i, 47) * TAU,
+    r: 1.2 + hash(i, 48) * 1.2,
+  }));
+  /** The hind quarters (the bull's part left of its head and above the front hoof's dust and the slam): laid down again
+   *  over the rolling dust. */
+  const HIND = LEAD_BOX.x + LEAD_BOX.w * 0.55;
+  return {
+    draw(ctx, p) {
+      // the dust behind the bull, rolling up and back
+      for (const q of puffs) {
+        const f = (q.f0 + q.c * p) % 1;
+        const e = 1 - (1 - f) * (1 - f);
+        const x = q.x - q.back * e + Math.sin(TAU * p + q.ph) * 3;
+        const y = DY - 4 - q.up * e;
+        const a = 0.55 * Math.sin(Math.PI * f) ** 1.2;
+        if (a > 0.01) puff(ctx, x, y, q.r * (0.6 + 0.9 * e), a);
+      }
+      redraw(ctx, k, 'herd', bull, (c) => c.rect(LEAD_BOX.x - 40, 0, HIND - LEAD_BOX.x + 40, H));
+      // the motes in the sun
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const m of motes) {
+        const f = (m.f0 + m.c * p) % 1;
+        const y = 262 - f * 150;
+        const x = m.x + Math.sin(TAU * m.sway * p + m.ph) * m.amp + f * 14;
+        // (lit in the sun: the left wall's shade over the street's left side; none on the bull or the feet)
+        const sun = smooth(70, 200, x + (250 - y) * 0.35);
+        const clear = (1 - onBull(x, y)) * (1 - onFeet(x, y));
+        const a = sun * clear * Math.sin(Math.PI * f) * (0.45 + 0.55 * Math.sin(TAU * m.glint * p + m.ph) ** 2);
+        if (a < 0.02) continue;
+        ctx.fillStyle = rgba('#fff2cc', a);
+        ctx.beginPath();
+        ctx.arc(x, y, m.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export const STAMPEDE_CARD: CardSceneSpec = {
   id: 'stampede',
   frame: 'window',
@@ -974,5 +1111,6 @@ registerCardScene(
         },
       };
     },
+    ambient: stampedeAmbient,
   }),
 );
