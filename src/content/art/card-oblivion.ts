@@ -15,7 +15,7 @@
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
-import { loopRate } from '../../art/scene/cardLive';
+import { loopRate, stillMatched } from '../../art/scene/cardLive';
 import { SPLIT, glowFast, lightPool } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
 import { texture } from '../../art/scene/texture';
@@ -1112,8 +1112,51 @@ function clipOld(ctx: Ctx, fx: number | null): void {
   ctx.clip();
 }
 
+/** The live sway (a skew about the base) of a pop-up at phase `ph`, `tall` its height over its distance: the warm air
+ *  off the lamp rising over the page in slow swells, a quicker flutter on top (whole turns a loop: no join). Set per
+ *  frame by `scene`'s clock. */
+let draughtT = 0;
+function draught(ph: number, tall: number): number {
+  const t = draughtT;
+  const k = Math.min(0.03, 0.008 + tall * 0.06);
+  return k * (0.7 * Math.sin(t * w((Math.PI * 2) / LOOP) * 2 + ph) + 0.3 * Math.sin(t * w(5.5) + ph * 2.3));
+}
+
+/** Dust turning in the lamp's light over the page: motes riding the warm air up and across from the lamp on the
+ *  left, each on its own lane, catching the light as they turn and lost as they leave it (whole turns a loop). */
+function lampDust(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const r = rng(77);
+  for (let i = 0; i < 48; i++) {
+    const x0 = r() * 460;
+    const y0 = 20 + r() * 190;
+    const len = 70 + r() * 90;
+    const ang = -0.5 + r() * 0.6;
+    const turns = r() < 0.4 ? 2 : 1;
+    const ph = r();
+    const sz = 1.1 + r() * 1.5;
+    const spin = Math.floor(2 + r() * 4);
+    const u = (((t / LOOP) * turns + ph) % 1 + 1) % 1;
+    const x = x0 + Math.cos(ang) * len * u + Math.sin(u * Math.PI * 4 + i) * 5;
+    const y = y0 + Math.sin(ang) * len * u;
+    // (lit by the lamp up to the left: brighter near it)
+    const lit = 0.35 + 0.65 * Math.max(0, 1 - Math.hypot(x - (LAMP.x + 80), y - (LAMP.y + 60)) / 520);
+    const glint = 0.55 + 0.45 * Math.sin(t * w((Math.PI * 2 * spin) / LOOP) + i * 2.7);
+    const a = Math.sin(Math.PI * u) * lit * glint;
+    if (a < 0.02) continue;
+    glowFast(ctx, x, y, sz * 3, '#ffc878', a * 0.5);
+    ctx.fillStyle = rgba('#fff0d0', Math.min(1, a * 1.1));
+    ctx.beginPath();
+    ctx.arc(x, y, sz * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** The scene at t (everything the top drawing lays over the page). */
 function scene(ctx: Ctx, t: number, still = false): void {
+  draughtT = t;
   const fx = still ? null : foldAt(t);
   const er = eraseAt(t);
   // the erased circle (the old page's, so left of the fold while the leaf turns)
@@ -1135,18 +1178,16 @@ function scene(ctx: Ctx, t: number, still = false): void {
         const st = standAt(at.x, at.y, erased(f), t);
         if (st <= 0.01) return;
         const im = flatImg(i);
+        // (live: the lamp's warm air rising off the page sways the pop-ups on their folds, each on its own beat, the
+        // tall and the near ones more; the paper flexes a little as it goes)
+        const sway = still ? 0 : draught(f.X * 1.7 + f.d * 0.9, f.h / f.d);
         ctx.save();
         ctx.translate(at.x, at.y);
-        ctx.scale(1, st);
+        ctx.transform(1, 0, sway, 1, 0, 0);
+        ctx.scale(1, st * (1 - Math.abs(sway) * 0.35));
         ctx.drawImage(im.c, -im.ox, -im.oy);
+        if (f.kind === 'windmill') sails(ctx, 0, -at.h * 0.66, at.h * 0.48, still ? STILL_T * w(0.5) + 0.3 : stillMatched(t, w(2.4), w(0.5), STILL_T) + 0.3);
         ctx.restore();
-        if (f.kind === 'windmill') {
-          ctx.save();
-          ctx.translate(at.x, at.y);
-          ctx.scale(1, st);
-          sails(ctx, 0, -at.h * 0.66, at.h * 0.48, t * w(0.5) + 0.3);
-          ctx.restore();
-        }
       },
     });
   });
@@ -1162,6 +1203,7 @@ function scene(ctx: Ctx, t: number, still = false): void {
         const hop = Math.max(0, Math.sin(t * w(1.5) + i * 2.1)) ** 6 * 3 + (t > T.stamp ? Math.sin(sat((t - T.stamp - i * 0.05) / 0.45) * Math.PI) * 12 : 0);
         ctx.save();
         ctx.translate(x, y - hop);
+        if (!still) ctx.transform(1, 0, draught(pf.X * 1.7 + pf.d * 0.9 + 0.8, 0.3), 1, 0, 0);
         ctx.scale(1, st);
         ctx.drawImage(im.c, -im.ox, -im.oy);
         ctx.restore();
@@ -1259,6 +1301,7 @@ function scene(ctx: Ctx, t: number, still = false): void {
     ctx.fillRect(x, y, 1.6, 1.6);
   }
   ctx.globalAlpha = 1;
+  if (!still) lampDust(ctx, t);
   drawPeel(ctx, t);
   // the stamp's flash
   if (t > T.stamp - 0.02 && t < T.stamp + 0.5) {
