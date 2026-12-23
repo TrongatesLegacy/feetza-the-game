@@ -17,11 +17,11 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast, lightPool } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -845,6 +845,85 @@ function pipsOnScreen(): [number, number][] {
   return out;
 }
 
+/** The die's outline in the still: the hull of its eight corners on screen (a little outside its rounded edges). */
+function dieHull(): [number, number][] {
+  const rot = turn(DIE.yaw, DIE.pitch, DIE.roll);
+  const A = DIE.a;
+  const pts: [number, number][] = [];
+  for (const x of [-A, A]) for (const y of [-A, A]) for (const z of [-A, A]) pts.push([DIE.x + rot[0] * x + rot[1] * y + rot[2] * z, DIE.y + rot[3] * x + rot[4] * y + rot[5] * z]);
+  // (the convex hull, by the monotone chain)
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const q of list) {
+      while (h.length >= 2 && cr(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop();
+      h.push(q);
+    }
+    h.pop();
+    return h;
+  };
+  return [...half(pts), ...half([...pts].reverse())];
+}
+
+/** Whether (x, y) is open night sky in the still: between the house fronts, above the arch or through it. */
+function inSky(x: number, y: number): boolean {
+  if (y >= ARCH.y) return false;
+  const xl = laneX(true, ARCH.y);
+  const xr = laneX(false, ARCH.y);
+  const left = y < 8 ? xl - 40 + 34 * (y / 8) : xl - 6 + (6 * (y - 8)) / (ARCH.y - 8);
+  const right = y < 14 ? xr + 50 - 44 * (y / 14) : xr + 6 - (6 * (y - 14)) / (ARCH.y - 14);
+  if (x < left + 2 || x > right - 2) return false;
+  if (y < ARCH.top - 16) return true;
+  // the arch's span: only through its opening, under the curve
+  if (x < xl + 4 || x > xr - 4) return false;
+  const t = (x - xl - 2) / (xr - xl - 4);
+  return y > (1 - t) ** 2 * (ARCH.top + 22) + 2 * t * (1 - t) * (ARCH.top - 14) + t * t * (ARCH.top + 22) + 3;
+}
+
+/** The ambient (all loop, under the beat): the pips burning like embers, each flickering on its own over a slow swell
+ *  the whole die breathes with, and its warm light on the steps swelling with it; the stars over the lane's top
+ *  twinkling, a few at a time, in the open sky. */
+function refillAmbient(k: CardLive): RareAmbient {
+  const s = k.sprite('die');
+  const pips = pipsOnScreen().map(([x, y], i) => ({ x, y, ph: hash(i, 41), f: 5 + Math.floor(hash(i, 42) * 4) }));
+  const hull = dieHull();
+  const stars = Array.from({ length: 40 }, (_, i) => ({ x: hash(i, 3) * W, y: hash(i, 4) * (ARCH.y - 10), b: 0.3 + hash(i, 5) * 0.5, c: 1 + (i % 3), ph: hash(i, 43) }))
+    // (not the moon's, nor behind the tumble's faint copies of the die up the steps, nor its speed lines)
+    .filter((st) => inSky(st.x, st.y) && Math.hypot(st.x - MOON.x, st.y - MOON.y) > MOON.r + 6 && st.x < DIE.x + 30);
+  return {
+    draw(ctx, p) {
+      // the swell: three times a loop, the light inside the die rising and falling
+      const sw = 0.5 + 0.5 * Math.sin(TAU * 3 * p);
+      // its light on the steps round its foot, and the stars (both kept off the die, which stands in front of them)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      const cr = Math.cos(s.rotation);
+      const sr = Math.sin(s.rotation);
+      const at = (x: number, y: number): [number, number] => [DIE.x + (x - DIE.x) * cr - (y - DIE.y) * sr + s.x, DIE.y + (x - DIE.x) * sr + (y - DIE.y) * cr + s.y];
+      hull.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(...at(x, y)) : ctx.lineTo(...at(x, y))));
+      ctx.closePath();
+      ctx.clip('evenodd');
+      for (const st of stars) {
+        const a = Math.max(0, Math.sin(TAU * (st.c * p + st.ph))) ** 6;
+        if (a > 0.03) twinkle(ctx, st.x + 0.6, st.y + 0.6, 3 + 3 * st.b, a * (0.5 + st.b * 0.6), 0, '#e8eeff');
+      }
+      ctx.translate(DIE.x, NOSES[LANDING] + 2);
+      ctx.scale(1, 0.22);
+      glowFast(ctx, 0, 0, 190, '#ffa83a', 0.08 + 0.22 * sw);
+      ctx.restore();
+      // the pips, each an ember: a flicker of its own on the swell (turned and moved with the die)
+      for (const q of pips) {
+        const e = 0.25 + sw * 0.3 + 0.45 * (0.5 + 0.5 * Math.sin(TAU * (q.f * p + q.ph))) * (0.7 + 0.3 * Math.sin(TAU * (13 * p + q.ph * 3)));
+        const [x, y] = at(q.x, q.y);
+        glowFast(ctx, x, y, 15, '#ff9a30', 0.5 * e);
+        glowFast(ctx, x, y, 6.5, '#fff0c0', 0.7 * e * e);
+      }
+    },
+  };
+}
+
 /** The beat's blur: copies of the die trailing it, each a little behind in the hop (its lag) and fainter. */
 /** When in the beat (0…1) the die lands again. */
 const LAND = 0.7;
@@ -860,6 +939,7 @@ registerCardScene(
     at: 1.4,
     dur: 1.6,
     sprites: { die: 1 },
+    ambient: refillAmbient,
     setup(k) {
       const s = k.sprite('die');
       const dieImg = k.image('die');
