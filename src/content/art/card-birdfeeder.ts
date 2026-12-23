@@ -1078,7 +1078,8 @@ function wingPx(wg: Wing): (x: number, y: number, o: Float32Array) => void {
     o[2] = tone(o[2] + 70 * thru);
     // the white mirror near the dark tip
     if (fe.mirror) {
-      const m = 1 - smooth(0.25, 0.4, Math.hypot((t - 0.86) * 3.2, s * 0.9));
+      // (soft: at full white it read as a detached tick at the small sizes)
+      const m = (1 - smooth(0.25, 0.4, Math.hypot((t - 0.86) * 3.2, s * 0.9))) * 0.7;
       o[0] = o[0] * (1 - m) + 255 * m;
       o[1] = o[1] * (1 - m) + 246 * m;
       o[2] = o[2] * (1 - m) + 220 * m;
@@ -1427,11 +1428,14 @@ const SP_BOX = (i: number) => {
 // ——— the picture ———
 
 const GULL_BOX = { x: 228, y: 86, w: 156, h: 118 };
-const NEAR_BOX = { x: 306, y: 34, w: 182, h: 150 };
-const FAR_BOX = { x: 160, y: 32, w: 148, h: 122 };
+// (each wing's box holds the whole wing, feather tip to feather tip and the sun's rim on them: the outer primaries
+// reach far past the leading edge's tip (the near wing's outer ones are 85 units long), so a box drawn round the
+// leading edge cut them square. The sprite turns as a whole in the beat, so the box needs only the wing at rest.)
+const NEAR_BOX = { x: 306, y: 42, w: 238, h: 122 };
+const FAR_BOX = { x: 130, y: 41, w: 180, h: 107 };
 const TRAY_BOX = { x: 196, y: 196, w: 196, h: 70 };
 const TRAY_SPRITE = { x: 194, y: 194, w: 200, h: 74 };
-const CRUST_BOX = { x: 172, y: 195, w: 72, h: 98 };
+const CRUST_BOX = { x: 172, y: 195, w: 72, h: 90 };
 
 function world(ctx: Ctx): void {
   pixels(ctx, { x: 0, y: 0, w: W, h: H }, gardenPx);
@@ -1468,7 +1472,7 @@ export const BIRDFEEDER_CARD: CardSceneSpec = {
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'far', motion: 'sprite', box: FAR_BOX, draw: (ctx) => wing(ctx, FAR, FAR_BOX) },
     { id: 'tray', motion: 'sprite', box: TRAY_SPRITE, draw: (ctx) => tray(ctx) },
-    { id: 'gull', box: { x: 200, y: 84, w: 216, h: 156 }, draw: (ctx) => {
+    { id: 'gull', box: { x: 200, y: 86, w: 216, h: 153 }, draw: (ctx) => {
       gullBody(ctx);
     } },
     { id: 'near', motion: 'sprite', box: NEAR_BOX, draw: (ctx) => wing(ctx, NEAR, NEAR_BOX) },
@@ -1521,14 +1525,15 @@ function petal(ctx: Ctx, x: number, y: number, r: number, rot: number, flip: num
 }
 
 /** The ambient, a function of the loop's phase p (whole cycles a loop): blossom petals letting go of the two boughs and
- *  fluttering down to the lawn either side of the table (never across the gull, its wings or the sparrows), tumbling
+ *  fluttering down to the lawn either side of the table (never across the gull or the sparrows, and hidden behind a
+ *  wing whose beat sweeps across one), tumbling
  *  and swaying, warmed by the gull's light as they pass near it; and the four sparrows beating their wings as they hover
  *  round the table (a quick flutter and a bob, each its own), the beat's burst riding on top. */
 function blossomAmbient(k: CardLive): RareAmbient {
   const n = k.calm ? 6 : 18;
   const petals = Array.from({ length: n }, (_, i) => {
     const left = i % 3 !== 2;
-    // (clear of the wings' tips even at the top of the beat's wingbeat)
+    // (clear of the wings at rest; the near wing's downstroke sweeps its tip across the right-hand ones: hidden())
     const x0 = left ? 6 + hash(i, 71) * 104 : 518 + hash(i, 71) * 40;
     return {
       x0,
@@ -1544,6 +1549,29 @@ function blossomAmbient(k: CardLive): RareAmbient {
     };
   });
   const sps = SPARROWS.map((_, i) => k.sprite(`sp${i}`));
+  const nearS = k.sprite('near');
+  const farS = k.sprite('far');
+  /** How much of a petal (at x, y, radius r) a wing hides as it beats (0…1): the petals fall behind the gull, and the
+   *  near wing's downstroke sweeps its tip past the right-hand ones near the card's edge. The point turned back into the
+   *  wing at rest (its sprite turns round its shoulder), nine samples over the petal and a little round it (so it's gone
+   *  before it reaches the feathers' rim glow, and fades out over a few steps rather than popping). */
+  const hidden = (x: number, y: number, r: number): number => {
+    let n = 0;
+    for (const [wg, s] of [[NEAR, nearS], [FAR, farS]] as const) {
+      if (!s.rotation) continue;
+      const c = Math.cos(-s.rotation);
+      const sn = Math.sin(-s.rotation);
+      const e = r + 2.5;
+      for (const [ox, oy] of [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e], [e * 0.7, e * 0.7], [-e * 0.7, e * 0.7], [e * 0.7, -e * 0.7], [-e * 0.7, -e * 0.7]]) {
+        const dx = x + ox - wg.s[0];
+        const dy = y + oy - wg.s[1];
+        const X = wg.s[0] + dx * c - dy * sn;
+        const Y = wg.s[1] + dx * sn + dy * c;
+        if (wg.feathers.some((f) => inFeather(f, X, Y))) n++;
+      }
+    }
+    return Math.min(1, n / 9);
+  };
   /** Each sparrow's wingbeats (whole cycles a loop: about four a second) and its bob. */
   const wing = SPARROWS.map((_, i) => ({ beats: 19 + i * 2, bob: 2 + (i % 2), ph: i * 1.7 }));
   return {
@@ -1564,7 +1592,8 @@ function blossomAmbient(k: CardLive): RareAmbient {
         const c = Math.cos(TAU * q.spin * p + q.ph);
         const flip = Math.sign(c || 1) * Math.max(0.25, Math.abs(c));
         // (in at nothing as it lets go of the bough)
-        const a = Math.min(1, f * 10);
+        const a = Math.min(1, f * 10) * (1 - hidden(x, y, q.r));
+        if (a <= 0) continue;
         petal(ctx, x, y, q.r, q.ph + Math.sin(TAU * q.sway * p) * 0.8, flip, gullLight(x, y) * 1.4, a);
       }
     },
