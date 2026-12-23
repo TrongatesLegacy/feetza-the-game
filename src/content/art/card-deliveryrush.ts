@@ -14,15 +14,17 @@
 //
 // Far to near: the depot, the lamp, the chute, the speed lines and the coins (still); the box with its shadow and the
 // red it spills on the steel (a sprite that whips in round the bend). Live (top): the speed streaks flaring behind it, a
-// burst of coins out of the chute's end.
+// burst of coins out of the chute's end. All loop (the ambient): streaks of light sliding back up the polish behind
+// the box, the timer's red light breathing on the steel, the coins winking as they spin, dust drifting in the lamp's
+// cone.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive, spring } from '../../art/scene/rare';
 import { coin, twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1087,6 +1089,147 @@ const FROM = (() => {
   return [a[0] - b[0], a[1] - b[1]];
 })();
 
+// ——— live: the rush never stops (the ambient) ———
+
+/** A sprite's coverage at a card point (0…1), with its live placing: its baked image's alpha sampled once on a coarse
+ *  grid (a few kB, no canvas kept), the point taken back through the sprite's offset, turn and scale round its pivot. */
+function coverOf(k: CardLive, id: string, s: CardSprite, step = 2): (x: number, y: number) => number {
+  const { img, box } = k.image(id);
+  const gw = Math.ceil(box.w / step);
+  const gh = Math.ceil(box.h / step);
+  let a: Uint8Array | null = null;
+  return (x, y) => {
+    if (!a) {
+      const [c, g] = makeCanvas(gw, gh);
+      g.drawImage(img, 0, 0, gw, gh);
+      const d = g.getImageData(0, 0, gw, gh).data;
+      c.width = c.height = 0;
+      a = new Uint8Array(gw * gh);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    }
+    const [px, py] = s.pivot;
+    const dx = x - px - s.x;
+    const dy = y - py - s.y;
+    const cs = Math.cos(-s.rotation);
+    const sn = Math.sin(-s.rotation);
+    const lx = (dx * cs - dy * sn) / s.scaleX + px;
+    const ly = (dx * sn + dy * cs) / s.scaleY + py;
+    const gx = Math.floor((lx - box.x) / step);
+    const gy = Math.floor((ly - box.y) / step);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0;
+    return a[gy * gw + gx] / 255;
+  };
+}
+
+/** The ambient (all loop, under the beat): the rush, streaks of light sliding back up the trough's polish away from
+ *  the box (never over the box itself); the timer's red light breathing on the steel round it; the flying coins
+ *  winking in turn as they spin; and dust drifting down through the lamp's faint cone (in front of the dark depot only,
+ *  never over the coins or the chute). A function of the loop's phase p only, so the loop is seamless. */
+function deliveryRushAmbient(k: CardLive): RareAmbient {
+  const bx = k.sprite('box');
+  const onBox = coverOf(k, 'box', bx);
+  // the streaks: lines of light running back up the trough's polish behind the box (each at its own place across the
+  // dish, kept to the near side of it, clear of the guard rail on the far lip), where the inner face looks at us
+  const NL = k.calm ? 5 : 11;
+  const streaks = Array.from({ length: NL }, (_, i) => ({
+    al: -0.55 + (i / (NL - 1)) * 1.5 + (hash(i, 45) - 0.5) * 0.1,
+    c: 2 + (i % 3),
+    ph: hash(i, 46),
+    len: 0.3 + hash(i, 47) * 0.25,
+    w: 2.1 + hash(i, 48) * 1.8,
+  }));
+  /** A point of the trough's inner face at φ and section angle al, on the card, and whether it faces us. */
+  const onFace = (phi: number, al: number): [number, number, boolean] => {
+    const f = spiralFrame(phi);
+    const q = add(f.p, add(mul(f.a, TR * Math.sin(al)), mul(f.b, TR - TR * Math.cos(al))));
+    const n = add(mul(f.a, -Math.sin(al)), mul(f.b, Math.cos(al)));
+    const [x, y] = project(q);
+    return [x, y, dot(n, sub(CAM, q)) > 0];
+  };
+  /** The run of φ they slide up: from the box's trailing edge to well up the spiral. */
+  const PH0 = BOX_PHI + 0.15;
+  const PH1 = BOX_PHI + 1.9;
+  const { x: lx, y: ly } = LAMP_S;
+  const NM = k.calm ? 10 : 30;
+  const motes = Array.from({ length: NM }, (_, i) => ({
+    s: hash(i, 51),
+    f0: hash(i, 52),
+    sway: 1 + Math.floor(hash(i, 53) * 2),
+    amp: 3 + hash(i, 54) * 6,
+    glint: 2 + Math.floor(hash(i, 55) * 3),
+    ph: hash(i, 56) * TAU,
+    r: 1 + hash(i, 57) * 0.8,
+  }));
+  /** How clear of the coins and the chute's near lip a point is. */
+  const clear = (x: number, y: number): number => {
+    let c = smooth(186 - (y - 40) * 0.17, 176 - (y - 40) * 0.17, x);
+    for (const q of COINS) c *= smooth(q.r + 1, q.r + 5, Math.hypot(x - q.x, y - q.y));
+    return c;
+  };
+  return {
+    draw(ctx, p) {
+      // the timer's light breathing on the steel (scaled, so the dark stays dark)
+      const br = 0.6 * Math.sin(TAU * 2 * p) + 0.4 * Math.sin(TAU * (5 * p + 0.3));
+      ctx.save();
+      const g = ctx.createRadialGradient(LIT[0], LIT[1], 0, LIT[0], LIT[1], 230);
+      const col = br > 0 ? '#4a0c06' : '#8a8090';
+      const a = Math.min(1, Math.abs(br) * 0.14);
+      g.addColorStop(0, rgba(col, a));
+      g.addColorStop(0.5, rgba(col, a * 0.6));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.globalCompositeOperation = br > 0 ? 'color-dodge' : 'multiply';
+      ctx.fillStyle = g;
+      ctx.fillRect(LIT[0] - 230, LIT[1] - 230, 460, 460);
+      ctx.restore();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      // the rush: streaks of light sliding back up the polish away from the box, faded in and out along their run
+      for (const q of streaks) {
+        const f = (q.ph + q.c * p) % 1;
+        const fade = Math.sin(Math.PI * f) ** 1.2;
+        const head = PH0 + f * (PH1 - PH0);
+        const SEG = 8;
+        let prev = onFace(head - q.len, q.al);
+        for (let m = 1; m <= SEG; m++) {
+          const cur = onFace(head - q.len + (q.len * m) / SEG, q.al);
+          // (brightest at its head, tapering back; never over the box, nor where the face turns away)
+          const t = m / SEG;
+          const al = 0.9 * fade * t * (prev[2] && cur[2] ? 1 : 0) * (1 - onBox(prev[0], prev[1])) * (1 - onBox(cur[0], cur[1]));
+          if (al > 0.02) {
+            ctx.strokeStyle = rgba(t > 0.6 ? '#ffe6e0' : '#ff7a64', al);
+            ctx.lineWidth = q.w * (0.5 + 0.5 * t);
+            ctx.beginPath();
+            ctx.moveTo(prev[0], prev[1]);
+            ctx.lineTo(cur[0], cur[1]);
+            ctx.stroke();
+          }
+          prev = cur;
+        }
+      }
+      // the coins winking as they spin, each in its turn
+      COINS.forEach((c, i) => {
+        const w = Math.max(0, Math.sin(TAU * (2 * p + i * 0.37))) ** 6;
+        if (w > 0.02) twinkle(ctx, c.x - c.r * 0.25, c.y - c.r * 0.35, c.r * 0.9 * w, 0.9 * w, 0.3 * i);
+      });
+      // the dust in the lamp's cone
+      for (const m of motes) {
+        const f = (m.f0 + p) % 1;
+        const y = ly + 12 + f * 218;
+        const t = (y - ly - 6) / 224;
+        const x = lx - 8 - 62 * t + m.s * (16 + 164 * t) + Math.sin(TAU * m.sway * p + m.ph) * m.amp;
+        const al = (1 - t) ** 1.3 * clear(x, y) * Math.sin(Math.PI * f) * (0.45 + 0.55 * Math.sin(TAU * m.glint * p + m.ph) ** 2);
+        if (al < 0.02) continue;
+        ctx.fillStyle = rgba('#dce6ff', al);
+        ctx.beginPath();
+        ctx.arc(x, y, m.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   DELIVERYRUSH_CARD,
   rareLive({
@@ -1169,5 +1312,6 @@ registerCardScene(
         },
       };
     },
+    ambient: deliveryRushAmbient,
   }),
 );
