@@ -11,18 +11,20 @@
 // chamfer; the steel's brushed face, its rivet and its bevel catching the fan.
 //
 // Far to near: the night, the rooftops and the brick corner, the cobbles; the frame, the trough, the wheel and the
-// cutter; the sparks and their light (all still). Live: the flare, a burst of sparks and the glint (top).
+// cutter; the sparks and their light (all still). Live: the flare, a burst of sparks and the glint (top); all loop, the
+// stone turning, live sparks down the fan and the bite flickering (the ambient: loops never pause).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive } from '../../art/scene/rare';
+import { cardCache } from '../../art/scene/cardCache';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { twinkle } from '../../art/scene/treasure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -819,6 +821,187 @@ export const SHARP_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.55, 0.3),
 };
 
+/** The near leg's outline and the bearing block over the hub (they stand in front of the wheel's face). */
+function legPath(p: Path2D | Ctx): void {
+  p.moveTo(WH.x - 12, WH.y + 4);
+  p.lineTo(WH.x + 10, WH.y + 4);
+  p.lineTo(WH.x - 10, TROUGH + 50);
+  p.lineTo(WH.x - 36, TROUGH + 50);
+  p.closePath();
+}
+
+const SHARP = cardCache('sharp');
+const GRAIN = SHARP.slot<HTMLCanvasElement>();
+
+/** The stone's grain for the turning face (a cache: the wheel's disc, 1 px a unit): mid grey where it changes nothing
+ *  under overlay, darker and lighter in grains, scored rings and broad mottles, nothing over the iron hub or past the
+ *  rim. */
+function stoneGrain(): HTMLCanvasElement {
+  if (GRAIN.v) return GRAIN.v;
+  const R0 = WH.r;
+  const n = Math.ceil(R0 * 2 + 2);
+  const [cv, cg] = makeCanvas(n, n);
+  const img = cg.createImageData(n, n);
+  const d = img.data;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = i + 0.5 - n / 2;
+      const y = j + 0.5 - n / 2;
+      const u = Math.hypot(x, y) / R0;
+      const a = smooth(0.24, 0.3, u) * smooth(1, 0.96, u);
+      if (a <= 0) continue;
+      const v = 0.5 + (hash(i + 900, j) - 0.5) * 0.34 + (fbm(x * 0.45 + 40, y * 0.45) - 0.5) * 0.5 + (fbm(x * 0.05 + 9, y * 0.05 + 3) - 0.5) * 0.75 + Math.sin(u * 95 + fbm(x * 0.1, y * 0.1) * 5) * 0.06;
+      // a few worn, darker patches big enough to follow round at shop size
+      let wear = 0;
+      for (let q = 0; q < 5; q++) {
+        const pa = (q / 5) * TAU + hash(q, 32) * 0.8;
+        const pu = (0.45 + hash(q, 31) * 0.4) * R0;
+        const pr = 10 + hash(q, 33) * 6;
+        wear = Math.max(wear, Math.exp(-(((x - Math.cos(pa) * pu) ** 2 + (y - Math.sin(pa) * pu) ** 2) / (pr * pr))));
+      }
+      const o = (j * n + i) * 4;
+      d[o] = d[o + 1] = d[o + 2] = Math.round(255 * sat(v - 0.3 * wear));
+      d[o + 3] = Math.round(255 * a);
+    }
+  }
+  cg.putImageData(img, 0, 0);
+  GRAIN.v = cv;
+  return cv;
+}
+
+/** The ambient (all loop, under the beat): the wheel keeps turning and the fan keeps spraying. The stone's face carries
+ *  its grit and a few worn patches round clockwise (down past the blade, the way the sparks are thrown), lit by the
+ *  fan as they come round to it; the wet tread streams down past the bite; a live stream of sparks flies down the
+ *  fan's paths, white at the bite, gold, then orange as they cool; and the bite's glow flickers as the stone takes
+ *  the steel. Everything a whole number of times a loop. */
+function sharpAmbient(k: CardLive): RareAmbient {
+  const TURNS = 2;
+  const R0 = WH.r;
+  const fx = WH.x + WH.dx;
+  const fy = WH.y + WH.dy;
+  // the face's clip: the near disc, less the near leg and the bearing block (in front of it)
+  const face = new Path2D();
+  face.arc(WH.x, WH.y, R0 - 1.5, 0, TAU);
+  const notLeg = new Path2D();
+  notLeg.rect(0, 0, W, H);
+  legPath(notLeg);
+  const notBlock = new Path2D();
+  notBlock.rect(0, 0, W, H);
+  notBlock.roundRect(WH.x - 17, WH.y - 13, 32, 28, 4);
+  // the tread's clip: the far disc, less the near disc and the blade
+  const tread = new Path2D();
+  tread.rect(WH.x, fy - R0, R0 + WH.dx, R0 * 2);
+  const notNear = new Path2D();
+  notNear.rect(0, 0, W, H);
+  notNear.arc(WH.x, WH.y, R0 + 0.5, 0, TAU);
+  const farDisc = new Path2D();
+  farDisc.arc(fx, fy, R0 - 1, 0, TAU);
+  const notBlade = new Path2D();
+  notBlade.rect(0, 0, W, H);
+  notBlade.ellipse(BL.x, BL.y, BL.r * BL.sx + 2, BL.r + 2, 0, 0, TAU);
+  /** The fan's light on the face at (x, y), 0…1 or so. */
+  const lit = (x: number, y: number): number => Math.min(1.2, fanLight(x, y, [0, 0, 1], 0)[0] * 3.2 + 0.05);
+  // grains in the stone that catch the fan as they come round past the bite
+  const grains = Array.from({ length: k.calm ? 10 : 28 }, (_, i) => ({ u: 0.4 + 0.56 * Math.sqrt(hash(i, 21)), a: hash(i, 22) * TAU, s: 0.8 + hash(i, 24) * 0.8 }));
+  // the tread's wet streaks
+  const streaks = Array.from({ length: k.calm ? 6 : 14 }, (_, i) => ({ a: hash(i, 41) * TAU, w: 0.1 + hash(i, 42) * 0.12, z: 0.15 + hash(i, 43) * 0.7 }));
+  // the live sparks: each flies the fan's path from the bite several times a loop
+  const sparks = Array.from({ length: k.calm ? 16 : 54 }, (_, i) => ({
+    a: 0.62 + hash(i, 51) ** 0.9 * 0.85,
+    v: 60 + hash(i, 52) ** 0.7 * 190,
+    c: 7 + Math.floor(hash(i, 53) * 6),
+    ph: hash(i, 54),
+    len: 0.08 + hash(i, 55) * 0.08,
+  }));
+  return {
+    draw(ctx, p, u) {
+      const spin = TAU * TURNS * p;
+      const beat = u >= 0 ? bump(u, 0.2) : 0;
+      // the face: the stone's grain and its mottling going round with it (laid over the still's in overlay, so the
+      // fan's light on it stays where it is), and a few bright grains glinting as they pass the bite
+      ctx.save();
+      ctx.clip(face);
+      ctx.clip(notLeg, 'evenodd');
+      ctx.clip(notBlock, 'evenodd');
+      const tex = stoneGrain();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = 0.55;
+      ctx.translate(WH.x, WH.y);
+      ctx.rotate(spin);
+      ctx.drawImage(tex, -tex.width / 2, -tex.height / 2);
+            ctx.restore();
+      ctx.save();
+      ctx.clip(face);
+      ctx.clip(notLeg, 'evenodd');
+      ctx.clip(notBlock, 'evenodd');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const q of grains) {
+        const a = q.a + spin;
+        const r = q.u * R0;
+        const x = WH.x + Math.cos(a) * r;
+        const y = WH.y + Math.sin(a) * r;
+        const l = lit(x, y);
+        if (l < 0.25) continue;
+        ctx.strokeStyle = rgba('#fff0c8', Math.min(0.8, (l - 0.25) * 0.9));
+        ctx.lineWidth = q.s + 0.5;
+        ctx.beginPath();
+        ctx.arc(WH.x, WH.y, r, a - 6 / r, a);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // the tread: wet streaks streaming down past the bite, bright where the fan lights them
+      ctx.save();
+      ctx.clip(farDisc);
+      ctx.clip(tread);
+      ctx.clip(notNear, 'evenodd');
+      ctx.clip(notBlade, 'evenodd');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const q of streaks) {
+        const a = q.a + spin;
+        // (a point on the tread: between the near rim and the far rim at depth z)
+        const cx = WH.x + WH.dx * q.z;
+        const cy = WH.y + WH.dy * q.z;
+        const x = cx + Math.cos(a) * R0;
+        const y = cy + Math.sin(a) * R0;
+        const [fl] = fanLight(x, y, [Math.cos(a), Math.sin(a), 0.25], -10);
+        const al = Math.min(0.85, fl * 5);
+        if (al < 0.02) continue;
+        ctx.strokeStyle = rgba('#fff0c8', al);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R0, a - q.w, a);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // the bite's glow flickering as the stone takes the steel
+      const fl = 0.5 + 0.22 * Math.sin(TAU * 13 * p) + 0.16 * Math.sin(TAU * 29 * p + 1.3) + 0.12 * Math.sin(TAU * 47 * p + 0.4);
+      glowFast(ctx, BITE[0], BITE[1], 60, '#ffc870', 0.22 * fl);
+      glowFast(ctx, BITE[0] + 30, BITE[1] + 40, 120, '#ff9a30', 0.08 * fl);
+      // the live sparks
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const s of sparks) {
+        const t = (s.c * p + s.ph) % 1;
+        const [xa, ya] = sparkAt(s.a, s.v, Math.max(0, t - s.len));
+        const [xb, yb] = sparkAt(s.a, s.v, t);
+        const heat = 1 - t;
+        const col = heat > 0.7 ? '#fffbe8' : heat > 0.45 ? '#ffe08a' : '#ffa040';
+        // (born in the bite's glare, cooling out by the end of its flight)
+        ctx.strokeStyle = rgba(col, Math.min(1, (0.5 + 0.5 * heat) * Math.min(1, t / 0.06) * Math.min(1, (1 - t) / 0.3) * (1 + 0.4 * beat)));
+        ctx.lineWidth = 0.5 + heat * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(xa, ya);
+        ctx.lineTo(xb, yb);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 /** The beat's spark burst: fixed per spark, so every loop is the same. */
 const BURST = Array.from({ length: 36 }, (_, i) => ({ a: 0.62 + hash(i, 1) * 0.85, v: 110 + hash(i, 2) * 160, d: hash(i, 3) * 0.25 }));
 
@@ -828,6 +1011,7 @@ registerCardScene(
     loop: 5,
     at: 1.6,
     dur: 1.6,
+    ambient: sharpAmbient,
     setup() {
       return {
         beat() {},
