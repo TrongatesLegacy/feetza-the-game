@@ -21,7 +21,8 @@
 // the raven (a sprite: it pecks by tipping forward on its feet); the still's coin in the air and its flick (still-only).
 // Live, the coin lies on the block under the beak: the raven rocks back, pecks, a flash, the coin flips up spinning
 // and glinting as high as the still holds it, falls back, bounces and wobbles flat. All loop (the ambient, so it never
-// pauses) dust drifts in the dawn light, the raven breathes on its feet and the sun catches the lying coin's rim.
+// pauses) the keep's banner flies from its pole on the parapet (a still-only sprite holds its still moment), dust
+// drifts in the dawn light, the raven shifts its weight and breathes on its feet and the sun catches the lying coin's rim.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
@@ -1220,6 +1221,88 @@ function world(ctx: Ctx): void {
   legs(ctx);
 }
 
+// ——— the banner ———
+
+/** The keep's banner: a pole on a merlon at the parapet's right end (its foot on the merlon's top), a long swallow-tailed
+ *  pennon of crimson flying from it to the left in the dawn breeze, backlit by the low sun (a gold rim along its edges,
+ *  its folds lighter where the light comes through the cloth). */
+const POLE = { x: 511, foot: WALL_TOP - MERLON, top: 22 };
+const FLAG = { len: 74, h: 22 };
+/** The banner's box (the still's sprite). */
+const BANNER_BOX = { x: POLE.x - FLAG.len - 16, y: POLE.top - 12, w: FLAG.len + 26, h: POLE.foot - POLE.top + 14 };
+
+/** The pennon's centreline and half-height at s (0 at the pole … 1 at the tail), at the loop's phase p: a wave
+ *  travelling out along it (twice a loop and a quicker ripple on it, whole cycles), growing towards the free end. */
+function flagAt(s: number, p: number): { x: number; y: number; hh: number; fold: number } {
+  const ph = TAU * 2 * p - s * 7.5;
+  const rp = TAU * 5 * p - s * 15 + 0.8;
+  const amp = s ** 1.15;
+  const x = POLE.x - 2 - s * FLAG.len + amp * 2.2 * (1 + Math.sin(ph + 1.1));
+  const y = POLE.top + FLAG.h / 2 + 1 + amp * (5.5 * Math.sin(ph) + 1.4 * Math.sin(rp)) + s * s * 6;
+  const hh = (FLAG.h / 2) * (1 - 0.3 * s) * (1 - 0.18 * amp * (0.5 + 0.5 * Math.cos(ph)));
+  // (the cloth's slope: a fold facing the light is brighter)
+  const fold = Math.cos(ph) * 0.75 + Math.cos(rp) * 0.25;
+  return { x, y, hh, fold };
+}
+
+function banner(ctx: Ctx, p: number): void {
+  // the pole: dark iron, the sun's gold down its left edge, a gilt ball on top
+  ctx.save();
+  ctx.fillStyle = '#141a26';
+  ctx.fillRect(POLE.x - 1.4, POLE.top - 2, 2.8, POLE.foot - POLE.top + 2);
+  ctx.fillStyle = rgba('#ffcf8a', 0.55);
+  ctx.fillRect(POLE.x - 1.4, POLE.top, 0.8, POLE.foot - POLE.top);
+  const bg = ctx.createRadialGradient(POLE.x - 1, POLE.top - 4, 0.3, POLE.x, POLE.top - 3, 3.4);
+  bg.addColorStop(0, '#fff2c8');
+  bg.addColorStop(0.45, '#d89a3a');
+  bg.addColorStop(1, '#4a2a10');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(POLE.x, POLE.top - 3, 3.2, 0, TAU);
+  ctx.fill();
+  // the pennon: its outline along the centreline, top edge out to the tail's two points and back along the bottom
+  const N = 24;
+  const pts = Array.from({ length: N + 1 }, (_, i) => flagAt(i / N, p));
+  const tail = pts[N];
+  const notch = flagAt(0.86, p);
+  ctx.beginPath();
+  ctx.moveTo(POLE.x, pts[0].y - pts[0].hh);
+  for (const q of pts) ctx.lineTo(q.x, q.y - q.hh);
+  ctx.lineTo(notch.x - 1, notch.y);
+  for (let i = N; i >= 0; i--) ctx.lineTo(pts[i].x, pts[i].y + pts[i].hh);
+  ctx.lineTo(POLE.x, pts[0].y + pts[0].hh);
+  ctx.closePath();
+  void tail;
+  // (shaded along its length by its folds: the crimson lit through where a fold faces the sun, deep in the troughs)
+  const g = ctx.createLinearGradient(POLE.x, 0, POLE.x - FLAG.len, 0);
+  for (let i = 0; i <= 12; i++) {
+    const q = flagAt(i / 12, p);
+    const l = 0.5 + 0.5 * q.fold;
+    const r = Math.round(52 + 150 * l ** 1.3);
+    const gg = Math.round(10 + 42 * l ** 1.3);
+    const b = Math.round(20 + 22 * l);
+    g.addColorStop(i / 12, `rgb(${r},${gg},${b})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fill();
+  // the gold rim of the low sun through its edges, and a dark seam along the hoist
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = rgba('#ffc878', 0.55);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y + q.hh) : ctx.moveTo(q.x, q.y + q.hh)));
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffd890', 0.3);
+  ctx.beginPath();
+  pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y - q.hh) : ctx.moveTo(q.x, q.y - q.hh)));
+  ctx.stroke();
+  ctx.fillStyle = rgba('#2a0810', 0.6);
+  ctx.fillRect(POLE.x - 5, POLE.top - 2, 4, FLAG.h + 6);
+  ctx.restore();
+  ctx.restore();
+}
+
 /** The flare where the edge comes out of the wood: the sun caught on the bevel, a white-gold star. */
 const HORN = toCard(EDGE_PTS[40][0], EDGE_PTS[40][1]);
 function hornFlare(ctx: Ctx): void {
@@ -1240,6 +1323,9 @@ export const HEADSMAN_CARD: CardSceneSpec = {
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
     { id: 'flare', draw: (ctx) => hornFlare(ctx) },
+    // the keep's banner as the still holds it (live it flies: headsmanAmbient; after the flare, so the world and the
+    // flare stay one piece)
+    { id: 'banner', motion: 'sprite', stillOnly: true, box: BANNER_BOX, draw: (ctx) => banner(ctx, 0) },
     { id: 'raven', motion: 'sprite', box: RAVEN_BOX, draw: (ctx) => raven(ctx) },
     { id: 'flick', motion: 'sprite', stillOnly: true, box: FLICK_BOX, draw: (ctx) => flick(ctx) },
     { id: 'coin', motion: 'sprite', stillOnly: true, box: COIN_BOX, draw: (ctx) => coinStill(ctx) },
@@ -1301,8 +1387,9 @@ function liveCoin(ctx: Ctx, u: number, glint: number): void {
   coin(ctx, c.x, c.y, COIN.r, { turn: c.turn, rot: c.rot, stamp: false, glint: 0.5 + 0.5 * glint });
 }
 
-/** The ambient (all loop, under the beat): dust drifting in the dawn's light over the block, the raven breathing (a
- *  small bob on its feet) and the coin lying by its beak, the sun catching its rim now and then. */
+/** The ambient (all loop, under the beat): the keep's banner flying in the dawn breeze, dust drifting in the dawn's
+ *  light over the block, the raven shifting its weight and breathing on its feet, and the coin lying by its beak, the
+ *  sun catching its rim now and then. */
 function headsmanAmbient(k: CardLive) {
   const bird = k.sprite('raven');
   const motes = ambientMotes({
@@ -1317,9 +1404,16 @@ function headsmanAmbient(k: CardLive) {
   });
   return {
     update(p: number) {
-      bird.rotation += 0.016 * Math.sin(TAU * 2 * p);
+      // the raven shifting its weight on its feet, restless, and its breast rising and falling (about its feet: they
+      // stay on the block)
+      bird.rotation += 0.032 * Math.sin(TAU * 2 * p) + 0.012 * Math.sin(TAU * 5 * p + 1);
+      const br = Math.sin(TAU * 3 * p + 0.4);
+      // (set, not added to: the beat turns it but never scales it)
+      bird.scaleY = 1 + 0.022 * br;
+      bird.scaleX = 1 - 0.008 * br;
     },
     draw(ctx: Ctx, p: number, u: number) {
+      banner(ctx, p);
       motes.draw?.(ctx, p, u);
       // the sun on the lying coin's rim: three glints a loop (none while it flies: the beat's own glints)
       const g = u < 0 ? Math.max(0, Math.sin(TAU * 3 * p)) ** 12 : 0;
