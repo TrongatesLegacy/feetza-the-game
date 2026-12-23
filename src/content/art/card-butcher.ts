@@ -928,7 +928,7 @@ function logState(t: number): { whole: boolean; y: number; sy: number; k: number
 
 // ——— live ———
 
-function banners(ctx: Ctx, t: number): void {
+function banners(ctx: Ctx, t: number, live: boolean): void {
   for (const [i, x] of BANNERS.entries()) {
     const top = WALL.top - 2;
     const bw = 30;
@@ -936,7 +936,10 @@ function banners(ctx: Ctx, t: number): void {
     // (the blow jolts the wall: each banner kicks on its rod and rings down)
     const k = t - HIT - Math.abs(x - BLOCK.x) * 0.0006;
     const kick = k > 0 && k < 2 ? Math.exp(-k * 2.6) * Math.sin(k * 15) * 13 * sat(k / 0.03) : 0;
-    const sway = (u: number) => Math.sin(t * w(TAU * 0.5) + i * 1.3 - u * 2) * 2.5 * u + kick * u * (x < BLOCK.x ? -1 : 1);
+    // (live, the afternoon breeze keeps them going all loop: a slow swing and a ripple running down the cloth)
+    const gust = live ? 0.75 + 0.25 * Math.sin(t * w(TAU / LOOP) + i * 0.9) : 0;
+    const breeze = (u: number) => (Math.sin(t * w(TAU / LOOP) * 2 + i * 1.7 - u * 1.2) * 3.6 + Math.sin(t * w(TAU * 0.9) + i * 2.3 - u * 4.5) * 2.5) * u * gust;
+    const sway = (u: number) => Math.sin(t * w(TAU * 0.5) + i * 1.3 - u * 2) * 2.5 * u + breeze(u) + kick * u * (x < BLOCK.x ? -1 : 1);
     ctx.beginPath();
     ctx.moveTo(x - bw / 2, top);
     ctx.lineTo(x + bw / 2, top);
@@ -946,6 +949,21 @@ function banners(ctx: Ctx, t: number): void {
     ctx.closePath();
     ctx.fillStyle = i % 2 ? '#f0e4c8' : '#b8281c';
     ctx.fill();
+    if (live) {
+      // the ripple's light and shade: the fold the breeze runs down the cloth catching the sun, then in shadow
+      ctx.save();
+      ctx.clip();
+      const fold = Math.sin(t * w(TAU * 0.9) + i * 2.3) * 0.5 + 0.5;
+      const fx = x - bw / 2 + bw * (0.15 + 0.7 * fold) + sway(0.6);
+      const fg = ctx.createLinearGradient(fx - 12, 0, fx + 12, 0);
+      fg.addColorStop(0, rgba('#fff4dc', 0));
+      fg.addColorStop(0.4, rgba('#fff4dc', 0.32 * gust));
+      fg.addColorStop(0.6, rgba('#2a1206', 0.3 * gust));
+      fg.addColorStop(1, rgba('#2a1206', 0));
+      ctx.fillStyle = fg;
+      ctx.fillRect(x - bw / 2 - 10, top, bw + 20, bh);
+      ctx.restore();
+    }
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1;
     ctx.stroke();
@@ -1205,9 +1223,36 @@ function motes(ctx: Ctx, t: number): void {
   }
 }
 
-function scene(ctx: Ctx, P: Parts, t: number): void {
+/** Sawdust and fluff carried on the breeze across the ring all loop, catching the low sun on the left as they turn:
+ *  each on its own lane, fading in and out at the lane's ends (a lane's phase comes round whole each loop: no join). */
+function drift(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let q = 0; q < 34; q++) {
+    const len = 90 + hash(q + 60) * 120;
+    const turns = 1 + (q % 3 === 0 ? 1 : 0);
+    const u = (((t / LOOP) * turns + hash(q + 61)) % 1 + 1) % 1;
+    const x = 30 + hash(q + 62) * 500 + len * 0.5 - u * len;
+    const y = 40 + hash(q + 63) * 150 + Math.sin(u * TAU * 2 + q) * 6 - u * 10;
+    const sun = 1 - Math.min(1, Math.hypot(x - 60, y - 40) / 520);
+    const glint = 0.55 + 0.45 * Math.sin(t * w(TAU * (1.5 + (q % 4) * 0.5)) + q * 1.9);
+    const a = Math.min(1, Math.sin(Math.PI * u) * 1.4) * (0.35 + 0.6 * sun) * glint;
+    const r = 2 + hash(q + 64) * 1.5;
+    glowFast(ctx, x, y, r * 3.6, '#ffe2a8', a * 0.45);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = rgba('#fff8e4', a);
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * (0.6 + 0.4 * Math.abs(Math.sin(t * w(TAU * 2) + q))), r * 0.7, q, 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+  }
+  ctx.restore();
+}
+
+function scene(ctx: Ctx, P: Parts, t: number, live = false): void {
   motes(ctx, t);
-  banners(ctx, t);
+  if (live) drift(ctx, t);
+  banners(ctx, t, live);
   chop(ctx, P, t);
   burst(ctx, t);
   moth(ctx, t);
@@ -1243,7 +1288,7 @@ registerCardScene(BUTCHER_CARD, (k) => {
     },
     draw(ctx) {
       if (k.calm) return;
-      scene(ctx, partsAt(), t);
+      scene(ctx, partsAt(), t, true);
     },
   };
 });
