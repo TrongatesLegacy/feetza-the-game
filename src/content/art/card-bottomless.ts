@@ -773,7 +773,7 @@ interface Pose {
   light: number;
 }
 
-function poseAt(t: number): Pose {
+function poseAt(t: number, live = false): Pose {
   // Tony: idle, a hop over to the machine, two taps with his toes, back; a little hop of joy as it slides out
   const over = sstep(B.hop0, B.hop0 + 0.25, t) * (1 - sstep(B.hop1 - 0.25, B.hop1, t));
   const tapK = (tt: number) => (t > tt - 0.12 && t < tt + 0.12 ? Math.sin(((t - tt + 0.12) / 0.24) * Math.PI) : 0);
@@ -783,7 +783,12 @@ function poseAt(t: number): Pose {
   const breathe = Math.sin(t * w(1.5)) * 0.015;
   const land = (tt: number) => (t > tt && t < tt + 0.2 ? Math.sin(((t - tt) / 0.2) * Math.PI) * 0.06 : 0);
   const squash = land(B.hop0 + 0.3) + land(B.hop1) + land(B.joy + 0.35) + land(B.joy + 0.8);
-  const tony = { x: TONY.x + over * 38, lift, tilt: over * 0.18 + taps * 0.07, sx: 1 + squash - breathe, sy: 1 - squash + breathe };
+  // (live: waiting on the salt he's never quite still: he rocks heel to toe and shifts his weight, more between the
+  // beats than in them; whole turns a loop)
+  const idle = live ? 1 - 0.8 * (sstep(B.hop0 - 0.3, B.hop0, t) * (1 - sstep(B.hop1, B.hop1 + 0.4, t)) + sstep(B.joy - 0.2, B.joy, t) * (1 - sstep(B.joy + 0.8, B.joy + 1.3, t))) : 0;
+  const rock = idle * (Math.sin(t * w(TAU / LOOP) * 3 + 0.6) * 0.045 + Math.sin(t * w(TAU / LOOP) * 7 + 1.1) * 0.012);
+  const bob = idle * Math.max(0, Math.sin(t * w(TAU / LOOP) * 6 + 0.6)) * 1.6;
+  const tony = { x: TONY.x + over * 38, lift: lift + bob, tilt: over * 0.18 + taps * 0.07 + rock, sx: 1 + squash - breathe * (1 + idle), sy: 1 - squash + breathe * (1 + idle) };
   const tu = sat((t - B.turn0) / (B.turn1 - B.turn0));
   // (a step forward with a little overshoot as it settles)
   const turn = tu >= 1 ? 1 : sstep(0, 0.78, tu) + Math.sin(sat((tu - 0.66) / 0.34) * Math.PI) * 0.14;
@@ -1002,9 +1007,80 @@ function tonyAt(ctx: Ctx, P: Parts, p: Pose): void {
   drawLitFoot(ctx, P.tony, { tilt: T.tilt, lift: 0, sx: T.sx, sy: T.sy }, T.x, TONY.y - T.lift, TONY_W);
 }
 
-function scene(ctx: Ctx, t: number): void {
+/** The night wind off the salt flat: low drifts of salt dust running across the crust from the right, long and thin,
+ *  silver where the glass lights them and lost in the dark away from it; each on its own lane, fading in and out at
+ *  its ends (a lane's phase comes round whole each loop: no join). */
+function saltWind(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 22; i++) {
+    const h = (n: number) => {
+      const v = Math.sin((i + 1) * 127.1 + n * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const y = HZ + 14 + h(1) ** 1.4 * (H - HZ - 30);
+    const d = (y - HZ) / (H - HZ);
+    const len = 140 + d * 260;
+    const turns = 1 + (h(2) < 0.35 ? 1 : 0);
+    const u = (((t / LOOP) * turns + h(3)) % 1 + 1) % 1;
+    const x = 40 + h(4) * 560 - u * len;
+    // (the glass's light on it: brightest in the machine's pool, in front of the machine)
+    const lit = 0.25 + 0.75 * Math.max(0, 1 - Math.hypot((x - 360) / 300, (y - 400) / 160));
+    const a = Math.sin(Math.PI * u) ** 1.5 * lit * (0.5 + d * 0.4);
+    const rx = 26 + d * 70;
+    const ry = 1.5 + d * 4;
+    const wave = Math.sin(u * TAU * 2 + i) * (2 + d * 4);
+    ctx.save();
+    ctx.translate(x, y + wave);
+    ctx.scale(1, ry / rx);
+    glowFast(ctx, 0, 0, rx, '#cfdcff', a);
+    glowFast(ctx, rx * 0.5, 0, rx * 0.6, '#e8f0ff', a * 0.7);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** The tube's hum: the glass's light never quite steady, a slow swell and a fine flutter, on the glass and its pool on
+ *  the salt (whole turns a loop). */
+function hum(ctx: Ctx, t: number): void {
+  const k = 0.5 + 0.3 * Math.sin(t * w(TAU / LOOP) * 5) + 0.2 * Math.sin(t * w(TAU / LOOP) * 37 + 0.7);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = rgba('#dceaff', 0.03 + 0.08 * k);
+  ctx.fillRect(GL.x0, GL.top, GL.x1 - GL.x0, GL.bot - GL.top);
+  ctx.translate((GL.x0 + GL.x1) / 2, M.base + 40);
+  ctx.scale(1, 0.3);
+  glowFast(ctx, 0, 0, 230, '#bcd4ff', 0.03 + 0.05 * k);
+  ctx.restore();
+}
+
+/** Two more moths, live: further out, wandering in and out of the glass's light (whole turns a loop). */
+function mothsOut(ctx: Ctx, t: number): void {
+  for (let i = 0; i < 2; i++) {
+    const a = t * w((TAU / LOOP) * (i ? 2 : 1)) * (i ? 1 : -1) + i * 3.7;
+    const x = (GL.x0 + GL.x1) / 2 - 10 + Math.cos(a) * (110 + i * 20) + Math.sin(a * 3 + i) * 16;
+    const y = GL.top + 70 + i * 90 + Math.sin(a * 2 + i) * 40;
+    const flap = Math.abs(Math.sin(t * w(15 + i * 3)));
+    const lit = Math.max(0.35, 1 - Math.abs(x - (GL.x0 + GL.x1) / 2) / 200);
+    ctx.fillStyle = rgba('#e8e0d0', 0.85 * lit);
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(x + side * 3.4 * flap, y, 3.6 * flap + 0.7, 2.5, side * 0.5, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#5a5048';
+    ctx.fillRect(x - 0.6, y - 1.6, 1.2, 3.2);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    glowFast(ctx, x, y, 10, '#e8f0ff', 0.4 * lit);
+    ctx.restore();
+  }
+}
+
+function scene(ctx: Ctx, t: number, live = false): void {
   const P = partsAt();
-  const p = poseAt(t);
+  const p = poseAt(t, live);
+  if (live) saltWind(ctx, t);
   // the flicker's dark over the pool on the salt
   if (p.light < 0.99) {
     ctx.save();
@@ -1017,6 +1093,7 @@ function scene(ctx: Ctx, t: number): void {
   ctx.translate(0, p.jolt);
   activeCoil(ctx, P, p);
   glassOver(ctx);
+  if (live) hum(ctx, t);
   if (p.light < 0.99) {
     ctx.fillStyle = rgba('#02040a', (1 - p.light) * 0.75);
     ctx.fillRect(GL.x0, GL.top, GL.x1 - GL.x0, GL.bot - GL.top);
@@ -1028,6 +1105,7 @@ function scene(ctx: Ctx, t: number): void {
   taps(ctx, t);
   sliders(ctx, P, t, true);
   moths(ctx, t);
+  if (live) mothsOut(ctx, t);
 }
 
 /** The still: the front pizza tipping off its coil, Tony back from his taps, the last one sliding away. */
@@ -1077,7 +1155,7 @@ registerCardScene(BOTTOMLESS_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.5));
-      scene(ctx, t);
+      scene(ctx, t, true);
       ctx.restore();
     },
   };
