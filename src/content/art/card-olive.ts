@@ -18,12 +18,12 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -936,6 +936,120 @@ export const OLIVE_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.46, 0.32),
 };
 
+// ——— the ambient: the lantern alive all loop ———
+
+/** A candle's flicker (−1…1), whole cycles of the loop only: quick waves riding slow ones. */
+const candle = (p: number, ph: number): number => 0.42 * Math.sin(TAU * (4 * p + ph)) + 0.28 * Math.sin(TAU * (9 * p + ph * 1.7)) + 0.18 * Math.sin(TAU * (17 * p + ph * 2.9)) + 0.08 * Math.sin(TAU * (29 * p + ph * 4.3));
+
+/** A flame's light swelling (k > 0) or sinking (k < 0) round (x, y), out to r: it scales what's already lit there
+ *  (color-dodge with a dark warm colour to swell, multiply with a grey to sink), so the shadows stay shadows
+ *  (card-double.ts's flameLight). */
+function flameLight(ctx: Ctx, x: number, y: number, r: number, k: number): void {
+  if (Math.abs(k) < 0.005) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  const col = k > 0 ? '#5a3410' : '#6a6a80';
+  const a = Math.min(1, Math.abs(k));
+  g.addColorStop(0, rgba(col, a));
+  g.addColorStop(0.5, rgba(col, a * 0.6));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.save();
+  ctx.globalCompositeOperation = k > 0 ? 'color-dodge' : 'multiply';
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** The moths round the lantern: each circles it on its own tilted ring (radii, tilt, turns a loop, which way round). */
+const MOTHS = [
+  { rx: 26, ry: 10, tilt: 0.25, n: 2, dir: 1, ph: 0.1, dy: -10 },
+  { rx: 20, ry: 13, tilt: -0.4, n: 3, dir: -1, ph: 0.55, dy: -2 },
+  { rx: 28, ry: 8, tilt: 0.1, n: 2, dir: -1, ph: 0.8, dy: -22 },
+];
+
+/** A moth at (x, y), its wings at `flap` (−1…1: up … down), `lit` how much of the lantern's light falls on the side we
+ *  see (on the near side of its ring it's against the glass, backlit: a dark shape with a warm rim), facing `dir` (its
+ *  flight's way across). One outline: the wings swept from the body as a single bow, the body through them. */
+function moth(ctx: Ctx, x: number, y: number, flap: number, dir: number, lit: number, rim: number): void {
+  const span = 6.5;
+  const up = 4.8 * flap;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir * 1.4, 1.4);
+  ctx.beginPath();
+  ctx.moveTo(-3.2, 0.4);
+  ctx.quadraticCurveTo(-span * 0.6, -up - 1.8, -span, -up);
+  ctx.quadraticCurveTo(-span * 0.4, -up * 0.2 + 1.8, -0.6, 1.2);
+  ctx.quadraticCurveTo(span * 0.3, -up * 0.2 + 2, span * 0.95, -up + 0.6);
+  ctx.quadraticCurveTo(span * 0.5, -up - 1.5, 2.2, -0.3);
+  ctx.quadraticCurveTo(3.8, -0.6, 3.5, 0.6);
+  ctx.quadraticCurveTo(0, 2, -3.2, 0.4);
+  ctx.closePath();
+  ctx.fillStyle = mix('#2a1c14', '#ffd8a0', lit);
+  ctx.fill();
+  if (rim > 0.02) {
+    ctx.strokeStyle = rgba('#ffcf70', rim);
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): the lantern's flame flickering, the jar, the flags and Tina's lit side
+ *  swelling and sinking with it; moths circling the lantern (dark against its glass on the near side of their rings, lit by it on the far side, hidden
+ *  behind it there); dust
+ *  rising slowly through its light. Whole cycles a loop, riding the lantern as the thump jolts it. */
+function oliveAmbient(k: CardLive): RareAmbient {
+  const ln = k.sprite('lantern');
+  const motes = ambientMotes({
+    box: { x: 236, y: 92, w: 128, h: 150 },
+    n: 26,
+    cross: 2,
+    size: [0.7, 1.4],
+    col: '#ffd8a0',
+    a: 0.85,
+    lit: (x, y) => Math.max(0, 1 - Math.hypot(x - LAMP[0], y - LAMP[1]) / 90),
+    calm: k.calm,
+  });
+  const moths = k.calm ? MOTHS.slice(0, 1) : MOTHS;
+  return {
+    draw(ctx, p, u) {
+      // where the lantern is now (the thump carries it)
+      const m = new DOMMatrix().translate(ln.pivot[0] + ln.x, ln.pivot[1] + ln.y).rotate((ln.rotation * 180) / Math.PI).translate(-ln.pivot[0], -ln.pivot[1]);
+      const lp = m.transformPoint(new DOMPoint(LAMP[0], LAMP[1]));
+      const f = candle(p, 0);
+      flameLight(ctx, lp.x, lp.y, 230, 0.4 * f);
+      glowFast(ctx, lp.x, lp.y, 22, '#ffd070', 0.14 + 0.14 * f);
+      motes.draw?.(ctx, p, u);
+      // the moths: drawn behind the lantern's glass and frame when on the far side of their ring
+      for (const mo of moths) {
+        const a = TAU * (mo.dir * mo.n * p + mo.ph);
+        const ox = Math.cos(a) * mo.rx;
+        const oy = Math.sin(a) * mo.ry;
+        const x = lp.x + ox * Math.cos(mo.tilt) - oy * Math.sin(mo.tilt);
+        const y = lp.y + mo.dy + ox * Math.sin(mo.tilt) + oy * Math.cos(mo.tilt) + Math.sin(TAU * (7 * p + mo.ph)) * 1.5;
+        const front = Math.sin(a) > 0;
+        // (near side: backlit against the glass; far side: the lantern lights the side we see)
+        const near = Math.max(0, 1 - Math.hypot(x - lp.x, y - lp.y) / 50);
+        const lit = front ? 0 : 0.75 * near;
+        const rim = front ? Math.min(1, 1.2 * near) : 0;
+        const flap = Math.sin(TAU * (40 * p + mo.ph * 7));
+        ctx.save();
+        if (!front) {
+          // (behind: off the lantern, from its cap down to its base, turned with it)
+          const clip = new Path2D();
+          clip.rect(0, 0, W, H);
+          const box = new Path2D();
+          box.rect(LAMP[0] - 19, LAMP[1] - 36, 38, 62);
+          clip.addPath(box, m);
+          ctx.clip(clip, 'evenodd');
+        }
+        moth(ctx, x, y, flap, -Math.sign(Math.cos(a) * mo.dir) || 1, lit, rim);
+        ctx.restore();
+      }
+    },
+  };
+}
+
 /** The beat (0…1): the thump at 0.12, the olive leaving and flying to LAND. */
 const THUMP = 0.12;
 const LAND = 0.82;
@@ -947,6 +1061,7 @@ registerCardScene(
     at: 1.2,
     dur: 1.8,
     sprites: { jar: 1, lantern: 1 },
+    ambient: oliveAmbient,
     setup(k) {
       const jr = k.sprite('jar');
       const ln = k.sprite('lantern');
