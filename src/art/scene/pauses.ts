@@ -13,7 +13,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   freerefill: 3.4, // rare
   brutal: 0.3, // epic
   midnightsnack: 0.3, // epic
-  volcano: 0.7, // epic
   freeze: 0.33, // legendary
   herosummit: 0.6, // legendary
   midascurse: 0.33, // legendary

@@ -8,7 +8,9 @@
 // rivulets and spreads over the floor, then drains away and drips off, ready for the next go.
 //
 // Far to near: the ceiling and the far wall, the floor and its lines; live: the volcano and its reflection, the
-// sauce (fountain, blobs, rivulets, puddles), the feet and the sauce on them, steam, smoke, the motes in the shafts.
+// sauce (fountain, blobs, rivulets, puddles), the feet and the sauce on them, steam, smoke, the motes in the shafts;
+// and all loop, so it never sits still between goes (loops never pause): the volcano simmering (fresh sauce oozing down
+// the old dribbles, bubbles popping and spitting in the crater) and motes glinting in the shafts.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -1343,12 +1345,123 @@ function flash(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
-function scene(ctx: Ctx, P: Parts, t: number): void {
+// ——— live only: the volcano simmering between goes (the still is as it was painted) ———
+
+/** The old eruptions' dribbles down the cone (volcanoCanvas paints them dried): where each leaves the lips, how far down
+ *  it runs (of the cone's height), how wide. */
+const DRIBBLES = [
+  [-14, 0.55, 7],
+  [6, 0.38, 6],
+  [18, 0.62, 8],
+  [-4, 0.28, 5],
+] as const;
+
+/** The volcano simmering, all loop: fresh sauce oozing over the lips and creeping down the old dribbles, a glossy drop at
+ *  its head, soaking into the paper and gone; bubbles in the crater popping and spitting drops that fall back in. Rides
+ *  the cone's shake. */
+function simmer(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  const wob = Math.sin(t * w(53)) * 1.6 * shakeAt(t);
+  const top = VOL.y - 8 - VOL.h + 2;
+  ctx.save();
+  ctx.translate(wob, 0);
+  ctx.lineCap = 'round';
+  for (const [i, [dx, len, wd]] of DRIBBLES.entries()) {
+    const f = (p * (i % 2 ? 3 : 2) + hash(i + 120)) % 1;
+    const a = sstep(0, 0.08, f) * (1 - sstep(0.7, 1, f));
+    if (a <= 0.01) continue;
+    const x0 = VOL.x + dx;
+    const x1 = VOL.x + dx * 2.2;
+    const y1 = top + VOL.h * len;
+    const cx = x0 + dx * 0.6;
+    const cy = (top + y1) / 2;
+    const at = (u: number): [number, number] => [(1 - u) ** 2 * x0 + 2 * (1 - u) * u * cx + u * u * x1, (1 - u) ** 2 * top + 2 * (1 - u) * u * cy + u * u * y1];
+    // (oozing: quick over the lip, slowing as it thickens down the flank)
+    const u = 0.92 * (1 - (1 - f) ** 1.6);
+    const ww = wd * 0.62;
+    // its trail: wet and dark down the old paint behind it, fading from the top as it soaks in
+    const from = u * sstep(0.3, 1, f);
+    const run = (dx2: number) => {
+      ctx.beginPath();
+      for (let k = 0; k <= 10; k++) {
+        const [x, y] = at(lerp(from, u, k / 10));
+        if (k) ctx.lineTo(x + dx2, y);
+        else ctx.moveTo(x + dx2, y);
+      }
+      ctx.stroke();
+    };
+    ctx.strokeStyle = rgba(SAUCE.light, 0.9 * a);
+    ctx.lineWidth = ww;
+    run(0);
+    // (wet: the gym's lights in it, a streak a little left of its middle)
+    ctx.strokeStyle = rgba(SAUCE.gloss, 0.7 * a);
+    ctx.lineWidth = Math.max(1, ww * 0.22);
+    run(-ww * 0.2);
+    const [hx, hy] = at(u);
+    ctx.globalAlpha = a;
+    blob(ctx, hx, hy + ww * 0.25, ww * 0.62, ww * 0.78, 0, i + 40);
+    ctx.globalAlpha = 1;
+  }
+  // bubbles popping at the crater's surface, spitting a drop or two up and back in
+  for (let i = 0; i < 5; i++) {
+    const f = (p * (5 + i) + hash(i + 130)) % 1;
+    const bx = CRATER.x + (hash(i + 131) - 0.5) * VOL.cw * 1.3;
+    const by = CRATER.y + 1;
+    if (f < 0.7) {
+      const rr = 4.5 * Math.sin((f / 0.7) * Math.PI * 0.5);
+      ctx.fillStyle = '#d8301a';
+      ctx.beginPath();
+      ctx.arc(bx, by - rr * 0.5, rr, Math.PI, TAU);
+      ctx.fill();
+      ctx.fillStyle = rgba(SAUCE.gloss, 0.75);
+      ctx.beginPath();
+      ctx.arc(bx - rr * 0.3, by - rr * 0.8, rr * 0.32, 0, TAU);
+      ctx.fill();
+    } else {
+      const k = (f - 0.7) / 0.3;
+      for (const s of [-1, 1]) {
+        const x = bx + s * k * (4 + 3 * hash(i + 132));
+        const y = by - Math.sin(Math.PI * k) * (8 + 6 * hash(i + 133 + s));
+        ctx.fillStyle = SAUCE.body;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = rgba(SAUCE.gloss, 0.8);
+        ctx.fillRect(x - 0.9, y - 0.9, 0.9, 0.9);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** Motes in the window shafts catching the light as they turn: a glint swelling and gone, here and there down each
+ *  shaft, drifting with the hall's air. */
+function glints(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 14; i++) {
+    const sh = i % 4;
+    const u = hash(i + 140);
+    const tw = Math.sin(TAU * (p * (3 + (i % 3)) + hash(i + 141))) ** 6;
+    if (tw < 0.03) continue;
+    const x = 40 + sh * 140 + lerp(34, 176, u) + Math.sin(TAU * (p + hash(i + 142))) * 10;
+    const y = lerp(74, 240, u) + Math.sin(TAU * (p * 2 + hash(i + 143))) * 6;
+    glowFast(ctx, x, y, 3 + 3 * tw, '#fff4d0', 0.4 * tw);
+    ctx.fillStyle = rgba('#ffffff', 0.9 * tw);
+    ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
+  }
+  ctx.restore();
+}
+
+function scene(ctx: Ctx, P: Parts, t: number, live = false): void {
   motes(ctx, t);
+  if (live) glints(ctx, t);
   floorSplats(ctx, t);
   volcano(ctx, P, t);
   rivulets(ctx, t);
   crater(ctx, t);
+  if (live) simmer(ctx, t);
   smoke(ctx, t);
   feet(ctx, P, t);
   fountain(ctx, t);
@@ -1386,7 +1499,7 @@ registerCardScene(VOLCANO_CARD, (k) => {
     },
     draw(ctx) {
       if (k.calm) return;
-      scene(ctx, partsAt(), t);
+      scene(ctx, partsAt(), t, true);
     },
   };
 });
