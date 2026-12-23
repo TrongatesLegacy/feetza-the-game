@@ -16,16 +16,18 @@
 //
 // Far to near: the garden in shade and the sun's glow at the right, the path and the trail, the snail's body, its
 // shell, the blanket, the saddle and its girth (still); its head and stalks (a sprite: it inches forward); Patty with
-// her bedroll (a sprite: she breathes). Live: a slow breath, a Z drifting up, the snail stretching its head forward a
-// little, a glint running down its trail.
+// her bedroll (a sprite: she breathes); the still's Zzz (a still-only sprite). Live, all loop (the ambient: loops never
+// pause): her Zzz rising off her toes one after another, her slow sleeping breath, the snail inching its head on, gnats
+// dancing in the low sun at the right, glints coming and going on the trail; the beat rides on top: a deep sigh, the
+// snail stretching its head forward a little, a glint running down its trail.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1080,6 +1082,85 @@ const ZS: [number, number, number][] = [
   [-42, -36, 15],
 ];
 
+/** The still's Zzz's box (a still-only sprite). */
+const ZZZ_BOX = { x: 168, y: 38, w: 84, h: 76 };
+
+// ——— live: the afternoon going on (the ambient) ———
+
+/** A fixed hash in 0…1 (the ambient never draws crand). */
+const h01 = (i: number, j: number): number => hash(i * 7 + 3, j * 13 + 5);
+
+/** The trail's middle at t (0 at the tail … 1 near us), as the still's trail is drawn. */
+const trailAt = (t: number): [number, number] => [474 + 120 * t - 40 * t * t, G + 1 + 46 * t * t];
+
+/** The ambient, a function of the loop's phase p (whole cycles a loop): her Zzz rising off her toes one after another,
+ *  up and to the left, swelling and fading; her slow sleeping breath, three a loop, and the snail inching its head on;
+ *  gnats dancing in the low sun at the right, lit gold against the hedge; glints coming and going along the wet trail. */
+function siestaAmbient(k: CardLive): RareAmbient {
+  const pat = k.sprite('patty');
+  const hd = k.sprite('head');
+  const n = k.calm ? 6 : 16;
+  const gnats = Array.from({ length: n }, (_, i) => ({
+    ax: 8 + h01(i, 1) * 16,
+    ay: 6 + h01(i, 2) * 12,
+    fx: 9 + Math.floor(h01(i, 3) * 8),
+    fy: 7 + Math.floor(h01(i, 4) * 8),
+    f2: 19 + Math.floor(h01(i, 5) * 9),
+    p1: h01(i, 6) * TAU,
+    p2: h01(i, 7) * TAU,
+    p3: h01(i, 8) * TAU,
+    ox: (h01(i, 9) - 0.5) * 26,
+    oy: (h01(i, 10) - 0.5) * 22,
+  }));
+  const glints = [0.16, 0.34, 0.5, 0.67, 0.86].map((t, i) => ({ t, ph: h01(i, 20), c: 1 + (i % 2), side: h01(i, 21) - 0.5 }));
+  return {
+    update(p) {
+      // (breathing, three a loop, slow and deep; the beat's sigh rides on top)
+      const br = 0.5 - 0.5 * Math.cos(TAU * 3 * p);
+      pat.scaleX += 0.014 * br;
+      pat.scaleY += 0.018 * br;
+      pat.rotation -= 0.008 * br;
+      // (the snail inching on: its head reaching a little forward and back once a loop)
+      hd.x -= 1.6 * (0.5 - 0.5 * Math.cos(TAU * p));
+      hd.rotation += 0.012 * Math.sin(TAU * p);
+    },
+    draw(ctx, p) {
+      // the Zzz: three at a time, one every second, rising off her toes up and to the left
+      for (let i = 0; i < 3; i++) {
+        const f = (i / 3 + 2 * p) % 1;
+        const a = smooth(0, 0.14, f) * (1 - smooth(0.55, 1, f));
+        if (a <= 0.004) continue;
+        const x = 224 - f * 48 + Math.sin(f * TAU * 1.5 + i) * 3;
+        const y = 100 - f * 62;
+        oneZ(ctx, x, y, 7 + f * 10, 0.95 * a);
+      }
+      // gnats dancing in the sun: each zigzags round the swarm's middle, which drifts; lit by the sun at the right
+      const cx = 474 + 10 * Math.sin(TAU * p) + 4 * Math.sin(TAU * 3 * p + 1);
+      const cy = 112 + 6 * Math.sin(TAU * 2 * p + 0.6);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const q of gnats) {
+        const x = cx + q.ox + q.ax * Math.sin(TAU * q.fx * p + q.p1) + q.ax * 0.35 * Math.sin(TAU * q.f2 * p + q.p3);
+        const y = cy + q.oy + q.ay * Math.sin(TAU * q.fy * p + q.p2);
+        const lit = 0.55 + 0.45 * smooth(420, 540, x);
+        // (its wings catching the sun as it turns)
+        const fl = 0.7 + 0.3 * Math.sin(TAU * q.f2 * 2 * p + q.p2);
+        glowFast(ctx, x, y, 4.4, '#ffb85a', 0.4 * lit * fl);
+        ctx.fillStyle = rgba('#fff2cc', 0.9 * lit * fl);
+        ctx.fillRect(x - 1.1, y - 1.1, 2.2, 2.2);
+      }
+      ctx.restore();
+      // glints along the trail: each swells and fades in its own place, whole cycles a loop
+      for (const g of glints) {
+        const s = Math.sin(Math.PI * ((g.ph + g.c * p) % 1)) ** 4;
+        if (s < 0.02) continue;
+        const [x, y] = trailAt(g.t);
+        twinkle(ctx, x + g.side * (3 + 12 * g.t * g.t), y, (4 + 5 * g.t) * (0.4 + 0.6 * s), s, TAU * 0.05 * s);
+      }
+    },
+  };
+}
+
 // ——— the picture ———
 
 function world(ctx: Ctx): void {
@@ -1108,7 +1189,6 @@ function world(ctx: Ctx): void {
   L.contact(ctx, SH.x - SH.r * 0.7, G - 26, 22, 6, 0.6);
   blanket(ctx);
   saddle(ctx);
-  for (const [dx, dy, s] of ZS) oneZ(ctx, ZZ[0] + dx, ZZ[1] + dy, s, 1);
   // the hedge's nearer leaves: a layer in front of its blur, the ones at the right in the sun
   for (let i = 0; i < 16; i++) {
     const right = i < 10;
@@ -1129,6 +1209,8 @@ export const SIESTA_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // the Zzz as they are in the still (live they rise off her all loop instead: siestaAmbient)
+    { id: 'zzz', motion: 'sprite', stillOnly: true, box: ZZZ_BOX, draw: (ctx) => ZS.forEach(([dx, dy, s]) => oneZ(ctx, ZZ[0] + dx, ZZ[1] + dy, s, 1)) },
     { id: 'head', motion: 'sprite', box: HEAD_BOX, draw: (ctx) => head(ctx) },
     { id: 'patty', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => patty(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1159,11 +1241,9 @@ registerCardScene(
           const s = bump(u, 0.6);
           hd.x = -4 * s;
           hd.scaleX = 1 + 0.03 * s;
+          hd.rotation = 0;
         },
         draw(ctx, u) {
-          // one more Z rising off her toes, drifting up and left, fading
-          const z = u;
-          oneZ(ctx, ZZ[0] + 8 - z * 60, ZZ[1] + 10 - z * 70, 8 + z * 12, bump(u, 0.3) * 0.95);
           // a glint running down the trail away from the tail
           const t = u * 0.95;
           const gx = 474 + 120 * t - 40 * t * t;
@@ -1173,5 +1253,6 @@ registerCardScene(
         },
       };
     },
+    ambient: siestaAmbient,
   }),
 );
