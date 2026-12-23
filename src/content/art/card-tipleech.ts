@@ -17,11 +17,11 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { coin, twinkle } from '../../art/scene/treasure';
 import { STANCES } from '../../art/style/figure';
 import { type Ctx, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -656,6 +656,22 @@ function insectLeg(ctx: Ctx, pts: [number, number][], w: number): void {
   ctx.restore();
 }
 
+/** A wing's outline in its own frame (its root at 0, 0, along +x to its tip at `len`), `wd` its half-width. */
+function wingShape(len: number, wd: number): Path2D {
+  const shape = new Path2D();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(len * 0.25, -wd * 0.9, len * 0.8, -wd * 1.05, len, -wd * 0.2);
+  shape.bezierCurveTo(len * 1.02, wd * 0.35, len * 0.7, wd * 0.6, len * 0.35, wd * 0.45);
+  shape.quadraticCurveTo(len * 0.1, wd * 0.3, 0, 0);
+  return shape;
+}
+
+/** The two wings (root, tip, half-width, strength), far then near: `bug` draws them, the ambient's sheen runs along them. */
+const WINGS: { root: [number, number]; tip: [number, number]; wd: number; a: number }[] = [
+  { root: [THORAX.x + 6, THORAX.y - 16], tip: [488, 30], wd: 28, a: 0.75 },
+  { root: [THORAX.x + 2, THORAX.y - 12], tip: [506, 76], wd: 32, a: 1 },
+];
+
 /** A wing: a long veined membrane from the thorax, clear with a pearly, rainbow sheen, its veins dark, its edge fringed
  *  with scales, the belly's gold through it. */
 function wing(ctx: Ctx, root: [number, number], tip: [number, number], wd: number, a: number): void {
@@ -666,11 +682,7 @@ function wing(ctx: Ctx, root: [number, number], tip: [number, number], wd: numbe
   ctx.save();
   ctx.translate(rx, ry);
   ctx.rotate(ang);
-  const shape = new Path2D();
-  shape.moveTo(0, 0);
-  shape.bezierCurveTo(len * 0.25, -wd * 0.9, len * 0.8, -wd * 1.05, len, -wd * 0.2);
-  shape.bezierCurveTo(len * 1.02, wd * 0.35, len * 0.7, wd * 0.6, len * 0.35, wd * 0.45);
-  shape.quadraticCurveTo(len * 0.1, wd * 0.3, 0, 0);
+  const shape = wingShape(len, wd);
   // the membrane: clear, cool at the root, a pearly sheen across it
   const g = ctx.createLinearGradient(0, -wd, len * 0.3, wd);
   g.addColorStop(0, rgba('#c8f0ff', 0.2 * a));
@@ -1021,12 +1033,12 @@ function bug(ctx: Ctx): void {
     const [fx, fy] = l.pts[l.pts.length - 1];
     if (fy > 230) L.contact(ctx, fx + 1, fy + 1, 5, 1.8, 0.95);
   }
-  wing(ctx, [THORAX.x + 6, THORAX.y - 16], [488, 30], 28, 0.75);
+  wing(ctx, WINGS[0].root, WINGS[0].tip, WINGS[0].wd, WINGS[0].a);
   for (const l of LEGS) if (l.back) insectLeg(ctx, l.pts, l.w);
   head(ctx);
   thorax(ctx);
   for (const l of LEGS) if (!l.back) insectLeg(ctx, l.pts, l.w);
-  wing(ctx, [THORAX.x + 2, THORAX.y - 12], [506, 76], 32, 1);
+  wing(ctx, WINGS[1].root, WINGS[1].tip, WINGS[1].wd, WINGS[1].a);
 }
 
 // ——— the belly ———
@@ -1245,6 +1257,119 @@ const CLINK = 0.5;
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.6;
 
+// ——— the ambient: the swamp alive all loop ———
+
+/** Apply a sprite's placing (its pivot, offset, turn and scale) to the context, so what's drawn next rides it. */
+function onSprite(ctx: Ctx, sp: CardSprite): void {
+  ctx.translate(sp.pivot[0] + sp.x, sp.pivot[1] + sp.y);
+  ctx.rotate(sp.rotation);
+  ctx.scale(sp.scaleX, sp.scaleY);
+  ctx.translate(-sp.pivot[0], -sp.pivot[1]);
+}
+
+/** Fireflies over the dark water on the left, clear of Harold and his trunk's edge: each drifts on its own slow
+ *  figure, and blinks (a slow swell and fade, whole times a loop). */
+const FLIES = Array.from({ length: 8 }, (_, i) => ({
+  x: 16 + hash(i, 1601) * 88,
+  y: 70 + hash(i, 1602) * 140,
+  ax: 5 + hash(i, 1603) * 7,
+  ay: 3 + hash(i, 1604) * 5,
+  nx: 1 + Math.floor(hash(i, 1605) * 2),
+  ph: hash(i, 1606),
+  blink: 1 + Math.floor(hash(i, 1607) * 2),
+}));
+
+/** Coins catching the light just under the belly's skin (its own frame, u and v in −1…1), each glinting once a loop. */
+const GLINTS = Array.from({ length: 7 }, (_, i) => {
+  const a = hash(i, 1611) * TAU;
+  const r = 0.25 + Math.sqrt(hash(i, 1612)) * 0.5;
+  return { u: Math.cos(a) * r, v: Math.sin(a) * r * 0.9, at: (i / 7 + hash(i, 1613) * 0.06) % 1, s: 9 + hash(i, 1614) * 3 };
+});
+
+/** The ambient (all loop, under the beat): a pearly sheen running along each wing as the light plays on the film; coins
+ *  glinting in turn through the belly's skin (riding its gulp); the belly's gold on the water shimmering in the ripples;
+ *  fireflies blinking over the dark water on the left. Whole cycles a loop. */
+function leechAmbient(k: CardLive): RareAmbient {
+  const belly = k.sprite('belly');
+  const bp = bellyPath();
+  const flies = k.calm ? FLIES.slice(0, 3) : FLIES;
+  const cs = Math.cos(BELLY.rot);
+  const sn = Math.sin(BELLY.rot);
+  return {
+    draw(ctx, p) {
+      // the wings' sheen: a narrow band of thin-film colour sliding from root to tip, twice a loop on each (the far wing
+      // half a pass behind), faded in at the root and out at the tip; kept off the belly
+      ctx.save();
+      const off = new Path2D();
+      off.rect(0, 0, W, H);
+      const m = new DOMMatrix().translate(belly.pivot[0] + belly.x, belly.pivot[1] + belly.y).scale(belly.scaleX, belly.scaleY).translate(-belly.pivot[0], -belly.pivot[1]);
+      off.addPath(bp, m);
+      ctx.clip(off, 'evenodd');
+      WINGS.forEach((w, i) => {
+        const len = Math.hypot(w.tip[0] - w.root[0], w.tip[1] - w.root[1]);
+        const f = (2 * p + i * 0.5) % 1;
+        const c = len * (0.05 + f * 0.95);
+        const env = Math.sin(Math.PI * f) ** 1.5;
+        if (env < 0.01) return;
+        ctx.save();
+        ctx.translate(w.root[0], w.root[1]);
+        ctx.rotate(Math.atan2(w.tip[1] - w.root[1], w.tip[0] - w.root[0]));
+        ctx.clip(wingShape(len, w.wd));
+        ctx.globalCompositeOperation = 'lighter';
+        const bw = len * 0.16;
+        const g = ctx.createLinearGradient(c - bw, -w.wd * 0.3, c + bw, w.wd * 0.3);
+        const al = 0.6 * env * (0.5 + 0.5 * w.a);
+        g.addColorStop(0, rgba('#ff70b0', 0));
+        g.addColorStop(0.3, rgba('#ff80c0', al * 0.7));
+        g.addColorStop(0.5, rgba('#e8fff0', al));
+        g.addColorStop(0.7, rgba('#70c8ff', al * 0.7));
+        g.addColorStop(1, rgba('#70c8ff', 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(c - bw, -w.wd * 1.2, bw * 2, w.wd * 2);
+        ctx.restore();
+      });
+      ctx.restore();
+      // the coins glinting through the skin, riding the belly's swell
+      ctx.save();
+      onSprite(ctx, belly);
+      for (const gl of GLINTS) {
+        const d = (((p - gl.at) % 1) + 1) % 1;
+        if (d > 0.14) continue;
+        const e = Math.sin((Math.PI * d) / 0.14) ** 2;
+        const x = BELLY.x + gl.u * BELLY.rx * cs - gl.v * BELLY.ry * sn;
+        const y = BELLY.y + gl.u * BELLY.rx * sn + gl.v * BELLY.ry * cs;
+        twinkle(ctx, x, y, gl.s * e, e, d * 3);
+      }
+      ctx.restore();
+      // the belly's gold on the water: brighter streaks running through the reflection as the ripples pass
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 18; i++) {
+        const t = i / 18;
+        const y = 273 + t * 26;
+        const ph = hash(i, 1621);
+        const lit = 0.5 + 0.5 * Math.sin(TAU * (3 * p + ph + t * 1.5));
+        if (lit < 0.05) continue;
+        const w = (26 + t * 40) * (0.6 + hash(i, 1622) * 0.6);
+        const x = BELLY.x + 10 + Math.sin(TAU * (2 * p + t * 2 + ph)) * (4 + 8 * t) - w / 2;
+        ctx.fillStyle = rgba(i % 3 ? '#ffc060' : '#fff0c0', (0.5 - t * 0.25) * lit);
+        ctx.fillRect(x, y, w, 1.6);
+      }
+      ctx.restore();
+      // the fireflies
+      for (const f of flies) {
+        const x = f.x + Math.sin(TAU * (f.nx * p + f.ph)) * f.ax;
+        const y = f.y + Math.sin(TAU * (2 * p + f.ph * 1.7)) * f.ay;
+        const b = 0.5 + 0.5 * Math.sin(TAU * (f.blink * p + f.ph));
+        const a = b * b;
+        if (a < 0.02) continue;
+        glowFast(ctx, x, y, 11, '#b8f060', 0.35 * a);
+        glowFast(ctx, x, y, 3.2, '#f4ffc0', 0.95 * a);
+      }
+    },
+  };
+}
+
 registerCardScene(
   TIPLEECH_CARD,
   rareLive({
@@ -1252,6 +1377,7 @@ registerCardScene(
     at: 1.4,
     dur: DUR,
     sprites: { belly: 1 },
+    ambient: leechAmbient,
     setup(k) {
       const s = k.sprite('belly');
       // (it swells from where it hangs at the waist)
