@@ -416,8 +416,9 @@ function gull(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.restore();
 }
 
-/** The mimic: a cardboard pizza box on tiptoe, its lid gaping on big teeth and a tongue, eyes in the dark of it, small;
- *  the moon on its lid, the tent's glow along its left side. */
+/** The mimic: a cardboard pizza box on tiptoe, side on, its lid gaping on big teeth (the gap see-through, a tongue
+ *  lolling from the hinge), yellow eyes in its lid's edge, small; the moon on its lid, the tent's glow along its left
+ *  side. */
 function mimic(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.save();
   ctx.translate(x, y);
@@ -443,52 +444,102 @@ function mimic(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.2;
   ctx.stroke();
-  // the mouth: the dark inside between base and lid, a red tongue, two yellow eyes
-  ctx.fillStyle = '#16060a';
+  // the mouth, seen side on: see-through. A box's gape is open at the side (the lid has no side flaps), so between the
+  // base's rim and the lid the night shows through; only the near edges are drawn: a gum along each, their teeth, and a
+  // little throat back in the hinge's corner, the tongue lolling out of it over the base's rim.
+  const GAPE = 0.42;
+  const HX = -17;
+  const HY = -19;
+  const lidAt = (u: number): [number, number] => [HX + u * Math.cos(-GAPE), HY + u * Math.sin(-GAPE)];
+  // the throat: a dark wedge only in the hinge's corner, fading out a few units along
+  const thr = ctx.createLinearGradient(HX, HY, HX + 11, HY);
+  thr.addColorStop(0, rgba('#16060a', 0.95));
+  thr.addColorStop(0.55, rgba('#3a0c14', 0.75));
+  thr.addColorStop(1, rgba('#3a0c14', 0));
+  ctx.fillStyle = thr;
   ctx.beginPath();
-  ctx.moveTo(-17, -19);
-  ctx.lineTo(17, -19);
-  ctx.lineTo(14, -33);
+  ctx.moveTo(HX, HY);
+  ctx.lineTo(HX + 11, HY);
+  ctx.lineTo(...lidAt(11.8));
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#e04a5a';
-  ctx.beginPath();
-  ctx.ellipse(6, -20.5, 7, 2.6, -0.1, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#ffe070';
-  for (const ex of [-1, 4]) {
-    ctx.beginPath();
-    ctx.arc(ex, -26, 1.3, 0, TAU);
-    ctx.fill();
-  }
-  // teeth: big white triangles along the base's rim and the lid's edge
+  // the base's gum: a dark-red strip along the inside of its near rim, the teeth standing on it
+  ctx.fillStyle = '#8a2232';
+  ctx.fillRect(-15.5, -20.2, 32, 1.3);
   ctx.fillStyle = '#fffaf0';
   for (let i = 0; i < 6; i++) {
     const tx = -15 + i * 5.4;
     ctx.beginPath();
-    ctx.moveTo(tx, -19);
-    ctx.lineTo(tx + 2.4, -23.5);
-    ctx.lineTo(tx + 4.6, -19);
+    ctx.moveTo(tx, -19.6);
+    ctx.lineTo(tx + 2.4, -23.9);
+    ctx.lineTo(tx + 4.6, -19.6);
     ctx.fill();
   }
+  // (the teeth inked faintly on their shade side, so they read against the sky)
+  ctx.strokeStyle = rgba(INK, 0.55);
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i < 6; i++) {
+    const tx = -15 + i * 5.4;
+    ctx.beginPath();
+    ctx.moveTo(tx + 2.4, -23.9);
+    ctx.lineTo(tx + 4.6, -19.6);
+    ctx.stroke();
+  }
+  // the tongue: out of the throat, over the near rim and its teeth, lolling down the box's front
+  ctx.fillStyle = '#e04a5a';
+  ctx.beginPath();
+  ctx.moveTo(HX + 1.5, HY - 1.4);
+  ctx.quadraticCurveTo(HX + 6, HY - 2.6, HX + 9.4, HY - 0.6);
+  ctx.quadraticCurveTo(HX + 11.4, HY + 1.6, HX + 11.2, HY + 4.4);
+  ctx.quadraticCurveTo(HX + 10.4, HY + 6.4, HX + 8.6, HY + 5.4);
+  ctx.quadraticCurveTo(HX + 8.2, HY + 2, HX + 6.4, HY + 0.2);
+  ctx.quadraticCurveTo(HX + 4, HY - 0.6, HX + 1.5, HY - 0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba('#7a1626', 0.9);
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  // its groove and the moon's sheen on its curl
+  ctx.strokeStyle = rgba('#a82a3c', 0.9);
+  ctx.beginPath();
+  ctx.moveTo(HX + 8.2, HY + 0.6);
+  ctx.quadraticCurveTo(HX + 9.6, HY + 2.4, HX + 9.9, HY + 4.6);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#ffb0b8', 0.75);
+  ctx.beginPath();
+  ctx.moveTo(HX + 4, HY - 1.6);
+  ctx.quadraticCurveTo(HX + 7.5, HY - 2.2, HX + 9.6, HY - 0.2);
+  ctx.stroke();
   // the lid, gaping: a slab tilted up from the back, its top lit by the moon, a red logo on it
   ctx.save();
-  ctx.translate(-17, -19);
-  ctx.rotate(-0.42);
+  ctx.translate(HX, HY);
+  ctx.rotate(-GAPE);
   ctx.fillStyle = '#e4dac4';
   ctx.beginPath();
   ctx.rect(0, -4, 36, 4);
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.stroke();
+  // the lid's gum along its underside, and its teeth hanging from it
+  ctx.fillStyle = '#8a2232';
+  ctx.fillRect(2, 0, 33, 1.2);
   ctx.fillStyle = '#fffaf0';
   for (let i = 0; i < 6; i++) {
     const tx = 3 + i * 5.4;
     ctx.beginPath();
-    ctx.moveTo(tx, 0);
-    ctx.lineTo(tx + 2.4, 4.2);
-    ctx.lineTo(tx + 4.6, 0);
+    ctx.moveTo(tx, 0.8);
+    ctx.lineTo(tx + 2.4, 5);
+    ctx.lineTo(tx + 4.6, 0.8);
     ctx.fill();
+  }
+  ctx.strokeStyle = rgba(INK, 0.55);
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i < 6; i++) {
+    const tx = 3 + i * 5.4;
+    ctx.beginPath();
+    ctx.moveTo(tx + 2.4, 5);
+    ctx.lineTo(tx + 4.6, 0.8);
+    ctx.stroke();
   }
   ctx.fillStyle = '#e04030';
   ctx.beginPath();
@@ -497,6 +548,26 @@ function mimic(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.fillStyle = '#ffd060';
   ctx.fillRect(10, -3.2, 3, 1.4);
   ctx.fillRect(23, -3.2, 3, 1.4);
+  // its eyes: two yellow eyes set in the lid's edge near its front, glinting, under heavy brows (with the mouth
+  // see-through, the eyes live on the lid, as a chest mimic's do)
+  for (const ex of [28.6, 33.4]) {
+    ctx.fillStyle = '#16060a';
+    ctx.beginPath();
+    ctx.ellipse(ex, -2.1, 2.4, 2, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#ffe070';
+    ctx.beginPath();
+    ctx.arc(ex, -2, 1.7, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#1a1018';
+    ctx.fillRect(ex - 0.35, -3.2, 0.7, 2.4);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(ex - 2.4, -4.6);
+    ctx.lineTo(ex + 2.3, -3.6);
+    ctx.stroke();
+  }
   ctx.restore();
   // the tent's glow along its left side
   ctx.strokeStyle = rgba('#ffb060', 0.85);
