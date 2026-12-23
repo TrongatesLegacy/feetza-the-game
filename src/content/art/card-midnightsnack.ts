@@ -365,14 +365,7 @@ function hills(ctx: Ctx, r: R): void {
   const mid = ridge(HZ + 22, 30, '#1c2a58', '#2c3e74', 9);
   // the river: a band winding from the left down towards us, the moon's light in it
   ctx.save();
-  const riv = new Path2D();
-  riv.moveTo(560, 236);
-  riv.bezierCurveTo(470, 230, 420, 246, 380, 252);
-  riv.bezierCurveTo(330, 260, 350, 280, 300, 300);
-  riv.lineTo(352, 300);
-  riv.bezierCurveTo(390, 282, 372, 266, 410, 258);
-  riv.bezierCurveTo(450, 250, 500, 240, 560, 242);
-  riv.closePath();
+  const riv = riverPath();
   const rg = ctx.createLinearGradient(0, 230, 0, 300);
   rg.addColorStop(0, '#5a74b4');
   rg.addColorStop(1, '#2a3a70');
@@ -460,6 +453,56 @@ function hills(ctx: Ctx, r: R): void {
 
 /** Where the village's windows are (lit, twinkling live). */
 const WINDOWS: [number, number][] = [[398, 0], [420, 0], [449, 0], [473, 0], [503, 0], [517, 0], [462, -1]];
+
+/** The river's band, winding from the right down towards us. */
+function riverPath(): Path2D {
+  const riv = new Path2D();
+  riv.moveTo(560, 236);
+  riv.bezierCurveTo(470, 230, 420, 246, 380, 252);
+  riv.bezierCurveTo(330, 260, 350, 280, 300, 300);
+  riv.lineTo(352, 300);
+  riv.bezierCurveTo(390, 282, 372, 266, 410, 258);
+  riv.bezierCurveTo(450, 250, 500, 240, 560, 242);
+  riv.closePath();
+  return riv;
+}
+const RIVER = riverPath();
+
+/** The open water the moon's glints flow along (the river between the hedgerows that cross it): each lane from where
+ *  the current comes in to where it goes under the bushes, its middle line and how far either side of it. */
+const RIVER_LANES = [
+  { x0: 560, y0: 238.5, x1: 490, y1: 238.5, spread: 2 },
+  { x0: 440, y0: 247, x1: 356, y1: 260.5, spread: 2.5 },
+] as const;
+
+/** The moon's light on the river, live, all loop: its gold glints flowing down the open water with the current, each
+ *  forming, stretching and breaking up as it goes (whole cycles a loop), fading out before the hedgerows cross it. */
+function riverGlints(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  ctx.save();
+  ctx.clip(RIVER);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) {
+    const L = RIVER_LANES[i % 3 === 0 ? 0 : 1];
+    const h1 = hash(i * 3.7 + 11);
+    const h2 = hash(i * 5.3 + 7);
+    const h3 = hash(i * 1.9 + 5);
+    // (along its lane with the current, a whole lap or two a loop; gone at either end of the lane)
+    const u = (h1 + p * (1 + (i % 2))) % 1;
+    const x = lerp(L.x0, L.x1, u);
+    const y = lerp(L.y0, L.y1, u) + (h2 - 0.5) * 2 * L.spread;
+    const ends = Math.sin(u * Math.PI);
+    const life = 0.5 + 0.5 * Math.sin(t * w(4 + (i % 5) * 1.3) + h3 * 9);
+    const a = ends * life * (0.55 + 0.45 * h3);
+    if (a < 0.03) continue;
+    // (brightest under the moon)
+    const under = 0.6 + 0.4 * Math.max(0, 1 - Math.abs(x - MOON.x) / 160);
+    const len = (3 + h3 * 7) * (0.5 + 0.5 * life) * (0.4 + 0.6 * ends);
+    ctx.fillStyle = rgba(i % 3 ? '#ffe6a8' : '#fff6d8', Math.min(1, a * under));
+    ctx.fillRect(x - len / 2, y - 0.6, len, 1.2);
+  }
+  ctx.restore();
+}
 
 /** The near hill at the lower left the ladder stands on: dark turf rimmed by the moon, grass tufts, a fence post. */
 function nearHill(ctx: Ctx, r: R): void {
@@ -619,8 +662,20 @@ function sliceState(t: number): { out: number; bites: number; wax: number } {
   return { out, bites, wax };
 }
 
+/** Whether the live card is drawing (scene sets it): Bob's own life, and the river's glints, are live only, so the still
+ *  is the one it always was. */
+let liveNow = false;
+
+/** Bob's own life on the rung, live, all loop (none in the still): swaying a little as he keeps his balance up there,
+ *  his toes flexing for the grip as he reaches (whole cycles a loop). */
+function bobIdle(t: number, reach: number): { tilt: number; dx: number; lift: number; sy: number } {
+  const sway = Math.sin(t * w(TAU / 2.67)) * 0.7 + Math.sin(t * w(TAU / 1.14) + 1.1) * 0.3;
+  const flex = reach * Math.max(0, Math.sin(t * w(TAU / 0.8) + 0.5)) ** 2;
+  return { tilt: sway * 0.03 - flex * 0.02, dx: sway * 2.5, lift: flex * 4, sy: 1 - flex * 0.03 };
+}
+
 /** Bob's lean and bob on the rung. */
-function bobAt(t: number): { tilt: number; dx: number; lift: number; sx: number; sy: number } {
+function bobAt(t: number, live = liveNow): { tilt: number; dx: number; lift: number; sx: number; sy: number } {
   // leaning in to grip, leaning back as he pulls, rocking back at the snap, chomping, leaning in again for the next
   const reach = 1 - sstep(T.pull0, T.snap, t) + sstep(T.wax0 + 0.6, LOOP, t);
   const snap = t > T.snap ? Math.exp(-(t - T.snap) * 3) * Math.sin(Math.min(1, (t - T.snap) / 0.15) * Math.PI * 0.5) : 0;
@@ -631,12 +686,13 @@ function bobAt(t: number): { tilt: number; dx: number; lift: number; sx: number;
   }
   const pull = sstep(T.pull0, T.snap, t) * (1 - sstep(T.snap, T.snap + 0.6, t));
   const tremble = pull * Math.sin(t * w(40)) * 0.012;
+  const id = live ? bobIdle(t, sat(reach)) : { tilt: 0, dx: 0, lift: 0, sy: 1 };
   return {
-    tilt: 0.2 * reach - 0.2 * pull - 0.26 * snap + tremble + Math.sin(t * w(0.8)) * 0.02,
-    dx: 30 * reach - 12 * pull - 14 * snap,
-    lift: 42 * reach + chomp * 16 + snap * 10,
+    tilt: 0.2 * reach - 0.2 * pull - 0.26 * snap + tremble + Math.sin(t * w(0.8)) * 0.02 + id.tilt,
+    dx: 30 * reach - 12 * pull - 14 * snap + id.dx,
+    lift: 42 * reach + chomp * 16 + snap * 10 + id.lift,
     sx: 1 + chomp * 0.08 - snap * 0.04,
-    sy: 1 - chomp * 0.11 + snap * 0.06 + reach * 0.05,
+    sy: (1 - chomp * 0.11 + snap * 0.06 + reach * 0.05) * id.sy,
   };
 }
 
@@ -865,7 +921,9 @@ const WINY: number[] = WINDOWS.map(([x, dy]) => {
   return yAt + dy * 18;
 });
 
-function scene(ctx: Ctx, P: Parts, t: number): void {
+function scene(ctx: Ctx, P: Parts, t: number, live = false): void {
+  liveNow = live;
+  if (live) riverGlints(ctx, t);
   lights(ctx, t);
   cheese(ctx, t);
   // (held, the slice's crust is tucked under his toes: drawn first; in the moon (in place or waxing back) it's in front)
@@ -941,7 +999,7 @@ registerCardScene(MIDNIGHTSNACK_CARD, (k) => {
     },
     draw(ctx) {
       if (k.calm) return;
-      scene(ctx, partsAt(), t);
+      scene(ctx, partsAt(), t, true);
     },
   };
 });

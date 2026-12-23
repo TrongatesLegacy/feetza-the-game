@@ -11,5 +11,4 @@
 
 export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   freerefill: 3.4, // rare
-  midnightsnack: 0.3, // epic
 };
