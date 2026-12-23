@@ -19,11 +19,11 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { smooth } from '../../art/scene/paint';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1032,25 +1032,32 @@ function letters(ctx: Ctx, u: number, a: number, seed = 0): void {
     const x = BAG.x + 20 + i * 15 + t * 34 + hash(i + seed, 7) * 6;
     const y = BAG.top + 2 + i * 7 - t * 34 + t * t * 22 + seed * 1.5;
     const rot = (hash(i + seed, 8) - 0.5) * 1.6 + t * (i % 2 ? 3 : -3);
-    ctx.save();
-    ctx.globalAlpha = a * (1 - smooth(0.7, 1, t));
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.scale(2.1, 2.1);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-6, -4, 12, 8);
-    ctx.strokeStyle = '#3a3020';
-    ctx.lineWidth = 0.6;
-    ctx.strokeRect(-6, -4, 12, 8);
-    ctx.beginPath();
-    ctx.moveTo(-6, -4);
-    ctx.lineTo(0, 0.5);
-    ctx.lineTo(6, -4);
-    ctx.stroke();
-    ctx.fillStyle = '#d83a2a';
-    ctx.fillRect(2.5, -3, 2.6, 2.6);
-    ctx.restore();
+    letter(ctx, x, y, rot, 1, a * (1 - smooth(0.7, 1, t)));
   }
+}
+
+/** One letter: an envelope with its flap and a red stamp, turned `rot` and flipped edge-on by `sx` (1 face-on … 0
+ *  edge-on: it tumbling in the air). */
+function letter(ctx: Ctx, x: number, y: number, rot: number, sx: number, a: number): void {
+  if (a <= 0.005) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(2.1 * sx, 2.1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-6, -4, 12, 8);
+  ctx.strokeStyle = '#3a3020';
+  ctx.lineWidth = 0.6;
+  ctx.strokeRect(-6, -4, 12, 8);
+  ctx.beginPath();
+  ctx.moveTo(-6, -4);
+  ctx.lineTo(0, 0.5);
+  ctx.lineTo(6, -4);
+  ctx.stroke();
+  ctx.fillStyle = '#d83a2a';
+  ctx.fillRect(2.5, -3, 2.6, 2.6);
+  ctx.restore();
 }
 
 function world(ctx: Ctx): void {
@@ -1086,8 +1093,11 @@ function world(ctx: Ctx): void {
   L.pool(ctx, 400, 262, 120, 18, 0.55);
   // the lamp's warm bounce on the near grass at the left
   L.pool(ctx, 40, 272, 80, 14, 0.22);
-  letters(ctx, 0.35, 0.95);
 }
+
+/** The still's letters, hung where they've flown to (a still-only sprite: live, they keep spilling out of the neck,
+ *  the ambient's). */
+const LETTERS_BOX = { x: BAG.x + 4, y: BAG.top - 34, w: 112, h: 74 };
 
 export const FREEDELIVERY_CARD: CardSceneSpec = {
   id: 'freedelivery',
@@ -1097,6 +1107,7 @@ export const FREEDELIVERY_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    { id: 'letters', motion: 'sprite', stillOnly: true, box: LETTERS_BOX, draw: (ctx) => letters(ctx, 0.35, 0.95) },
     { id: 'arm', motion: 'sprite', box: ARM_BOX, draw: (ctx) => arm(ctx) },
     { id: 'bag', motion: 'sprite', box: BAG_BOX, draw: (ctx) => bag(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1108,6 +1119,114 @@ export const FREEDELIVERY_CARD: CardSceneSpec = {
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 2.4;
 
+// ——— the ambient: what keeps moving between the snatches (loops never pause) ———
+
+/** A soft billow of steam: `lit` its colour where the lamp catches it, `body` its own shade. */
+function billow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, lit: string, body: string, a: number): void {
+  if (a <= 0.005 || r <= 0) return;
+  const g = ctx.createRadialGradient(x - r * 0.2, y + r * 0.3, 0, x, y, r);
+  g.addColorStop(0, rgba(lit, a));
+  g.addColorStop(0.55, rgba(body, a * 0.6));
+  g.addColorStop(1, rgba(body, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
+
+/** The chimney's exhaust: puffs out of its mouth rising and streaming back over the train, warm where the lamp below
+ *  lights them, cooling to the moon's blue as they go. */
+const CHIMNEY = Array.from({ length: 9 }, (_, i) => ({ c: 2, ph: i / 9 + hash(i, 91) * 0.04, dx: (hash(i, 92) - 0.5) * 8, r: 8 + hash(i, 93) * 4, sway: 1 + (i % 3) }));
+/** The cylinders' drain cocks hissing low either side: wisps blown out sideways and up. */
+const COCKS = Array.from({ length: 8 }, (_, i) => ({ s: i % 2 ? 1 : -1, c: 2 + (i % 4 === 1 ? 1 : 0), ph: hash(i, 94), dy: (hash(i, 95) - 0.5) * 6, r: 7 + hash(i, 96) * 4 }));
+/** Specks in the air ahead of the train, caught in the headlamp's beam and rushing past us: each comes out of the
+ *  dark round the lamp and flies outward, quickening and growing as it nears. */
+const SPECKS = Array.from({ length: 18 }, (_, i) => ({ ang: Math.PI * (0.06 + 0.88 * hash(i, 97)), c: 2 + Math.floor(hash(i, 98) * 2), ph: hash(i, 99), w: 0.6 + hash(i, 100) * 0.6 }));
+/** The letters that keep spilling out of the bag's neck (from behind it) and blowing back: each crosses once a loop. */
+const SPILL = Array.from({ length: 4 }, (_, i) => ({ ph: i / 4 + 0.1, rot: (hash(i, 101) - 0.5) * 1.4, spin: i % 2 ? 1 : -1, tumble: 1 + (i % 2), up: 130 - i * 9, out: 80 + i * 8 }));
+
+/** The ambient: the train keeps steaming (the chimney's exhaust rising and streaming back, the drain cocks hissing
+ *  either side), specks in the air ahead of it flash through the headlamp's beam towards us, the bag swings on the
+ *  catcher's hook, and letters keep spilling out of its neck and blowing back. The snatch rides on top. */
+function deliveryAmbient(k: CardLive): RareAmbient {
+  const b = k.sprite('bag');
+  const chim = k.calm ? CHIMNEY.slice(0, 4) : CHIMNEY;
+  const cocks = k.calm ? COCKS.slice(0, 4) : COCKS;
+  const specks = k.calm ? SPECKS.slice(0, 6) : SPECKS;
+  const bagImg = k.image('bag');
+  return {
+    update(p) {
+      // the bag swinging on the hook (on top of the snatch's yank)
+      b.rotation += 0.024 * Math.sin(TAU * 2 * p + 0.6) + 0.008 * Math.sin(TAU * 3 * p);
+    },
+    draw(ctx, p) {
+      ctx.save();
+      // the specks: out from the lamp, quickening (perspective), a streak along their way
+      ctx.lineCap = 'round';
+      for (const s of specks) {
+        const q = (((p * s.c + s.ph) % 1) + 1) % 1;
+        const d = 30 + 300 * q * q * q;
+        const dx = Math.cos(s.ang);
+        const dy = Math.sin(s.ang) * 0.8 + 0.2;
+        const x = LAMP.x + dx * d;
+        const y = LAMP.y + 10 + dy * d;
+        const len = 2 + 40 * q * q;
+        const a = Math.sin(Math.PI * q) ** 0.8 * 0.85 / (1 + (Math.hypot(x - LAMP.x, (y - LAMP.y) * 0.8) / 240) ** 2);
+        if (a < 0.01) continue;
+        // dimmer over the bag, so its FREE still reads through them
+        ctx.strokeStyle = rgba('#fff0c8', x > BAG.x - 40 ? a * 0.6 : a);
+        ctx.lineWidth = s.w * (0.6 + 1.6 * q);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - dx * len, y - dy * len);
+        ctx.stroke();
+      }
+      // the chimney's exhaust
+      for (const c of chim) {
+        const q = (((p * c.c + c.ph) % 1) + 1) % 1;
+        const x = LOCO.x + c.dx * (1 - q) + q * 30 + Math.sin(TAU * (c.sway * p + c.ph)) * 4 * q;
+        const y = LOCO.y - LOCO.r - 48 - q * 70;
+        const r = c.r * (0.7 + 2 * q);
+        const a = 0.5 * (Math.min(1, q / 0.12) * (1 - q) ** 1.3);
+        billow(ctx, x, y, r, mix('#ffe2b0', '#9aaad0', Math.min(1, q * 1.6)), mix('#a08a78', '#3a4a70', q), a);
+      }
+      // the drain cocks
+      for (const c of cocks) {
+        const q = (((p * c.c + c.ph) % 1) + 1) % 1;
+        const x = LOCO.x + c.s * (LOCO.half - 14 + q * 46);
+        const y = LOCO.y + 80 + c.dy - q * 16;
+        billow(ctx, x, y, c.r * (0.6 + 1.6 * q), '#f0f2fa', '#8a96b8', 0.42 * Math.min(1, q / 0.1) * (1 - q) ** 1.4);
+      }
+      ctx.restore();
+      // the letters spilling out from behind the bag: drawn, then the bag (through its live placing) laid back over
+      // them inside their outlines only, so it's in front of them where they overlap and nothing else is touched
+      const cut = new Path2D();
+      for (const l of SPILL) {
+        const t = (((p + l.ph) % 1) + 1) % 1;
+        const a = 0.95 * Math.min(1, t / 0.08) * (1 - smooth(0.72, 0.96, t));
+        if (a <= 0.005) continue;
+        const x = BAG.x + 12 + t * l.out + Math.sin(TAU * (l.tumble * p + l.ph)) * 3 * t;
+        const y = BAG.top + 36 - t * l.up + t * t * 92;
+        const rot = l.rot + l.spin * TAU * t;
+        const flip = Math.cos(TAU * l.tumble * t + l.ph);
+        letter(ctx, x, y, rot, flip, a);
+        const m = new DOMMatrix().translate(x, y).rotate((rot * 180) / Math.PI).scale(2.1 * flip, 2.1);
+        const rect = new Path2D();
+        rect.rect(-6.6, -4.6, 13.2, 9.2);
+        cut.addPath(rect, m);
+      }
+      ctx.save();
+      ctx.clip(cut, 'nonzero');
+      ctx.translate(b.pivot[0] + b.x, b.pivot[1] + b.y);
+      ctx.rotate(b.rotation);
+      ctx.scale(b.scaleX, b.scaleY);
+      ctx.translate(-b.pivot[0], -b.pivot[1]);
+      ctx.drawImage(bagImg.img, bagImg.box.x, bagImg.box.y, bagImg.box.w, bagImg.box.h);
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   FREEDELIVERY_CARD,
   rareLive({
@@ -1115,6 +1234,7 @@ registerCardScene(
     at: 1.2,
     dur: DUR,
     sprites: { arm: 1, bag: 1 },
+    ambient: deliveryAmbient,
     setup(k) {
       const b = k.sprite('bag');
       b.pivot = [BAG.x, BAG.top];
