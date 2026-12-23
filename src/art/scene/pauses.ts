@@ -11,7 +11,6 @@
 
 export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   birdfeeder: 2.8, // rare
-  boomerang: 2.6, // rare
   dough: 2.8, // rare
   foldover: 2.5, // rare
   freedelivery: 2.6, // rare
