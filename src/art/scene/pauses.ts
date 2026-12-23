@@ -10,7 +10,6 @@
 // it's here: rareLive puts it at rest between its beats, frozen there by design, so that's known without measuring.
 
 export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
-  adrenaline: 2.7, // rare
   birdfeeder: 2.8, // rare
   boomerang: 2.6, // rare
   dough: 2.8, // rare
