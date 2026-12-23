@@ -22,11 +22,11 @@ import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type R, glowAt, glowFast, lightPool, solid } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -674,6 +674,30 @@ const SPARES = [
   { x: 412, y: 234, r: 40, rot: -0.36, shell: '#5ae860', toy: '#ff6ab0' },
 ];
 
+/** The caustic's net: each cell a loose closed loop round a jittered point, flattened into the heap's perspective (its
+ *  middle, its radius, its line's width, its points). The still strokes them; the ambient ripples light along them. */
+function causticCells(x: number, y: number, rx: number, ry: number): { x: number; y: number; r: number; w: number; pts: [number, number][] }[] {
+  const out: { x: number; y: number; r: number; w: number; pts: [number, number][] }[] = [];
+  const cell = 15;
+  for (let gy = -3; gy <= 3; gy++) {
+    for (let gx = -9; gx <= 9; gx++) {
+      const h1 = hash(gx + 40, gy + 7);
+      const h2 = hash(gy + 13, gx + 91);
+      const cx = x + (gx + (gy % 2) * 0.5 + (h1 - 0.5) * 0.6) * cell;
+      const cy = y + (gy + (h2 - 0.5) * 0.5) * cell * (ry / rx) * 2.2;
+      const rr = cell * (0.55 + h1 * 0.25);
+      const pts: [number, number][] = [];
+      for (let a = 0; a < 12; a++) {
+        const t = (a / 12) * TAU;
+        const w = 1 + Math.sin(t * 3 + h1 * 9) * 0.18 + Math.sin(t * 2 + h2 * 7) * 0.12;
+        pts.push([cx + Math.cos(t) * rr * w, cy + Math.sin(t) * rr * w * (ry / rx) * 2.2]);
+      }
+      out.push({ x: cx, y: cy, r: rr, w: 0.8 + h2 * 1.2, pts });
+    }
+  }
+  return out;
+}
+
 /** The rare capsule's light focused through its shell onto the heap: a bright web of caustic lines and a hot centre,
  *  in an ellipse. */
 function caustic(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
@@ -689,29 +713,13 @@ function caustic(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
   g.addColorStop(1, rgba('#3a9cff', 0));
   ctx.strokeStyle = g;
   ctx.lineJoin = 'round';
-  // a net of wobbly cells (the light bunched where the shell's curve focuses it): each cell a loose closed loop round a
-  // jittered point, flattened into the heap's perspective; where loops cross, the lines brighten
-  const cell = 15;
-  for (let gy = -3; gy <= 3; gy++) {
-    for (let gx = -9; gx <= 9; gx++) {
-      const h1 = hash(gx + 40, gy + 7);
-      const h2 = hash(gy + 13, gx + 91);
-      const cx = x + (gx + (gy % 2) * 0.5 + (h1 - 0.5) * 0.6) * cell;
-      const cy = y + (gy + (h2 - 0.5) * 0.5) * cell * (ry / rx) * 2.2;
-      const rr = cell * (0.55 + h1 * 0.25);
-      ctx.lineWidth = 0.8 + h2 * 1.2;
-      ctx.beginPath();
-      for (let a = 0; a <= 12; a++) {
-        const t = (a / 12) * TAU;
-        const w = 1 + Math.sin(t * 3 + h1 * 9) * 0.18 + Math.sin(t * 2 + h2 * 7) * 0.12;
-        const px = cx + Math.cos(t) * rr * w;
-        const py = cy + Math.sin(t) * rr * w * (ry / rx) * 2.2;
-        if (a === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.stroke();
-    }
+  // a net of wobbly cells (the light bunched where the shell's curve focuses it): where loops cross, the lines brighten
+  for (const c of causticCells(x, y, rx, ry)) {
+    ctx.lineWidth = c.w;
+    ctx.beginPath();
+    c.pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    ctx.stroke();
   }
   ctx.restore();
   glowAt(ctx, x, y, rx * 0.3, '#e8f6ff', 0.5, ry / rx);
@@ -1315,6 +1323,68 @@ export const PICKRARE_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5),
 };
 
+/** The chaser bulbs in the order the chase runs: up the left post, along the header, down the right post (only those
+ *  above the heap: it hides the posts' lower ones). */
+const BULBS: [number, number][] = (() => {
+  const post = (x: number) => Array.from({ length: 7 }, (_, i) => [x, 44 + i * 26] as [number, number]);
+  const head: [number, number][] = [];
+  for (let x = 52; x < W - 40; x += 28) if (Math.abs(x - HUB.x) >= 50) head.push([x, 47]);
+  return [...post(8).reverse(), ...head, ...post(W - 8)];
+})();
+
+/** The ambient (all loop, under the beat): the cabinet's chaser bulbs running round it in packets, the caustic's net
+ *  rippling as the capsule's light shifts through its shell, and the claw swaying a little on its cable. */
+function pickAmbient(k: CardLive): RareAmbient {
+  const g = k.sprite('grab');
+  const cells = causticCells(CAP.x, HEAP + 38, 120, 26).map((c) => ({ ...c, d: Math.hypot((c.x - CAP.x) / 120, (c.y - HEAP - 38) / 26), ph: hash(c.x, c.y) }));
+  /** The chase: packets 5 bulbs apart, each bulb lighting 11 times a loop. */
+  const CHASE = 11;
+  const GAP = 5;
+  return {
+    update(p) {
+      // (a slow sway from the trolley, on top of the beat's swing)
+      g.rotation += 0.02 * Math.sin(TAU * p);
+    },
+    draw(ctx, p) {
+      BULBS.forEach(([x, y], i) => {
+        const a = (0.5 + 0.5 * Math.cos(TAU * (CHASE * p - i / GAP))) ** 6;
+        if (a < 0.02) return;
+        glowFast(ctx, x, y, 15, '#ffa040', 0.5 * a);
+        glowFast(ctx, x, y, 5, '#fff4d0', 0.85 * a);
+      });
+      // the caustic: light running out through its net from under the capsule, three ripples a loop; kept to its pool and
+      // off what stands in front of it (the capsule as it sways, the two on the heap, the near toys)
+      const c = Math.cos(g.rotation);
+      const s = Math.sin(g.rotation);
+      const cx = TROLLEY.x + (CAP.x - TROLLEY.x) * c - (CAP.y - TROLLEY.y) * s + g.x;
+      const cy = TROLLEY.y + (CAP.x - TROLLEY.x) * s + (CAP.y - TROLLEY.y) * c + g.y;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(CAP.x, HEAP + 38, 120, 26, 0, 0, TAU);
+      ctx.clip();
+      for (const [ox, oy, orr] of [[cx, cy, CAP.r + 3], ...SPARES.map((o) => [o.x, o.y, o.r + 3]), [214, 290, 27], [354, 290, 26]] as const) {
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.arc(ox, oy, orr, 0, TAU);
+        ctx.clip('evenodd');
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineJoin = 'round';
+      for (const cl of cells) {
+        const a = (0.5 + 0.5 * Math.sin(TAU * (3 * p - cl.d * 1.4 + cl.ph * 0.3))) ** 3 * (1 - 0.6 * Math.min(1, cl.d));
+        if (a < 0.03) continue;
+        ctx.strokeStyle = rgba('#cfeaff', 0.75 * a);
+        ctx.lineWidth = cl.w + 0.6;
+        ctx.beginPath();
+        cl.pts.forEach(([px, py], j) => (j === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 1.8;
 
@@ -1325,6 +1395,7 @@ registerCardScene(
     at: 2,
     dur: DUR,
     sprites: { grab: 1 },
+    ambient: pickAmbient,
     setup(k) {
       const g = k.sprite('grab');
       g.pivot = [TROLLEY.x, TROLLEY.y];
