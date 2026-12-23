@@ -17,10 +17,10 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -650,13 +650,121 @@ export const MEATBALLBOUNCE_CARD: CardSceneSpec = {
  *  strand bows wide and twangs back and forth, a flash at the contact, drops of sauce flick off; the ball settles back
  *  against the bow (the still). */
 const HIT = 0.32;
+// ——— the ambient: what keeps moving between the strikes (loops never pause) ———
+
+const LOOP = 4.5;
+/** The noon sun's shafts (as `shafts` draws them): how lit a point is by them, soft at their edges. */
+const SHAFTS: [number, number, number][] = [
+  [420, 30, 0.2],
+  [470, 18, 0.16],
+  [250, 22, 0.12],
+  [160, 14, 0.1],
+];
+function inShafts(x: number, y: number): number {
+  let l = 0;
+  const f = (y - POLE_Y) / (FLOOR_Y - POLE_Y);
+  if (f < 0 || f > 1) return 0;
+  for (const [x0, w, a] of SHAFTS) {
+    const xs = x0 - 90 * f;
+    const d = Math.min(x - xs, xs + w - x);
+    l = Math.max(l, smooth(-3, 4, d) * (a / 0.2) * (1 - f * 0.7));
+  }
+  return l;
+}
+/** The steam off the hot meatball: wisps born on its top, rising and swelling, swaying, gone below the pole. */
+const STEAM = Array.from({ length: 13 }, (_, i) => ({ c: 1 + (i % 2), ph: hash(i, 51), a: -2.5 + hash(i, 52) * 1.7, sway: 1 + (i % 3), amp: 5 + hash(i, 53) * 7, r: 9 + hash(i, 54) * 7, rise: 62 + hash(i, 55) * 30 }));
+
+/** The twang marks (as `twanging` draws them) still running out from S1 and S2: a pair of short arcs either side of
+ *  each strand, born at its swing's edge and running out a little way, fading; three a loop each, staggered. */
+function twangRings(ctx: Ctx, p: number): void {
+  const ym = (POLE_Y + FLOOR_Y) / 2 + 10;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.3;
+  for (const [j, s] of [S1, S2].entries()) {
+    for (let i = 0; i < 3; i++) {
+      const q = (((p * 3 + i / 3 + j * 0.17) % 1) + 1) % 1;
+      const a = Math.sin(Math.PI * q) * (1 - q) * 1.4 * 0.75;
+      if (a < 0.01) continue;
+      const r = s.amp + 4 + q * 20;
+      ctx.strokeStyle = rgba('#fff0c8', Math.min(0.85, a));
+      for (const k of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s.x, ym, r, k > 0 ? -0.3 : Math.PI - 0.3, k > 0 ? 0.3 : Math.PI + 0.3);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** The ambient: steam keeps rising off the hot meatball, its ember cracks breathe, the bowed strand keeps shivering
+ *  where it's still ringing, and dust drifts down the noon sun's shafts behind. The strike rides on top. */
+function meatballAmbient(k: CardLive): RareAmbient {
+  const ball = k.sprite('ball');
+  const str = k.sprite('str3');
+  const dust = ambientMotes({
+    box: { x: 60, y: POLE_Y + 6, w: 440, h: FLOOR_Y - POLE_Y - 20 },
+    n: 70,
+    down: true,
+    cross: 1,
+    size: [1.1, 2.1],
+    col: '#fff4d0',
+    a: 1,
+    // in the shafts, and behind the ball (never over it)
+    lit: (x, y) => (Math.hypot(x - BALL.x, y - BALL.y) < BALL.r + 6 ? 0 : Math.min(1, inShafts(x, y) * 1.6)),
+    calm: k.calm,
+  });
+  const steam = k.calm ? STEAM.slice(0, 5) : STEAM;
+  let bx = 0;
+  let sx = 1;
+  let sy = 1;
+  return {
+    update(p) {
+      bx = ball.x;
+      sx = ball.scaleX;
+      sy = ball.scaleY;
+      // the bow still ringing a little (on top of the beat's own bow), dying into the strike and back
+      str.scaleX *= 1 + 0.08 * Math.sin(TAU * 9 * p) * (0.6 + 0.4 * Math.sin(TAU * 2 * p + 1));
+    },
+    draw(ctx, p) {
+      dust.draw?.(ctx, p, -1);
+      // the ember cracks breathing (clipped to the ball)
+      const br = 0.5 + 0.5 * Math.sin(TAU * 3 * p - 1.2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(BALL.x + bx, BALL.y, BALL.r * SQ.x * 0.98 * sx, BALL.r * SQ.y * 0.98 * sy, 0, 0, TAU);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      glowFast(ctx, BALL.x + bx - 6, BALL.y + 8, BALL.r * 1.05, '#ff5a10', 0.4 * br);
+      ctx.restore();
+      // the twangs: rings of ticks still running out from the two struck strands, fading as they go
+      twangRings(ctx, p);
+      // the steam (pale, over the strands behind)
+      ctx.save();
+      for (const w of steam) {
+        const q = (((p * w.c + w.ph) % 1) + 1) % 1;
+        const sx0 = BALL.x + bx * (1 - q) + Math.cos(w.a) * BALL.r * SQ.x * 0.9;
+        const sy0 = BALL.y + Math.sin(w.a) * BALL.r * SQ.y * 0.9;
+        const y = sy0 - w.rise * q - 6;
+        const x = sx0 + Math.sin(TAU * w.sway * p + w.ph * TAU) * w.amp * q + 8 * q;
+        const a = Math.sin(Math.PI * q) ** 1.5 * smooth(POLE_Y - 4, POLE_Y + 22, y) * 0.5;
+        if (a < 0.005) continue;
+        glowFast(ctx, x, y, w.r * (0.8 + 1.4 * q), '#fffaf2', a);
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   MEATBALLBOUNCE_CARD,
   rareLive({
-    loop: 4.5,
+    loop: LOOP,
     at: 1,
     dur: 1.8,
     sprites: { ball: 1, str3: 1 },
+    ambient: meatballAmbient,
     setup(k) {
       const ball = k.sprite('ball');
       const str = k.sprite('str3');
