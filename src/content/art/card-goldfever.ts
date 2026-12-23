@@ -21,10 +21,10 @@
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, bump, flash, rareLive, rise } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, rise } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -885,15 +885,16 @@ const SPRAY = Array.from({ length: 30 }, (_, i) => {
   };
 });
 
-/** A nugget: a lumpy gold pebble lit from the strike, a hot glint, an ink edge. */
-function nugget(ctx: Ctx, x: number, y: number, r: number, rot: number): void {
+/** A nugget: a lumpy gold pebble lit from the strike, a hot glint, an ink edge. `seed` keeps its shape as it flies
+ *  (live); the still's are shaped by where they lie. */
+function nugget(ctx: Ctx, x: number, y: number, r: number, rot: number, seed?: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
   ctx.beginPath();
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * TAU;
-    const rr = r * (0.8 + 0.3 * hash(Math.floor(x * 7 + k), Math.floor(y * 3)));
+    const rr = r * (0.8 + 0.3 * (seed === undefined ? hash(Math.floor(x * 7 + k), Math.floor(y * 3)) : hash(seed * 7 + k, seed)));
     if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.8);
     else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.8);
   }
@@ -915,13 +916,17 @@ function nugget(ctx: Ctx, x: number, y: number, r: number, rot: number): void {
   ctx.fillRect(x + (ux / l) * r * 0.4 - 0.5, y + (uy / l) * r * 0.4 - 0.5, 1, 1);
 }
 
-function spray(ctx: Ctx): void {
+/** The still's flakes (light that adds) and its nuggets over them: still-only sprites, the ambient keeps them flying. */
+function flakes(ctx: Ctx): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const p of SPRAY) if (!p.big) twinkle(ctx, p.x, p.y, p.r * 4, 0.9, p.rot, '#ffe8a0');
   ctx.restore();
+}
+function nuggets(ctx: Ctx): void {
   for (const p of SPRAY) if (p.big) nugget(ctx, p.x, p.y, p.r, p.rot);
 }
+const SPRAY_BOX = { x: STRIKE[0] - 124, y: STRIKE[1] - 90, w: 234, h: 124 };
 
 /** The strike's hot core: at the contact under the knee's left, kept small so the fold stays clear. */
 const STAR: Pt = [STRIKE[0] - 9, STRIKE[1] + 1];
@@ -987,14 +992,109 @@ export const GOLDFEVER_CARD: CardSceneSpec = {
     { id: 'haft', box: HAFT_BOX, draw: (ctx) => pixels(ctx, HAFT_BOX, haftPx, 2) },
     { id: 'near', box: NEAR_BOX, draw: (ctx) => pixels(ctx, NEAR_BOX, nearPx, 2) },
     { id: 'head', box: HEAD_BOX, draw: (ctx) => pixels(ctx, HEAD_BOX, headPx, 2) },
-    { id: 'spray', box: { x: STRIKE[0] - 124, y: STRIKE[1] - 90, w: 234, h: 124 }, draw: (ctx) => spray(ctx) },
     { id: 'front', box: { x: FRONT_AT[0] - 36, y: FRONT_AT[1] - 36, w: 72, h: 72 }, draw: (ctx) => front(ctx) },
-    { id: 'star', box: { x: STRIKE[0] - 50, y: STRIKE[1] - 40, w: 90, h: 86 }, draw: (ctx) => star(ctx) },
+    // the spray in the air (still-only: live, the ambient keeps it flying)
+    { id: 'flakes', motion: 'sprite', stillOnly: true, blend: 'lighter', box: SPRAY_BOX, draw: (ctx) => flakes(ctx) },
+    { id: 'nuggets', motion: 'sprite', stillOnly: true, box: SPRAY_BOX, draw: (ctx) => nuggets(ctx) },
+    // the strike's star over it: light that adds, a sprite that never moves (so it keeps its 'lighter' after the spray)
+    { id: 'star', motion: 'sprite', blend: 'lighter', box: { x: STRIKE[0] - 50, y: STRIKE[1] - 40, w: 90, h: 86 }, draw: (ctx) => star(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.18, cool: 0.3, sat: 0.1 }),
   shade: L.shade({ w: W, h: H }, 0.68, 0.34),
 };
+
+// ——— the ambient: what keeps moving between the strikes (loops never pause) ———
+
+/** The spray live: each nugget and flake of the still keeps flying out of the strike along its own way and falling,
+ *  once a loop, passing through where the still has it about halfway; how far it goes, and when. */
+const FLY = SPRAY.map((p, i) => {
+  const dx = p.x - STRIKE[0];
+  const dy = p.y - (STRIKE[1] - 4);
+  return { ...p, dx, dy, ph: hash(i, 61), spin: (hash(i, 62) - 0.5) * 6, seed: 40 + i };
+});
+/** Snow blown off the near bank's crest and the drift's in the wind (left to right, skimming and settling). */
+const GRAINS = Array.from({ length: 56 }, (_, i) => ({ x0: hash(i, 71) * 520 - 40, n: 1 + Math.floor(hash(i, 72) * 2), ph: hash(i, 73), run: 70 + hash(i, 74) * 90, lift: 4 + hash(i, 75) * 12, r: 0.9 + hash(i, 76) * 0.9 }));
+/** The snow's crest at x: the near bank's at the left, the drift's along the boulder's foot, the snow's beyond (blended,
+ *  so a grain blowing along follows the crest under it without a step). */
+const crestAt = (x: number): number => {
+  const nb = 1 - smooth(236, 262, x);
+  const on = driftOn(x);
+  return nb * nearTop(x) + (1 - nb) * (on * driftTop(x) + (1 - on) * 282);
+};
+
+/** The ambient: gold keeps spraying out of the strike, nuggets tumbling and flakes glittering as they fly and fall;
+ *  sparkles creep round the gilding's front; the strike's core breathes; and spindrift blows off the crests of the
+ *  near bank and the drift. The strike's flare rides on top. */
+function goldfeverAmbient(k: CardLive): RareAmbient {
+  const fly = k.calm ? FLY.filter((_, i) => i % 3 === 0) : FLY;
+  const grains = k.calm ? GRAINS.slice(0, 18) : GRAINS;
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      // the strike's core breathing
+      const br = 0.5 + 0.5 * Math.sin(TAU * 3 * p);
+      glowFast(ctx, STAR[0], STAR[1], 26, '#ffb040', 0.12 + 0.14 * br);
+      // the gold flying: flakes glittering (light), then the nuggets over them
+      for (let pass = 0; pass < 2; pass++) {
+        for (const g of fly) {
+          if (g.big !== (pass === 1)) continue;
+          const q = (p + g.ph) % 1;
+          // out from the strike, rising then falling; at q 0.5 it's where the still has it
+          const t = q * 2;
+          const x = STRIKE[0] + g.dx * t;
+          const y = STRIKE[1] - 4 + g.dy * t + 26 * (t * t - t);
+          const a = Math.min(1, q / 0.08) * (1 - Math.max(0, (q - 0.8) / 0.2));
+          if (a <= 0.01) continue;
+          if (pass === 0) {
+            twinkle(ctx, x, y, g.r * 4 * (0.7 + 0.5 * Math.abs(Math.sin(TAU * 2 * q + g.rot))), 0.9 * a, g.rot + g.spin * q, '#ffe8a0');
+          } else {
+            ctx.globalAlpha = a;
+            nugget(ctx, x, y, g.r, g.rot + g.spin * q, g.seed);
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+      // sparkles creeping round the gilding's front
+      for (let i = 0; i < 5; i++) {
+        const q = (((3 * p + i / 5) % 1) + 1) % 1;
+        const w = (q - 0.5) * 22;
+        const sx = FRONT_AT[0] + HN[0] * w + HU[0] * 4 * Math.sin(TAU * (q + i * 0.3));
+        const sy = FRONT_AT[1] + HN[1] * w + HU[1] * 4 * Math.sin(TAU * (q + i * 0.3));
+        twinkle(ctx, sx, sy, 7, Math.sin(Math.PI * q) * 0.9, q * 2, '#fff4c8');
+      }
+      // spindrift off the crests
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const g of grains) {
+        const q = (((g.n * p + g.ph) % 1) + 1) % 1;
+        const x = g.x0 + q * g.run;
+        if (x < 0 || x > W) continue;
+        const y = crestAt(x) - 1 - g.lift * Math.sin(Math.PI * q) + q * 3;
+        const a = 0.95 * Math.sin(Math.PI * q);
+        const col = strikeAt(x, y, 90) > 0.35 ? '#ffe4c0' : '#e4ecff';
+        // a grain and its streak of finer snow trailing back along the wind, fading
+        const len = 5 + g.r * 5;
+        const tg = ctx.createLinearGradient(x - len, 0, x, 0);
+        tg.addColorStop(0, rgba(col, 0));
+        tg.addColorStop(1, rgba(col, 0.65 * a));
+        ctx.strokeStyle = tg;
+        ctx.lineWidth = g.r * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(x - len, y + 1.2);
+        ctx.quadraticCurveTo(x - len * 0.4, y + 0.6, x, y);
+        ctx.stroke();
+        ctx.fillStyle = rgba(col, a);
+        ctx.beginPath();
+        ctx.arc(x, y, g.r * 0.6, 0, TAU);
+        ctx.fill();
+        // a gust's veil of finer snow round the bigger grains
+        if (g.r > 1.4) glowFast(ctx, x - len * 0.5, y + 0.5, 8, '#c8d4ff', 0.2 * a);
+      }
+      ctx.restore();
+    },
+  };
+}
 
 // ——— the beat ———
 
@@ -1017,6 +1117,7 @@ registerCardScene(
     loop: 5,
     at: 1.2,
     dur: DUR,
+    ambient: goldfeverAmbient,
     setup() {
       return {
         beat() {},
