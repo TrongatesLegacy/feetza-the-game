@@ -19,12 +19,12 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, flash, rareLive, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { STANCES } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -948,6 +948,69 @@ export const TREMOR_CARD: CardSceneSpec = {
 const LIFT = 0.4;
 const SLAM = 0.55;
 
+// ——— the ambient: what keeps moving between the slams (loops never pause) ———
+
+/** A soft billow of steam, lit from the floodlight's side (up and left): white where it's struck, grey-blue in its own
+ *  shade. */
+function billow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a: number): void {
+  if (a <= 0.005 || r <= 0) return;
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.3, 0, x, y, r);
+  g.addColorStop(0, rgba('#f2f6ff', a));
+  g.addColorStop(0.5, rgba('#a4b0cc', a * 0.62));
+  g.addColorStop(1, rgba('#58668e', 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
+
+/** The hammer's idle exhaust: puffs hissing out of the ports either side of its cylinder (riding the hammer), each
+ *  side's in turn, curling up and out. */
+const EXHAUST = Array.from({ length: 10 }, (_, i) => ({ s: i % 2 ? 1 : -1, c: 2 + (i % 3 === 0 ? 1 : 0), ph: hash(i, 71), dy: hash(i, 72) * 6, r: 8 + hash(i, 73) * 5, curl: 1 + (i % 2) }));
+/** The bank over the feet rolling on to the right: billows travelling along its crown, swelling and thinning. */
+const ROLL = Array.from({ length: 9 }, (_, i) => ({ c: 1, ph: i / 9 + hash(i, 81) * 0.06, dy: (hash(i, 82) - 0.5) * 16, r: 14 + hash(i, 83) * 10, bob: 1 + (i % 3) }));
+/** The bank's crown at x (card units): along the path the still's billows follow. */
+const crown = (x: number): number => (x < 270 ? 70 - ((x - 200) / 70) * 22 : 48 + Math.min(1, (x - 270) / 140) * 14);
+
+/** The ambient: the hammer's cylinder keeps hissing its idle exhaust out of both ports, the steam bank over the feet
+ *  keeps rolling on to the right, dust from the last slam settles slowly over the ring on the boards, and motes drift
+ *  up through the floodlight's beam. The slam rides on top. */
+function tremorAmbient(k: CardLive): RareAmbient {
+  const ram = k.sprite('ram');
+  const ex = k.calm ? EXHAUST.slice(0, 4) : EXHAUST;
+  const roll = k.calm ? ROLL.slice(0, 4) : ROLL;
+  // in the beam: inside its wedge from the lamp (its top edge runs out right and a little down), brightest near it
+  const beam = (x: number, y: number): number => {
+    const top = LAMP[1] + (x - LAMP[0]) * 0.2 - 6;
+    if (y < top) return 0;
+    return Math.min(1, (y - top) / 14) / (1 + (Math.hypot(x - LAMP[0], y - LAMP[1]) / 200) ** 2);
+  };
+  const motes = ambientMotes({ box: { x: 70, y: 40, w: 180, h: 160 }, n: 26, cross: 1, size: [0.6, 1.3], col: '#e8f0ff', a: 0.9, lit: (x, y) => 1.6 * beam(x, y), calm: k.calm });
+  const dust = ambientMotes({ box: { x: 34, y: 176, w: 224, h: 84 }, n: 30, down: true, cross: 1, size: [0.7, 1.5], col: '#e2d4bc', a: 0.9, lit: (x, y) => Math.min(1, 0.4 + 2.2 * beam(x, y)), calm: k.calm });
+  return {
+    draw(ctx, p) {
+      motes.draw?.(ctx, p, -1);
+      dust.draw?.(ctx, p, -1);
+      ctx.save();
+      // the exhaust, riding the hammer up and down
+      for (const e of ex) {
+        const q = (((p * e.c + e.ph) % 1) + 1) % 1;
+        const x = PD.x + e.s * (30 + q * 30) + Math.sin(TAU * (e.curl * p + e.ph)) * 3 * q;
+        const y = CYL.y + 18 + e.dy + ram.y - q * 22 - q * q * 12;
+        billow(ctx, x, y, e.r * (0.6 + 1.3 * q), 0.85 * Math.sin(Math.PI * q) ** 1.3 * (e.s < 0 ? 1 : 0.85));
+      }
+      // the bank rolling on
+      for (const r of roll) {
+        const q = (((p * r.c + r.ph) % 1) + 1) % 1;
+        const x = 236 + q * 340;
+        const y = crown(x) + r.dy + Math.sin(TAU * (r.bob * p + r.ph)) * 3;
+        billow(ctx, x, y, r.r * (0.85 + 0.3 * Math.sin(Math.PI * q)), 0.32 * Math.sin(Math.PI * q));
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   TREMOR_CARD,
   rareLive({
@@ -955,6 +1018,7 @@ registerCardScene(
     at: 1,
     dur: 2.2,
     sprites: { ram: 1, flash: 1, fa: 1, fb: 1, fc: 1 },
+    ambient: tremorAmbient,
     setup(k) {
       const ram = k.sprite('ram');
       const fl = k.sprite('flash');
