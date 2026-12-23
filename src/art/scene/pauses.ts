@@ -21,5 +21,4 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
 // it out (a fade over a few frames), or, if the cut is the point (a power cut), declare it as a beat (CardHooks.beats)
 // and take it off. The list only shrinks.
 export const SNAP_ALLOWED: Readonly<Record<string, number>> = {
-  overclock: 2.9, // the table's lights out at the TILT (a power cut: declare it if it's meant)
 };
