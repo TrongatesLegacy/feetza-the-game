@@ -18,9 +18,9 @@ import { CARD_LINE, type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { type Box, type PathFn, type R, glowFast, innerEdge, lightPool, solid, within } from '../../art/scene/kit';
 import { surface } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, flash, rareLive, rise, spring } from '../../art/scene/rare';
 import { type Ctx, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -527,6 +527,135 @@ function slicesLit(ctx: Ctx, r: R): void {
   lit(ctx, SLICES_BOX, (c) => slices(c, r), 1.55, 0.6);
 }
 
+// ——— the ambient: what keeps moving between the shocks (loops never pause) ———
+
+const TAU = Math.PI * 2;
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand: the same every loop). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** The ambulance's beacon, off the picture at the top right (behind its red lamps): it turns BEACON_N times a loop. */
+const BEACON = { x: W + 26, y: 46, n: 4 };
+/** The monitor's sweep: the flat line redrawn left to right, SWEEP_N times a loop. */
+const SWEEP_N = 2;
+/** The sparks crawling over each paddle's steel plate (the machine is armed): where on the plate's rim (0…1 round it),
+ *  how often each strikes a loop, and when. */
+const SPARKS = Array.from({ length: 7 }, (_, i) => ({ s: h01(i, 1), n: 3 + Math.floor(h01(i, 2) * 4), ph: h01(i, 3) }));
+/** A point on a paddle's plate rim (its rounded rect, -36…14 by -22…22 along the paddle) at s (0…1 round it), out by
+ *  `out` (paddle units). */
+function plateAt(s: number, out: number): [number, number] {
+  const per = 2 * (50 + 44);
+  let d = (((s % 1) + 1) % 1) * per;
+  if (d < 50) return [-36 + d, -22 - out];
+  d -= 50;
+  if (d < 44) return [14 + out, -22 + d];
+  d -= 44;
+  if (d < 50) return [14 - d, 22 + out];
+  d -= 50;
+  return [-36 - out, 22 - d];
+}
+
+/** The ambient: the ambulance's beacon keeps turning, its red sweeping over the bay's top right corner and pulsing on
+ *  the corner when it faces us; the monitor's sweep keeps redrawing the flat line; and the armed paddles hum, their
+ *  cold glow breathing, little blue sparks crawling over their plates (busier as they charge). The shock rides on top. */
+function doughAmbient(k: CardLive): RareAmbient {
+  const sparks = k.calm ? SPARKS.slice(0, 3) : SPARKS;
+  return {
+    draw(ctx, p, u) {
+      ctx.save();
+      // the beacon: a soft red beam turning round off the top right, and the corner glowing as it faces us
+      const th = TAU * BEACON.n * p;
+      const face = Math.max(0, Math.cos(th - 2.6));
+      glowFast(ctx, W + 6, 40, 210, '#ff2a40', 0.3 * face ** 3);
+      glowFast(ctx, W - 4, 30, 70, '#ff8090', 0.25 * face ** 6);
+      const dir = th + Math.PI * 0.5;
+      const along = Math.cos(dir - 2.65);
+      if (along > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const len = 360;
+        const g = ctx.createRadialGradient(BEACON.x, BEACON.y, 0, BEACON.x, BEACON.y, len);
+        g.addColorStop(0, rgba('#ff3044', 0.3 * along));
+        g.addColorStop(0.5, rgba('#ff3044', 0.1 * along));
+        g.addColorStop(1, rgba('#ff3044', 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(BEACON.x, BEACON.y);
+        ctx.arc(BEACON.x, BEACON.y, len, dir - 0.13, dir + 0.13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // the monitor's sweep: a bright head running along the flat line, its trace fading behind it
+      const { x, y, w, h } = SCREEN;
+      const ly = y + h * 0.62;
+      const f = (SWEEP_N * p) % 1;
+      const hx = x + 4 + f * (w - 8);
+      // (hidden under the shock's flash while the beat's heartbeat has the screen, back as it fades to the flat line)
+      const busy = u < 0.22 ? 1 : u < 0.3 ? 1 - (u - 0.22) / 0.08 : u > 0.9 ? (u - 0.9) / 0.1 : 0;
+      const on = Math.sin(Math.PI * f) ** 0.5 * busy;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 2, y + 2, w - 4, h - 4);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      const tg = ctx.createLinearGradient(hx - 26, 0, hx, 0);
+      tg.addColorStop(0, rgba('#60ffa0', 0));
+      tg.addColorStop(1, rgba('#a0ffc8', 0.85 * on));
+      ctx.strokeStyle = tg;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx - 26, ly);
+      ctx.lineTo(hx, ly);
+      ctx.stroke();
+      glowFast(ctx, hx, ly, 9, '#80ffb0', 0.8 * on);
+      glowFast(ctx, hx, ly, 2.5, '#ffffff', 0.9 * on);
+      ctx.restore();
+      // the paddles' hum: the cold glow breathing on each blade, sparks crawling over its plate
+      // (rising to the shock and easing off after it: no step at the shock)
+      const charge = u >= 0 && u < 0.3 ? Math.sin((Math.PI * u) / 0.3) : 0;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < PADS.length; i++) {
+        const pd = PADS[i];
+        const c = Math.cos(pd.a);
+        const s = Math.sin(pd.a);
+        const T = (a: number, b: number): [number, number] => [pd.x + a * c - b * s, pd.y + a * s + b * c];
+        const br = 0.5 + 0.5 * Math.sin(TAU * (3 * p + i * 0.37)) * Math.sin(TAU * (7 * p + i * 0.21));
+        const [gx, gy] = T(-11, 0);
+        glowFast(ctx, gx, gy, 46, '#7ab8ff', 0.1 + 0.1 * br);
+        for (let j = 0; j < sparks.length; j++) {
+          const sp = sparks[j];
+          const q = sp.n * p + sp.ph + i * 0.5;
+          const cyc = Math.floor(q);
+          const fr = q - cyc;
+          // each strike lasts a tenth of its cycle, flickering, and lands somewhere new round the rim each time
+          const life = 0.12 * (1 + charge);
+          if (fr > life) continue;
+          const a = Math.sin((Math.PI * fr) / life) * (0.7 + 0.3 * charge);
+          const kk = ((cyc % sp.n) + sp.n) % sp.n;
+          const s0 = sp.s + h01(j * 7 + i, kk) * 0.3;
+          const pts: [number, number][] = [];
+          for (let m = 0; m <= 3; m++) {
+            const out = m === 0 || m === 3 ? 0 : 4 + h01(j + m * 13 + i, kk + 5) * 7;
+            pts.push(T(...plateAt(s0 + m * 0.03, out)));
+          }
+          ctx.strokeStyle = rgba('#5aa8ff', 0.75 * a);
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          pts.forEach(([px, py], m) => (m ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+          ctx.stroke();
+          ctx.strokeStyle = rgba('#f4fbff', 0.95 * a);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          glowFast(ctx, pts[1][0], pts[1][1], 18, '#9ad0ff', 0.9 * a);
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export const DOUGH_CARD: CardSceneSpec = {
   id: 'dough',
   frame: 'window',
@@ -554,6 +683,7 @@ registerCardScene(
     at: 2.4,
     dur: DUR,
     sprites: { slices: 0, padL: 1, padR: 1 },
+    ambient: doughAmbient,
     setup(k) {
       const sl = k.sprite('slices');
       const pads = [k.sprite('padL'), k.sprite('padR')];
