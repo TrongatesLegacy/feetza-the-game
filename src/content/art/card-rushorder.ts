@@ -793,9 +793,10 @@ function rushAmbient(k: CardLive) {
   };
   return {
     update(p: number) {
-      // the motor's shiver (on top of the beat's jolt)
-      rk.x += Math.sin(TAU * 37 * p) * 0.45 + Math.sin(TAU * 23 * p + 1) * 0.3;
-      rk.y += Math.sin(TAU * 41 * p + 2) * 0.4;
+      // the motor's shiver (on top of the beat's jolt): a quick tremble round and round (the same speed every frame, so it
+      // never lurches a whole pixel in one frame between two still ones), roughened by two slower wobbles
+      rk.x += Math.cos(TAU * 37 * p) * 0.45 + Math.sin(TAU * 23 * p + 1) * 0.15;
+      rk.y += Math.sin(TAU * 37 * p) * 0.4 + Math.sin(TAU * 41 * p + 2) * 0.12;
     },
     draw(ctx: Ctx, p: number) {
       const ox = rk.x;
