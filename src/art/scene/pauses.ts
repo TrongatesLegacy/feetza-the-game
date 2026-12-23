@@ -33,7 +33,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   meatballbounce: 2.7, // rare
   mercy: 2.8, // rare
   overcharged: 3.0, // rare
-  pawnshop: 3.3, // rare
   pizzabait: 2.6, // rare
   pizzacutter: 2.8, // rare
   ragepeel: 2.6, // rare
