@@ -35,6 +35,12 @@ const sstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const TAU = Math.PI * 2;
+/** A number from 0 to 1 for a number (the air's motes). */
+const hashM = (n: number) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 /** The meadow's far edge at grass level (the valley falls away behind it). */
 const CREST = 352;
@@ -685,7 +691,8 @@ function scene(ctx: Ctx, s: State, t: number, still = false): void {
   const old = s.sink < 1 && (t >= T.touch || still) && t < T.rise0 + 0.4;
   const sinkOff = s.sink * s.sink * 480;
   const push = still ? 1 : pushAt(t);
-  const sway = still ? 0 : Math.sin(t * w(0.7)) * 3 + Math.sin(t * w(1.6) + 1) * 1.2;
+  // (the evening breeze: a slow lean, and the stalk shivering in it all the time)
+  const sway = still ? 0 : Math.sin(t * w(0.7)) * 3 + Math.sin(t * w(1.6) + 1) * 1.2 + Math.sin(t * w(4.7) + 2) * 0.9 + Math.sin(t * w(7.9) + 0.4) * 0.45;
   if (old) {
     // the cursed clock: gold up its stalk, bowing, its seeds going
     const pts = stalkPts(s.droop, sinkOff, push).map(([x, y]) => [x + sway * (1 - y / H) * 0.5, y] as [number, number]);
@@ -752,6 +759,70 @@ function scene(ctx: Ctx, s: State, t: number, still = false): void {
   }
   if (!still) flying(ctx, t);
   else flyingAt(ctx, T.gust0 + 0.55, 0.28);
+}
+
+/** The meadow's air at the golden hour, all through the loop: pollen and seed fluff drifting left on the breeze (the
+ *  way the gold seeds go), rising and sinking a little, lit up gold where they cross the low sun's glow and going dim
+ *  away from it; a midge or two dancing over the grass tops. Whole drifts a loop, so it wraps seamlessly. */
+function meadowAir(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  const span = W + 60;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) {
+    const h1 = hashM(i * 1.3);
+    const h2 = hashM(i * 2.9);
+    const h3 = hashM(i * 4.1);
+    // (1 or 2 crossings a loop: the nearer ones quicker)
+    const laps = 1 + (i % 3 === 0 ? 1 : 0);
+    const x = W + 30 - (((h1 + p * laps) % 1) * span);
+    const y = 40 + h2 * 330 + Math.sin(p * TAU * (2 + (i % 3)) + h3 * 6) * (6 + h3 * 8) - Math.sin(p * TAU * laps + h1 * 6) * 10;
+    const d = Math.hypot(x - SUN.x, (y - SUN.y) * 1.2);
+    const lit = 0.25 + 0.75 * sat(1 - d / 300);
+    const tw = 0.6 + 0.4 * Math.sin(t * w(3 + (i % 5)) + h3 * 9);
+    const a = lit * tw * (0.5 + h3 * 0.5);
+    const r0 = 0.7 + h3 * 1.1;
+    ctx.fillStyle = rgba(i % 4 ? '#fff0c0' : '#ffd890', Math.min(1, a));
+    ctx.beginPath();
+    ctx.arc(x, y, r0, 0, TAU);
+    ctx.fill();
+    if (h3 > 0.6) glowFast(ctx, x, y, r0 * 4, '#ffc860', 0.25 * a);
+  }
+  // midges over the grass tops on the right, each on its own little loop
+  for (let i = 0; i < 7; i++) {
+    const cx = 290 + hashM(i * 7.7) * 230;
+    const cy = 320 + hashM(i * 3.3) * 30;
+    const k = t * w(2.4 + (i % 3) * 1.3) + i * 1.9;
+    const x = cx + Math.sin(k) * (8 + (i % 3) * 3) + Math.sin(k * 2.0 + i) * 3;
+    const y = cy + Math.sin(k * 3 + 0.7) * 4 + Math.cos(k + 0.3) * 4;
+    glowFast(ctx, x, y, 4, '#ffd890', 0.15);
+    ctx.fillStyle = rgba('#fff0c8', 1);
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  }
+  ctx.restore();
+}
+
+/** The near air's out-of-focus motes: a few soft discs of light drifting across just in front of the lens (live). */
+function bokeh(ctx: Ctx, t: number): void {
+  const p = t / LOOP;
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const h1 = hashM(i * 9.1 + 3);
+    const x = W + 60 - (((h1 + p) % 1) * (W + 120));
+    const y = 120 + hashM(i * 5.3 + 1) * 380 + Math.sin(p * TAU * 2 + i) * 12;
+    const r0 = 6 + hashM(i * 2.2) * 12;
+    const a = (0.26 + hashM(i * 4.4) * 0.16) * (0.8 + 0.2 * Math.sin(p * TAU * 3 + i * 2));
+    // (a lens's disc of light: a soft glow, a faint brighter rim)
+    glowFast(ctx, x, y, r0, '#ffe2a0', a);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba('#ffe8b8', a * 0.35);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r0 * 0.62, 0, TAU);
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
 }
 
 /** The cursed head at (cx, cy): white, the gold sweeping up over it from its stalk, thinning as the seeds go. */
@@ -935,6 +1006,7 @@ registerCardScene(MIDAS_CURSE_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.45));
+      meadowAir(ctx, t);
       scene(ctx, stateAt(t), t);
       ctx.restore();
       ctx.save();
@@ -943,6 +1015,7 @@ registerCardScene(MIDAS_CURSE_CARD, (k) => {
       ctx.rotate(lean);
       ctx.translate(-W / 2, -H);
       ctx.drawImage(nearI.img, nearI.box.x, nearI.box.y, nearI.box.w, nearI.box.h);
+      bokeh(ctx, t);
       ctx.restore();
     },
   };
