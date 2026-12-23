@@ -60,11 +60,13 @@ const SPINE: [number, number][] = [
   [372, 152],
 ];
 const body = (t: number): number => 28 + 2 * Math.sin(t * 9);
-/** (continuous: the head swells up into the body, the tail tapers from where the body leaves off) */
+/** (continuous: the head swells up into the body, the tail tapers from where the body leaves off to a fine point, so
+ *  its tip is the body's own line drawn in, not a blunt capsule capped on) */
 const radius = (t: number): number => {
   if (t < 0.05) return 18 + (body(0.05) - 18) * Math.sin((t / 0.05) * Math.PI * 0.5);
   if (t < 0.55) return body(t);
-  return 4 + (body(0.55) - 4) * Math.pow((1 - t) / 0.45, 0.8);
+  const u = (1 - t) / 0.45;
+  return 1.6 + (body(0.55) - 1.6) * Math.pow(u, 0.75) * (0.7 + 0.3 * Math.sqrt(u));
 };
 
 // ——— noise ———
@@ -502,11 +504,14 @@ function eelPx(x: number, y: number, o: Float32Array): void {
   // the crust: golden, browned in patches, charred blisters, flour
   // (in the picture's own space, so the patterns are smooth)
   const n = fbm(x * 0.05 + 3, y * 0.05, 4);
-  const brown = smooth(0.42, 0.78, n) * (0.5 + 0.5 * smooth(-0.2, -0.9, w));
+  // (the tail's last stretch thins to crust too fine to blister or char: they fade out along it, so no patch sits
+  // on the tip like a cap)
+  const fine = smooth(0.97, 0.86, t);
+  const brown = smooth(0.42, 0.78, n) * (0.5 + 0.5 * smooth(-0.2, -0.9, w)) * (0.4 + 0.6 * fine);
   // blisters: small raised bubbles, a charred top and a pale ring
   const bv = fbm(x * 0.16 + 9, y * 0.16, 3);
-  const bl = smooth(0.7, 0.76, bv);
-  const ring = smooth(0.64, 0.69, bv) * (1 - bl) * 0.25;
+  const bl = smooth(0.7, 0.76, bv) * fine;
+  const ring = smooth(0.64, 0.69, bv) * (1 - bl) * 0.25 * fine;
   let cr = 0.95 - brown * 0.3 - bl * 0.45 + ring;
   let cg = 0.66 - brown * 0.25 - bl * 0.38 + ring * 0.8;
   let cb = 0.32 - brown * 0.14 - bl * 0.18 + ring * 0.4;
@@ -653,16 +658,27 @@ function eel(ctx: Ctx): void {
   face(ctx);
 }
 
-/** The coil's shadow in the water behind it, away from the charge: a soft dark band along its spine. */
+/** The coil's shadow in the water behind it, away from the charge: a soft dark band along its spine, as wide as the
+ *  body over it (so it tapers with the tail). */
 function coilShadow(ctx: Ctx, op: GlobalCompositeOperation = 'source-over'): void {
   softly(ctx, { x: 90, y: 100, w: 450, h: 200 }, (c) => {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    c.strokeStyle = rgba('#00080c', 0.55);
-    c.lineWidth = 46;
-    c.beginPath();
-    SAMPLES.forEach((p, i) => (i ? c.lineTo(p.x + 7, p.y + 12) : c.moveTo(p.x + 7, p.y + 12)));
-    c.stroke();
+    // (the pieces drawn solid, then the whole tinted once, so they don't darken where they overlap)
+    c.strokeStyle = '#00080c';
+    const step = 4;
+    for (let i = 0; i + step < SAMPLES.length; i += step) {
+      const a = SAMPLES[i];
+      const b = SAMPLES[Math.min(SAMPLES.length - 1, i + step)];
+      c.lineWidth = b.t < 0.55 ? 46 : Math.max(3, radius((a.t + b.t) / 2) * 1.64);
+      c.beginPath();
+      c.moveTo(a.x + 7, a.y + 12);
+      c.lineTo(b.x + 7, b.y + 12);
+      c.stroke();
+    }
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = rgba('#00080c', 0.55);
+    c.fillRect(90, 100, 450, 200);
   }, 0.25, op);
 }
 
@@ -823,7 +839,10 @@ function stillBubbles(ctx: Ctx): void {
  *  surround) and in the coil's shadow behind it. */
 function waterLit(x: number, y: number): number {
   const nb = nearest(x - 7, y - 12);
-  const shade = 1 - 0.55 * smooth(30, 16, nb.d);
+  // (the shadow is as wide as the body over it: it narrows with the tail, coilShadow)
+  const t = SAMPLES[nb.i].t;
+  const r = t < 0.55 ? 28 : Math.max(1.8, radius(t) * 1.07);
+  const shade = 1 - 0.55 * smooth(r + 2, r * 0.57, nb.d);
   return (0.35 + 0.65 * smooth(360, 80, Math.hypot(x - MOUTH[0], y - MOUTH[1]))) * shade;
 }
 
