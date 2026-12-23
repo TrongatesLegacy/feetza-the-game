@@ -12,17 +12,20 @@
 // The eel is painted pixel by pixel as a tube along its spine (its puffs, blisters, char and flour, the glowing
 // organ spots down its back, a translucent fin along its belly).
 //
-// Far to near: the tank, the jellies, the eel (still); the four jumps of the bolt (sprites). Live: each jelly's flash
-// as the bolt reaches it, the mouth's flare (top).
+// Far to near: the tank, the jellies' tentacles, the eel (still); the jellies' bells (sprites that pulse); the four
+// jumps of the bolt (sprites). Live: each jelly's flash as the bolt reaches it, the mouth's flare (top); and all loop
+// (the ambient) the jellies pulsing (each bell squeezing and relaxing in its own time, a ripple of light running down
+// its tentacles after each squeeze), the charge in the mouth humming, bubbles rising up the tank (the still's bubbles
+// are a stillOnly sprite: live they rise).
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -294,28 +297,35 @@ function tank(ctx: Ctx): void {
     o[2] = Math.min(255, b);
     o[3] = 1;
   });
-  // bubbles rising
-  ctx.save();
-  for (let i = 0; i < 26; i++) {
-    const bx = 40 + hash(i, 1) * 480;
-    const by = 30 + hash(i, 2) * 250;
-    const br = 1 + hash(i, 3) * 3;
-    ctx.strokeStyle = rgba('#bff6ff', 0.35);
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(bx, by, br, 0, TAU);
-    ctx.stroke();
-    ctx.fillStyle = rgba('#ffffff', 0.5);
-    ctx.fillRect(bx - br * 0.4, by - br * 0.5, 1, 1);
-  }
-  ctx.restore();
+}
+
+/** The bubbles rising up the tank, as the still holds them: x, y, radius. */
+const TANK_BUBBLES = Array.from({ length: 26 }, (_, i) => [40 + hash(i, 1) * 480, 30 + hash(i, 2) * 250, 1 + hash(i, 3) * 3] as const);
+
+/** A bubble in the tank: a pale ring and a glint. */
+function tankBubble(ctx: Ctx, bx: number, by: number, br: number, a = 1): void {
+  ctx.strokeStyle = rgba('#bff6ff', 0.35 * a);
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(bx, by, br, 0, TAU);
+  ctx.stroke();
+  ctx.fillStyle = rgba('#ffffff', 0.5 * a);
+  ctx.fillRect(bx - br * 0.4, by - br * 0.5, 1, 1);
 }
 
 // ——— the jellyfish ———
 
-/** A jellyfish lit up by the bolt: a translucent blue-white bell glowing from within, its four-leaf gonads bright, a
- *  frilled margin, oral arms and long trailing tentacles. */
-function jelly(ctx: Ctx, x: number, y: number, r: number, k: number): void {
+/** A jelly's tentacle i as a cubic (its four points), so the ambient can run light down it. */
+function tentacle(x: number, y: number, r: number, k: number, i: number): [number, number][] {
+  const tx = x + (i / 8 - 0.5) * r * 1.7;
+  const len = r * (2 + hash(i, k) * 1.6);
+  const sw = (hash(i, k + 9) - 0.5) * r * 0.8;
+  return [[tx, y + r * 0.35], [tx + sw, y + r * 0.35 + len * 0.4], [tx - sw, y + r * 0.35 + len * 0.7], [tx + sw * 0.5, y + r * 0.35 + len]];
+}
+
+/** A jellyfish lit up by the bolt: a translucent blue-white bell glowing from within (jellyBell, a sprite that pulses),
+ *  its four-leaf gonads bright, a frilled margin; here its oral arms and long trailing tentacles (in the world). */
+function jellyTrail(ctx: Ctx, x: number, y: number, r: number, k: number): void {
   // tentacles: long thin curves trailing down, swaying
   ctx.save();
   ctx.lineCap = 'round';
@@ -341,6 +351,10 @@ function jelly(ctx: Ctx, x: number, y: number, r: number, k: number): void {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** A jelly's bell (a sprite, pulsing about its margin). */
+function jellyBell(ctx: Ctx, x: number, y: number, r: number): void {
   // the bell: a dome, see-through, brighter at its rim and in its heart
   const bell = () => {
     ctx.beginPath();
@@ -397,6 +411,33 @@ function jellyGlow(ctx: Ctx, i: number): void {
   glowAt(ctx, x, y - r * 0.05, r * 1.3, '#a8dcff', 0.6);
   glowAt(ctx, x, y - r * 0.1, r * 0.5, '#ffffff', 0.7);
 }
+/** A jelly's bell's box, and where it pulses about (the middle of its margin, where the tentacles hang from). */
+const bellBox = (i: number) => {
+  const [x, y, r] = JELLY[i];
+  return { x: Math.floor(x - r * 1.15), y: Math.floor(y - r * 0.8), w: Math.ceil(r * 2.3) + 1, h: Math.ceil(r * 1.35) + 1 };
+};
+/** A bell as its sprite bakes it: the bell, and the charge's light the world lays over it after the jellies (the mouth's
+ *  glow, its pool, the light's bloom) on it, so the still is as it was. */
+function bellLit(ctx: Ctx, i: number): void {
+  const [x, y, r] = JELLY[i];
+  const [t, tc] = makeCanvas(W, H);
+  jellyBell(tc, x, y, r);
+  const [m, mc] = makeCanvas(W, H);
+  L.pool(mc, MOUTH[0] + 10, MOUTH[1] + 30, 140, 90, 0.18);
+  glowAt(mc, MOUTH[0], MOUTH[1], 90, '#9a50ff', 0.45);
+  glowAt(mc, MOUTH[0], MOUTH[1], 40, '#c08aff', 0.7);
+  glowAt(mc, MOUTH[0], MOUTH[1], 26, '#d8b8ff', 0.5);
+  L.bloom(mc, 0.3, 50);
+  mc.globalCompositeOperation = 'destination-in';
+  mc.drawImage(t, 0, 0, W, H);
+  ctx.drawImage(t, 0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(m, 0, 0, W, H);
+  ctx.restore();
+  t.width = t.height = m.width = m.height = 0;
+}
+const bellPivot = (i: number): [number, number] => [JELLY[i][0], JELLY[i][1] + JELLY[i][2] * 0.3];
 const glowBox = (i: number) => {
   const [x, y, r] = JELLY[i];
   const R = Math.ceil(r * 2.7);
@@ -602,16 +643,7 @@ const EEL_BOX = { x: 100, y: 100, w: 420, h: 200 };
 function eel(ctx: Ctx): void {
   // the charge's light thrown on the water round the head
   L.pool(ctx, MOUTH[0] + 10, MOUTH[1] + 30, 140, 90, 0.18);
-  // the coil's shadow in the water behind it, away from the charge: a soft dark band along its spine
-  softly(ctx, { x: 90, y: 100, w: 450, h: 200 }, (c) => {
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    c.strokeStyle = rgba('#00080c', 0.55);
-    c.lineWidth = 46;
-    c.beginPath();
-    SAMPLES.forEach((p, i) => (i ? c.lineTo(p.x + 7, p.y + 12) : c.moveTo(p.x + 7, p.y + 12)));
-    c.stroke();
-  }, 0.25);
+  coilShadow(ctx);
   // the charge's glow on the water round its head: behind the eel, so the open jaws stand dark against it and it
   // shows through the gap between them
   glowAt(ctx, MOUTH[0], MOUTH[1], 90, '#9a50ff', 0.45);
@@ -621,10 +653,23 @@ function eel(ctx: Ctx): void {
   face(ctx);
 }
 
+/** The coil's shadow in the water behind it, away from the charge: a soft dark band along its spine. */
+function coilShadow(ctx: Ctx, op: GlobalCompositeOperation = 'source-over'): void {
+  softly(ctx, { x: 90, y: 100, w: 450, h: 200 }, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.strokeStyle = rgba('#00080c', 0.55);
+    c.lineWidth = 46;
+    c.beginPath();
+    SAMPLES.forEach((p, i) => (i ? c.lineTo(p.x + 7, p.y + 12) : c.moveTo(p.x + 7, p.y + 12)));
+    c.stroke();
+  }, 0.25, op);
+}
+
 function world(ctx: Ctx): void {
   tank(ctx);
   L.surround(ctx, 0.55);
-  JELLY.forEach(([x, y, r], i) => jelly(ctx, x, y, r, i * 7 + 3));
+  JELLY.forEach(([x, y, r], i) => jellyTrail(ctx, x, y, r, i * 7 + 3));
   eel(ctx);
   L.bloom(ctx, 0.3, 50);
 }
@@ -722,6 +767,8 @@ export const THUNDER_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    ...JELLY.map((_, i) => ({ id: `bell${i}`, motion: 'sprite' as const, box: bellBox(i), draw: (ctx: Ctx) => bellLit(ctx, i) })),
+    { id: 'bubbles', motion: 'sprite', stillOnly: true, blend: 'lighter', box: { x: 30, y: 20, w: 500, h: 270 }, draw: (ctx) => stillBubbles(ctx) },
     ...JELLY.map((_, i) => ({ id: `glow${i}`, motion: 'sprite' as const, box: glowBox(i), draw: (ctx: Ctx) => jellyGlow(ctx, i) })),
     ...JUMPS.map((_, i) => ({ id: `jump${i}`, motion: 'sprite' as const, box: jumpBox(i), draw: (ctx: Ctx) => jump(ctx, i) })),
     { id: 'fx', motion: 'top', draw() {} },
@@ -732,6 +779,140 @@ export const THUNDER_CARD: CardSceneSpec = {
 
 /** The beat (0…1): the bolt goes out, the mouth flares, then the bolt reaches each jelly in turn (at HITS). */
 const HITS = [0.3, 0.42, 0.54, 0.66];
+
+// ——— live: the tank never stills (the ambient) ———
+
+/** How clear of the eel (in front of the water) a point is: 0 on its body, fading in over its fin; the open mouth is
+ *  clear (see-through). */
+function eelClear(x: number, y: number): number {
+  const nb = nearest(x, y);
+  const t = SAMPLES[nb.i].t;
+  if (t < 0.1 && gapeDist(x, y) < -2) return 1;
+  const r = radius(t);
+  return smooth(r + 1, r * 1.6 + 6, nb.d);
+}
+/** How clear of the jellies' bells a point is (a bubble behind one shows dimly through it). */
+function bellClear(x: number, y: number): number {
+  let c = 1;
+  for (const [jx, jy, jr] of JELLY) c *= 0.3 + 0.7 * smooth(0.9, 1.1, Math.hypot((x - jx) / jr, (y - jy + jr * 0.2) / (jr * 0.75)));
+  return c;
+}
+
+/** The still's bubbles as the world used to paint them (under the surround, the coil's shadow and the eel): the tank
+ *  with them less the tank without them (both under the surround), cut where the shadow and the eel lay over them,
+ *  laid on as added light. A stillOnly sprite: live they rise. */
+function stillBubbles(ctx: Ctx): void {
+  const [a, ac] = makeCanvas(W, H);
+  const [b, bc] = makeCanvas(W, H);
+  tank(ac);
+  for (const [x, y, r] of TANK_BUBBLES) tankBubble(ac, x, y, r);
+  L.surround(ac, 0.55);
+  tank(bc);
+  L.surround(bc, 0.55);
+  ac.globalCompositeOperation = 'difference';
+  ac.drawImage(b, 0, 0, W, H);
+  // (what lies over them takes its share of them away: the coil's shadow, the eel itself)
+  ac.globalCompositeOperation = 'destination-out';
+  coilShadow(ac, 'destination-out');
+  pixels(ac, EEL_BOX, eelPx);
+  ctx.drawImage(a, 0, 0, W, H);
+  a.width = a.height = b.width = b.height = 0;
+}
+
+/** How lit the water is at a point, roughly as the world leaves it for a bubble: dimmer away from the charge (the
+ *  surround) and in the coil's shadow behind it. */
+function waterLit(x: number, y: number): number {
+  const nb = nearest(x - 7, y - 12);
+  const shade = 1 - 0.55 * smooth(30, 16, nb.d);
+  return (0.35 + 0.65 * smooth(360, 80, Math.hypot(x - MOUTH[0], y - MOUTH[1]))) * shade;
+}
+
+/** A jelly's pulse at phase q (0…1 of one beat of its bell): a quick squeeze, a slow relax. */
+const squeeze = (q: number): number => (q < 0.22 ? Math.sin((q / 0.22) * Math.PI * 0.5) : 0.5 + 0.5 * Math.cos(((q - 0.22) / 0.78) * Math.PI));
+/** Each jelly's pulses a loop (whole) and its own time. */
+const PULSE = [3, 3, 3, 3];
+const PULSE_PH = [0, 0.37, 0.71, 0.18];
+
+/** The ambient (all loop, under the beat): each jelly pulsing, its bell squeezing narrow and tall about its margin and
+ *  relaxing, in its own time, its glow with it, a ripple of light running down its tentacles after each squeeze (kept
+ *  off the eel's tail, in front of the fourth's); the charge in the mouth humming; bubbles rising up the tank, wobbling,
+ *  kept off the eel and dim behind the bells. A function of the loop's phase p only, so the loop is seamless. */
+function thunderAmbient(k: CardLive): RareAmbient {
+  const bells = JELLY.map((_, i) => k.sprite(`bell${i}`));
+  const glows = JELLY.map((_, i) => k.sprite(`glow${i}`));
+  JELLY.forEach((_, i) => {
+    bells[i].pivot = bellPivot(i);
+    glows[i].pivot = bellPivot(i);
+  });
+  const tents = JELLY.map(([x, y, r], j) =>
+    Array.from({ length: 9 }, (_, i) => {
+      const [a, b, c, d] = tentacle(x, y, r, j * 7 + 3, i);
+      return Array.from({ length: 25 }, (_, s): [number, number] => {
+        const u = s / 24;
+        const v = 1 - u;
+        const px = v * v * v * a[0] + 3 * v * v * u * b[0] + 3 * v * u * u * c[0] + u * u * u * d[0];
+        const py = v * v * v * a[1] + 3 * v * v * u * b[1] + 3 * v * u * u * c[1] + u * u * u * d[1];
+        return [px, py];
+      });
+    }),
+  );
+  const tentClear = tents.map((ts) => ts.map((pts) => pts.map(([x, y]) => eelClear(x, y))));
+  const bubbles = TANK_BUBBLES.filter((_, i) => !k.calm || i % 3 === 0).map(([x, y, r], i) => ({ x, f0: (y - 20) / 270, r, c: r > 2.4 ? 1 : 2, ph: hash(i, 31) * TAU }));
+  return {
+    update(p) {
+      JELLY.forEach((_, i) => {
+        const v = squeeze((PULSE[i] * p + PULSE_PH[i]) % 1);
+        for (const s of [bells[i], glows[i]]) {
+          s.scaleX = 1 - 0.13 * v;
+          s.scaleY = 1 + 0.085 * v;
+        }
+      });
+    },
+    draw(ctx, p) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      // the ripple down each jelly's tentacles: a pale band of light leaving the margin as the bell squeezes
+      JELLY.forEach((_, j) => {
+        const q = (PULSE[j] * p + PULSE_PH[j]) % 1;
+        // (the band's place down the tentacle, 0 at the margin; it fades as it goes)
+        const at = q * 1.4 - 0.1;
+        const fade = Math.sin(Math.PI * Math.min(1, Math.max(0, q / 0.9)));
+        if (fade < 0.02) return;
+        tents[j].forEach((pts, i) => {
+          for (let s = 1; s < pts.length; s++) {
+            const u = s / 24;
+            const a = Math.exp(-(((u - at) / 0.09) ** 2)) * fade * tentClear[j][i][s] * 0.7;
+            if (a < 0.04) continue;
+            ctx.strokeStyle = rgba('#d8f2ff', a);
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(pts[s - 1][0], pts[s - 1][1]);
+            ctx.lineTo(pts[s][0], pts[s][1]);
+            ctx.stroke();
+          }
+        });
+        // the bell's heart brightening as it squeezes
+        const [x, y, r] = JELLY[j];
+        glowFast(ctx, x, y - r * 0.05, r * 1.1, '#bfe6ff', 0.22 * squeeze(q));
+      });
+      // the charge humming in the mouth's gap
+      const hum = 0.5 + 0.3 * Math.sin(TAU * 7 * p) + 0.2 * Math.sin(TAU * (19 * p + 0.3));
+      glowFast(ctx, MOUTH[0], MOUTH[1], 34, '#c08aff', 0.22 * hum);
+      ctx.restore();
+      // bubbles rising up the tank, faded in near the bottom and out under the surface
+      ctx.save();
+      for (const b of bubbles) {
+        const f = (b.f0 + b.c * p) % 1;
+        const y = 290 - f * 270;
+        const x = b.x + Math.sin(TAU * (b.c * 2 * p) + b.ph) * 2.5;
+        const a = Math.min(1, f / 0.08, (1 - f) / 0.08) * eelClear(x, y) * bellClear(x, y) * waterLit(x, y);
+        if (a > 0.04) tankBubble(ctx, x, y, b.r, a);
+      }
+      ctx.restore();
+    },
+  };
+}
 
 registerCardScene(
   THUNDER_CARD,
@@ -772,5 +953,6 @@ registerCardScene(
         },
       };
     },
+    ambient: thunderAmbient,
   }),
 );
