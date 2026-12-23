@@ -45,7 +45,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   ragepeel: 2.6, // rare
   sauceflood: 2.8, // rare
   shield: 3.1, // rare
-  shinyradar: 3.4, // rare
   shock: 3.2, // rare
   siesta: 2.0, // rare
   stampede: 3.1, // rare
