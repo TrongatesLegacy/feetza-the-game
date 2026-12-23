@@ -877,7 +877,8 @@ function screen(ctx: Ctx, P: Parts, t: number, live = false): { bright: number; 
   }
   ctx.restore();
   const h = hash(flick);
-  return { bright: 0.93 + h * 0.07 - (stuck ? 0.05 : 0), amber: amber * (t < T.kick ? 1 : 0) };
+  // (the burning frame's amber light leaves with it as it rolls away, not at the kick's thump)
+  return { bright: 0.93 + h * 0.07 - (stuck ? 0.05 : 0), amber: amber * (t < T.kick ? 1 : 1 - roll) };
 }
 
 /** The projector's beam: from the booth behind and above us to the screen, smoke drifting through it (lit where it's
@@ -954,7 +955,10 @@ function scene(ctx: Ctx, t: number, live = false): void {
   // the screen's glow spilling onto its frame and the curtains
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  glowFast(ctx, W / 2, SCR.y + SCR.h / 2, 230, s.amber > 0.05 ? '#ff9a40' : '#c8d4ff', 0.06 + s.amber * 0.12);
+  // (amber while it burns, cold otherwise: the two crossing as the last of the amber rolls away)
+  const am = sat(s.amber / 0.05);
+  glowFast(ctx, W / 2, SCR.y + SCR.h / 2, 230, '#ff9a40', (0.06 + s.amber * 0.12) * am);
+  glowFast(ctx, W / 2, SCR.y + SCR.h / 2, 230, '#c8d4ff', (0.06 + s.amber * 0.12) * (1 - am));
   ctx.restore();
   beam(ctx, t, s.bright, s.amber);
   hallLight(ctx, s.bright, s.amber);
