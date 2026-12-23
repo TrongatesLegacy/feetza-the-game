@@ -8,7 +8,9 @@
 // brown-navy dark; through the open door at the left the harvest moon is a small gold disc over the stooked fields, only
 // a thin cool-gold rim on the hen's back, the door's jamb and the sheaf leaning there, never brighter than the slice.
 // The hen is painted pixel by pixel as one form (body, breast, neck, head and tail melted together, feathers in scalloped
-// rows with a lit and a shade side), as Echo Smack's woodpecker; the steam a see-through puff, as Garlic Breath's waft.
+// rows with a lit and a shade side), as Echo Smack's woodpecker; her comb and wattles are in that form too (bare red skin
+// grown out of the crown and the throat, no line where they join, lit with her light: the drawing rules); the steam a
+// see-through puff, as Garlic Breath's waft.
 //
 // Far to near: the barn and the door with the night outside, the sheaf, the nest's back, the hen, the pizzas, the small
 // pizza cracked open, the nest's front straw, the flakes (still); the new slice (sprite); the small pizza's front and its
@@ -365,7 +367,10 @@ interface Blob {
   rx: number;
   ry: number;
   ang: number;
-  part: 'body' | 'breast' | 'neck' | 'head' | 'wing';
+  part: 'body' | 'breast' | 'neck' | 'head' | 'wing' | 'comb' | 'wattle';
+  /** A shape that isn't an ellipse (the comb, the wattles): its outline in the blob's own frame (x, y, turned ang; rx
+   *  and ry 1), its box there, and its form: a thin blade `thick` through, rounded over `round` at its rim. */
+  poly?: { pts: [number, number][]; box: [number, number, number, number]; thick: number; round: number };
 }
 /** The hen: broody, fluffed up and sat low on the nest, facing left, her head bent down to look at the slice; her folded
  *  wing over her side (its front lifted off the slice: `wingFan`). */
@@ -387,6 +392,134 @@ const henToCard = (x: number, y: number): [number, number] => [x * HT.s + HT.x, 
 /** The head's tilt (down towards the slice). */
 const TILT = -0.4;
 
+/** An outline in the head's own frame (tilted down towards the slice: `face`'s) as one of her blobs. */
+const onHead = (k: readonly (readonly [number, number])[], part: Blob['part'], thick: number, round: number): Blob => {
+  const pts = roundOutline(k);
+  const xs = pts.map((q) => q[0]);
+  const ys = pts.map((q) => q[1]);
+  return { x: HEAD.x, y: HEAD.y, rx: 1, ry: 1, ang: TILT, part, poly: { pts, box: [Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1], thick, round } };
+};
+/** The comb and the wattles, grown out of the head as part of her one form (melted into the field with the rest, so no
+ *  line crosses where they join it, lit with her light): the comb a thin blade rising out of the crown in five rounded
+ *  points, its foot sunk into the crown's feathers; the wattles a soft pendant hanging from under the beak, its top
+ *  grown out of the throat. */
+HEN.push(
+  onHead(
+    [
+      [-22.5, -12],
+      [-23, -21],
+      [-22, -28.5],
+      [-19, -28.5],
+      [-16.5, -25],
+      [-13.5, -33.5],
+      [-8.5, -34.5],
+      [-5.5, -30],
+      [-1.5, -37],
+      [4, -37.5],
+      [7, -31],
+      [10.5, -34],
+      [15.5, -33.5],
+      [18, -27.5],
+      [21.5, -28],
+      [25.5, -25],
+      [27, -17],
+      [24, -11],
+      [12, -15],
+      [0, -17],
+      [-12, -14],
+    ],
+    'comb',
+    6,
+    4.5,
+  ),
+  onHead(
+    [
+      [-25.5, 2],
+      [-30, 8.5],
+      [-31.5, 16.5],
+      [-29.5, 24],
+      [-24, 28],
+      [-18, 26],
+      [-15, 19],
+      [-15, 10],
+      [-18, 3],
+    ],
+    'wattle',
+    6,
+    4,
+  ),
+);
+/** How much of the form at a point is comb or wattle rather than feathers (0 … 1, soft over a few units where they
+ *  grow out of the head): their height against the rest's. */
+function skinShare(x: number, y: number): number {
+  let hs = 0;
+  let hf = 0;
+  for (const b of HEN) {
+    if (b.part === 'wing') continue;
+    const h = blobH(b, x, y);
+    if (h <= 0) continue;
+    if (b.part === 'comb' || b.part === 'wattle') hs = Math.max(hs, h);
+    else hf = Math.max(hf, h);
+  }
+  return hs <= 0 ? 0 : smooth(-2, 2, hs - hf);
+}
+
+/** A blob's height at (x, y) (-1 outside it), and the point in its own frame (`BL`). */
+const BL = { lx: 0, ly: 0 };
+function blobH(b: Blob, x: number, y: number): number {
+  const c = Math.cos(-b.ang);
+  const s = Math.sin(-b.ang);
+  const dx = x - b.x;
+  const dy = y - b.y;
+  const lx = (dx * c - dy * s) / b.rx;
+  const ly = (dx * s + dy * c) / b.ry;
+  BL.lx = lx;
+  BL.ly = ly;
+  if (b.poly) {
+    const [x0, y0, x1, y1] = b.poly.box;
+    if (lx < x0 || lx > x1 || ly < y0 || ly > y1) return -1;
+    const d = -polyD(b.poly.pts, lx, ly);
+    if (d <= 0) return -1;
+    // (a blade: flat across its face, rounding off over its rim)
+    return b.poly.thick * (1 - (1 - sat(d / b.poly.round)) ** 2);
+  }
+  const q = lx * lx + ly * ly;
+  if (q >= 1) return -1;
+  // the wing is laid over the body, a low dome standing proud of it
+  return b.part === 'wing' ? Math.sqrt(1 - q) * 34 + 22 : Math.sqrt(1 - q) * Math.min(b.rx, b.ry);
+}
+
+/** A polygon's signed distance (negative inside). */
+function polyD(pts: [number, number][], x: number, y: number): number {
+  let best = 1e9;
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ax, ay] = pts[j];
+    const [bx, by] = pts[i];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    const ex = bx - ax;
+    const ey = by - ay;
+    const t = sat(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1));
+    best = Math.min(best, (ax + ex * t - x) ** 2 + (ay + ey * t - y) ** 2);
+  }
+  return inside ? -Math.sqrt(best) : Math.sqrt(best);
+}
+
+/** A closed outline through key points, rounded (Catmull-Rom, `n` steps a span): the comb's points, the wattles. */
+function roundOutline(k: readonly (readonly [number, number])[], n = 8): [number, number][] {
+  const out: [number, number][] = [];
+  const m = k.length;
+  for (let i = 0; i < m; i++) {
+    const [p0, p1, p2, p3] = [k[(i - 1 + m) % m], k[i], k[(i + 1) % m], k[(i + 2) % m]];
+    for (let j = 0; j < n; j++) {
+      const t = j / n;
+      const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  return out;
+}
+
 /** A union of blobs: its height (soft max of their domes), which part wins, and its local frame there. */
 function field(blobs: Blob[], x: number, y: number): { h: number; i: number; lx: number; ly: number } {
   let sum = 0;
@@ -396,16 +529,9 @@ function field(blobs: Blob[], x: number, y: number): { h: number; i: number; lx:
   let bly = 0;
   for (let i = 0; i < blobs.length; i++) {
     const b = blobs[i];
-    const c = Math.cos(-b.ang);
-    const s = Math.sin(-b.ang);
-    const dx = x - b.x;
-    const dy = y - b.y;
-    const lx = (dx * c - dy * s) / b.rx;
-    const ly = (dx * s + dy * c) / b.ry;
-    const q = lx * lx + ly * ly;
-    if (q >= 1) continue;
-    // the wing is laid over the body, a low dome standing proud of it
-    const h = b.part === 'wing' ? Math.sqrt(1 - q) * 34 + 22 : Math.sqrt(1 - q) * Math.min(b.rx, b.ry);
+    const h = blobH(b, x, y);
+    if (h < 0) continue;
+    const { lx, ly } = BL;
     sum += Math.exp(h * 0.25);
     if (h > bh) {
       bh = h;
@@ -446,11 +572,18 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
   const gy = (Math.max(0, field(HEN, x, y + e).h) - Math.max(0, field(HEN, x, y - e).h)) / (2 * e);
   const b = HEN[f0.i];
   const { lx, ly } = f0;
+  // (the comb and the wattles are bare skin: no feathers; where they grow out of the head the feathers fade into them)
+  const skin = wingOnly ? 0 : skinShare(x, y);
   if (b.part === 'wing') feathers(lx * 0.8 + ly * 0.3, ly + lx * 0.3, 2.6, 3.6);
   else if (b.part === 'body') feathers(lx, ly, 7, 8.5);
   else if (b.part === 'breast') feathers(lx, ly, 6, 8);
-  else feathers(lx, ly, 6.5, 8);
-  const ff = F.f;
+  else if (b.part === 'comb' || b.part === 'wattle') {
+    const hd = HEN[3];
+    const c = Math.cos(-hd.ang);
+    const s2 = Math.sin(-hd.ang);
+    feathers(((x - hd.x) * c - (y - hd.y) * s2) / hd.rx, ((x - hd.x) * s2 + (y - hd.y) * c) / hd.ry, 6.5, 8);
+  } else feathers(lx, ly, 6.5, 8);
+  const ff = F.f * (1 - skin) + 0.5 * skin;
   const tip = smooth(0.0, 0.16, ff) * (1 - smooth(0.85, 1, ff));
   const n = norm3([-gx * 1.05, -gy * 1.05 - (1 - tip) * 0.1, 1]);
   const edge = smooth(0.04, 0.2, ff) * (1 - smooth(0.2, 0.42, ff));
@@ -467,6 +600,15 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
     col = lerp3(hex('#9a4420'), hex('#d89050'), edge * 0.7);
   }
   col = col.map((v) => v * (0.9 + F.id * 0.2)) as RGB;
+  if (skin > 0) {
+    // bare red skin: the comb deep red, the wattles a touch more scarlet, pebbled and faintly creased, darker where it
+    // turns under into the head
+    const peb = vnoise(x * 0.9, y * 0.9);
+    const crease = smooth(0.55, 0.85, vnoise(x * 0.25 + 9, y * 0.06));
+    let sk = lerp3(hex('#c41e14'), hex(b.part === 'wattle' ? '#d8301c' : '#b0180f'), 0.5 + 0.5 * peb);
+    sk = lerp3(sk, hex('#6a0a0a'), crease * 0.25);
+    col = lerp3(col, sk, skin);
+  }
   // lit from the slice (below and in front)
   const Lx = LH.x - 4 - x;
   const Ly = LH.y - 14 - y;
@@ -480,6 +622,9 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
   let R = col[0] * (amb * 0.85 + key * 3.1);
   let G = col[1] * (amb * 0.85 + key * 2.6);
   let B = col[2] * (amb * 1.15 + key * 1.4);
+  // (bare skin keeps its red in the shade: blood under it, as a comb does in any light)
+  R += 46 * skin * (1 - sat(key * 2));
+  G += 4 * skin * (1 - sat(key * 2));
   // the cool sheen in the shade (the night at the door)
   const skyK = Math.max(0, -n[0] * 0.5 - n[1] * 0.5 + n[2] * 0.2) * (1 - sat(key * 3));
   R += 6 * skyK;
@@ -548,7 +693,7 @@ const henPx = (wingOnly: boolean) => (x: number, y: number, o: Float32Array): vo
   o[3] = smooth(0, 0.35, f0.h);
 };
 
-const HEN_BOX = { x: 226, y: 60, w: 270, h: 196 };
+const HEN_BOX = { x: 220, y: 50, w: 276, h: 206 };
 
 /** The tail: a short upright fan of dark feathers behind her back, each edged auburn, the moon's rim on their tops. */
 function tail(ctx: Ctx): void {
@@ -599,45 +744,12 @@ function tail(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** The comb, the beak, the wattles and the eye, in the head's own frame (tilted down towards the slice), lit from the
- *  slice below on the side facing it. */
+/** The beak and the eye, in the head's own frame (tilted down towards the slice), lit from the slice below on the side
+ *  facing it (the comb and the wattles are part of her form: henPx). */
 function face(ctx: Ctx): void {
   ctx.save();
   ctx.translate(HEAD.x, HEAD.y);
   ctx.rotate(TILT);
-  // the comb: a red single comb of rounded points along the crown, lit on its front
-  const comb = new Path2D();
-  comb.moveTo(-22, -12);
-  const pts: [number, number][] = [
-    [-20, -27],
-    [-10, -34],
-    [1, -36],
-    [12, -33],
-    [21, -26],
-  ];
-  for (let i = 0; i < pts.length; i++) {
-    const [px, py] = pts[i];
-    const [nx, ny] = pts[i + 1] ?? [26, -14];
-    comb.quadraticCurveTo(px - 4, py - 6, px + 2, py - 1);
-    comb.quadraticCurveTo((px + nx) / 2, (py + ny) / 2 + 7, nx - 2, ny);
-  }
-  comb.quadraticCurveTo(6, -16, -22, -12);
-  comb.closePath();
-  const cg = ctx.createLinearGradient(-22, -10, 14, -36);
-  cg.addColorStop(0, '#ff7a44');
-  cg.addColorStop(0.4, '#d82418');
-  cg.addColorStop(1, '#5a080c');
-  ctx.fillStyle = cg;
-  ctx.fill(comb);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.3;
-  ctx.stroke(comb);
-  ctx.strokeStyle = rgba('#f0dcc0', 0.45);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-1, -40);
-  ctx.quadraticCurveTo(10, -40, 18, -33);
-  ctx.stroke();
   // the beak: a short hooked horn-yellow beak, lit from below
   const beak = new Path2D();
   beak.moveTo(-22, -6);
@@ -657,21 +769,6 @@ function face(ctx: Ctx): void {
   ctx.moveTo(-23, 1);
   ctx.lineTo(-35, 2.5);
   ctx.stroke();
-  // the wattles under the beak, lit hot from below
-  const wat = new Path2D();
-  wat.moveTo(-26, 5);
-  wat.bezierCurveTo(-34, 12, -30, 26, -22, 25);
-  wat.bezierCurveTo(-15, 24, -14, 12, -17, 5);
-  wat.closePath();
-  const wg = ctx.createLinearGradient(-30, 26, -20, 4);
-  wg.addColorStop(0, '#ffa060');
-  wg.addColorStop(0.45, '#e0301e');
-  wg.addColorStop(1, '#7a0e10');
-  ctx.fillStyle = wg;
-  ctx.fill(wat);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.1;
-  ctx.stroke(wat);
   // the red bare face round the eye, an ear lobe; the eye: amber iris, black pupil, a glint, a soft lid (broody, calm)
   ctx.fillStyle = rgba('#c42c1c', 0.9);
   ctx.beginPath();
