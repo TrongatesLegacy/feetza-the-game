@@ -16,14 +16,15 @@ import { type R, glowAt, glowFast, lightPool, solid } from '../../art/scene/kit'
 import { keyLight } from '../../art/scene/keyLight';
 import { type FootLight, drawLegColumn, drawLitFoot, legTop, litFoot, shapedLeg, terminatorOn } from '../../art/scene/litFoot';
 import { bolt, sparks, strike } from '../../art/scene/fx';
-import { RARE_BUDGET, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, rareLive, rise, spring } from '../../art/scene/rare';
 import { STANCES } from '../../art/style/figure';
 import { pxPerUnit } from '../../art/style/kit';
 import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
+const TAU = Math.PI * 2;
 /** The eye line, the vanishing point's x, the focal length, the camera's height and the corridor's half width and
  *  height (world units: a foot is about 34 across). */
 const HY = 212;
@@ -357,8 +358,11 @@ function scene(ctx: Ctx, r: R): void {
   }
   shuffle(ctx, r);
   bigKnob(ctx);
-  spark(ctx, r);
+  // (the knob's spark is the still-only 'spark' sprite: live it crackles, shockAmbient)
 }
+
+/** The still-only spark's box: the knob's halo, the spark across the gap and its bite on the sock. */
+const SPARK_BOX = { x: 372, y: 100, w: 120, h: 110 };
 
 /** How the sock got charged: two scuffed tracks in the carpet's pile where he shuffled up the corridor to the door,
  *  the pile brushed pale along them, tiny blue sparks of static crackling in them. */
@@ -417,6 +421,8 @@ export const SHOCK_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'corridor', draw: (ctx, r) => scene(ctx, r) },
+    // the knob's spark as the still holds it (live it crackles: shockAmbient)
+    { id: 'spark', motion: 'sprite', stillOnly: true, blend: 'lighter', box: SPARK_BOX, draw: (ctx, r) => spark(ctx, r) },
     ...[...QUEUE].reverse().map((f) => ({ id: f.id, motion: 'sprite' as const, box: box(f), draw: (ctx: Ctx) => foot(ctx, f, 'rest') })),
     { id: 'sock', motion: 'sprite', box: box(SOCK), draw: (ctx) => foot(ctx, SOCK, 'rest') },
     { id: 'fx', motion: 'top', draw() {} },
@@ -431,6 +437,158 @@ const lcg = (seed: number): R => {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 };
 
+// ——— the ambient: the static crackling all loop ———
+
+/** The shuffle's tracks (shuffle()'s, without its wobble's draws): points along each, from the picture's foot up to the
+ *  sock. */
+const TRACKS: [number, number][][] = [-1, 1].map((side) => {
+  const a = at(SOCK);
+  const x1 = a.x + side * a.w * 0.2;
+  const y1 = a.y + 2;
+  const x0 = x1 - 60 + side * 26;
+  const y0 = H + 6;
+  const pts: [number, number][] = [];
+  for (let t = 0; t <= 1.0001; t += 0.05) pts.push([x0 + (x1 - x0) * t + Math.sin(t * 9 + side) * 3 * (1 - t), y0 + (y1 - y0) * t]);
+  return pts;
+});
+
+/** A fixed hash in 0…1 (an ambient never draws crand). */
+const h01 = (i: number, j: number): number => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** A polyline stroked (for the live spark). */
+function strokeLine(ctx: Ctx, pts: [number, number][], w: number, col: string): void {
+  ctx.lineWidth = w;
+  ctx.strokeStyle = col;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+/** A crackling arc from (x0, y0) to (x1, y1) at the loop's phase p: its kinks swing across it continuously (quick waves,
+ *  whole cycles a loop, so it writhes without a jump anywhere, the loop point included), forks off some of them, drawn
+ *  as fx.ts's live bolt (a glow, the pale body, a white heart). `seed` picks its own waves, `amp` how far kinks swing. */
+function crackle(ctx: Ctx, p: number, x0: number, y0: number, x1: number, y1: number, w: number, amp: number, seed: number, forks: number): void {
+  const n = 6;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const l = Math.hypot(dx, dy);
+  const [nx, ny] = [-dy / l, dx / l];
+  const wave = (i: number, j: number): number => 0.55 * Math.sin(TAU * (9 * p + h01(i + seed, j))) + 0.3 * Math.sin(TAU * (17 * p + h01(i + seed, j + 1))) + 0.25 * Math.sin(TAU * (29 * p + h01(i + seed, j + 2)));
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const o = i === 0 || i === n ? 0 : amp * wave(i, 20) * Math.sin(Math.PI * t) ** 0.5;
+    pts.push([x0 + dx * t + nx * o, y0 + dy * t + ny * o]);
+  }
+  const fk: [number, number][][] = [];
+  for (let f = 0; f < forks; f++) {
+    const i = 1 + Math.floor(h01(f + seed, 30) * (n - 2));
+    const [bx, by] = pts[i];
+    const ang = Math.atan2(dy, dx) + (f % 2 ? 1 : -1) * (0.7 + 0.3 * wave(f, 31));
+    const fl = l * (0.2 + 0.06 * wave(f, 34));
+    const mx = bx + Math.cos(ang) * fl * 0.5 + nx * amp * 0.4 * wave(f, 37);
+    const my = by + Math.sin(ang) * fl * 0.5 + ny * amp * 0.4 * wave(f, 37);
+    fk.push([[bx, by], [mx, my], [bx + Math.cos(ang) * fl, by + Math.sin(ang) * fl]]);
+  }
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  strokeLine(ctx, pts, w * 9, rgba(ARC.glow, 0.12));
+  strokeLine(ctx, pts, w * 5.5, rgba(ARC.glow, 0.16));
+  for (const f of fk) strokeLine(ctx, f, w * 4, rgba(ARC.glow, 0.14));
+  strokeLine(ctx, pts, w * 2.6, rgba(ARC.glow, 0.45));
+  for (const f of fk) strokeLine(ctx, f, w * 1.4, rgba(ARC.glow, 0.4));
+  strokeLine(ctx, pts, w, rgba(ARC.body, 0.95));
+  for (const f of fk) strokeLine(ctx, f, w * 0.55, rgba(ARC.body, 0.85));
+  strokeLine(ctx, pts, w * 0.4, ARC.core);
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): the spark across the gap from the knob to his ankle crackling (its kinks
+ *  writhing, flaring and sinking, the knob's halo and the bite flickering with it); static popping in tiny
+ *  blue snaps off the sock's fuzz (riding his jolt) and along the tracks he scuffed in the carpet; the ice machine's
+ *  glow buzzing at the far end. Whole cycles a loop. */
+function shockAmbient(k: CardLive): RareAmbient {
+  const sock = k.sprite('sock');
+  const a = at(SOCK);
+  const mx = px(0, END);
+  const my = py(40, END);
+  return {
+    draw(ctx, p) {
+      // the spark: its strength flickering (quick waves on a floor, so it never goes out), its arc writhing
+      const fl = 0.9 + 0.1 * Math.sin(TAU * 11 * p) + 0.06 * Math.sin(TAU * (23 * p + 0.3)) + 0.04 * Math.sin(TAU * (37 * p + 0.6));
+      const [x0, y0] = knobTip();
+      const [x1, y1] = sockHit();
+      const y1s = y1 + sock.y;
+      glowFast(ctx, x0, y0, 30 + 8 * fl, ARC.glow, 0.32 * fl);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fl);
+      crackle(ctx, p, x0, y0, x1, y1s, 4 * fl, 6, 0, 3);
+      // a thinner second arc beside it, flaring up now and then
+      ctx.globalAlpha = 0.25 + 0.75 * Math.max(0, Math.sin(TAU * (5 * p + 0.15)));
+      crackle(ctx, p, x0, y0 + 2, x1 + 2, y1s + 10, 1.4, 5, 40, 1);
+      ctx.restore();
+      glowFast(ctx, x1, y1s, 14 + 6 * fl, ARC.glow, 0.35 * fl);
+      glowFast(ctx, x1, y1s, 4, '#ffffff', 0.6 * fl);
+      // static snapping off the sock's fuzz: each spot pops for a few frames, a couple of times a loop
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 14; i++) {
+        const n = 2 + Math.floor(h01(i, 1) * 3);
+        const d = (((n * p + h01(i, 2)) % 1) + 1) % 1;
+        const life = 0.045 * n;
+        if (d > life) continue;
+        const e = Math.sin((Math.PI * d) / life);
+        const side = i % 2 ? 1 : -1;
+        const t = h01(i, 3);
+        const ex = a.x + side * a.w * (0.38 + 0.05 * Math.sin(t * 3));
+        const ey = a.y - a.w * (0.15 + t * 0.9) + sock.y;
+        const sr = lcg(500 + i * 37);
+        // a tiny forked snap off the wool's edge
+        ctx.strokeStyle = rgba(ARC.body, 0.9 * e);
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        let [qx, qy] = [ex, ey];
+        ctx.moveTo(qx, qy);
+        for (let s2 = 0; s2 < 3; s2++) {
+          qx += side * (2 + sr() * 3);
+          qy += (sr() - 0.5) * 5;
+          ctx.lineTo(qx, qy);
+        }
+        ctx.stroke();
+        glowFast(ctx, ex + side * 3, ey, 7, ARC.glow, 0.55 * e);
+      }
+      ctx.restore();
+      // and along the tracks in the pile
+      for (let i = 0; i < 18; i++) {
+        const tr = TRACKS[i % 2];
+        const n = 2 + Math.floor(h01(i, 11) * 2);
+        const d = (((n * p + h01(i, 12)) % 1) + 1) % 1;
+        if (d > 0.08) continue;
+        const e = Math.sin((Math.PI * d) / 0.08);
+        const [sx, sy] = tr[2 + Math.floor(h01(i, 13) * (tr.length - 5))];
+        const ox = (h01(i, 14) - 0.5) * 10;
+        glowFast(ctx, sx + ox, sy, 11, ARC.glow, 0.6 * e);
+        glowFast(ctx, sx + ox, sy, 2, '#ffffff', 0.9 * e);
+      }
+      // the ice machine's glow buzzing, seen between Patty's leg and Clara's
+      const bz = Math.max(0, Math.sin(TAU * 3 * p)) * (0.6 + 0.4 * Math.sin(TAU * 37 * p)) + 0.25 * (0.5 + 0.5 * Math.sin(TAU * (7 * p + 0.2)));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(274, 150, 26, 66);
+      ctx.clip();
+      glowFast(ctx, mx, my, 30, '#7ac8ff', 0.3 * bz);
+      glowFast(ctx, mx, py(82, END), 12, '#bfefff', 0.35 * bz);
+      ctx.restore();
+    },
+  };
+}
+
 /** Where the chain lands on a foot and leaves it (its instep's middle), lifted with its jolt. */
 const mid = (f: Foot, dy: number): [number, number] => {
   const a = at(f);
@@ -444,6 +602,7 @@ registerCardScene(
     at: 2.6,
     dur: 1.8,
     sprites: { sock: 1, bob: 1, patty: 1, clara: 1 },
+    ambient: shockAmbient,
     setup(k) {
       const sock = k.sprite('sock');
       const qs = CHAIN.map((f) => k.sprite(f.id));
