@@ -21,11 +21,11 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { smooth } from '../../art/scene/paint';
-import { RARE_BUDGET, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, rareLive } from '../../art/scene/rare';
 import { footFigure } from '../../art/style/figure';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -990,6 +990,61 @@ export const DOUBLE_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.45, 0.32),
 };
 
+/** A candle's flicker (−1…1), whole cycles of the loop only: four waves at once, quick ones riding slow ones. */
+const candle = (p: number, ph: number): number => 0.42 * Math.sin(TAU * (4 * p + ph)) + 0.28 * Math.sin(TAU * (9 * p + ph * 1.7)) + 0.18 * Math.sin(TAU * (17 * p + ph * 2.9)) + 0.08 * Math.sin(TAU * (29 * p + ph * 4.3));
+
+/** A flame's light swelling (k > 0) or sinking (k < 0) round (x, y), out to r: it scales what's already lit there (the
+ *  paper, the shadows on it, the curtains' lit edges) instead of adding over it, so the shadows stay shadows. */
+function flameLight(ctx: Ctx, x: number, y: number, r: number, k: number, sy = 1): void {
+  if (Math.abs(k) < 0.005) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, sy);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  const col = k > 0 ? '#5a3410' : '#7a6a78';
+  const a = Math.min(1, Math.abs(k));
+  g.addColorStop(0, rgba(col, a));
+  g.addColorStop(0.5, rgba(col, a * 0.6));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.globalCompositeOperation = k > 0 ? 'color-dodge' : 'multiply';
+  ctx.fillStyle = g;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** The ambient (all loop, under the beat): the candle in the lantern behind the screen flickering, the paper's light
+ *  and everything it lights swelling and sinking with it, its hot spot wandering as the flame leans, the shadows
+ *  trembling a little the other way; the two paper lanterns' candles flickering on their own. */
+function doubleAmbient(k: CardLive): RareAmbient {
+  const peel = k.sprite('peel');
+  const foot = k.sprite('foot');
+  const lants = LANT.map((l) => proj(l));
+  /** The flame's lean (−1…1, x and y). */
+  const lean = (p: number): [number, number] => [Math.sin(TAU * (2 * p + 0.1)) * 0.7 + Math.sin(TAU * (5 * p + 0.4)) * 0.3, Math.sin(TAU * (3 * p + 0.7)) * 0.6 + Math.sin(TAU * (7 * p)) * 0.4];
+  return {
+    update(p) {
+      // (the shadows shift against the flame's lean: the puppets are close to the paper, so only a little; neither the
+      // beat nor the rest moves them, so this is their whole offset)
+      const [lx, ly] = lean(p);
+      for (const s of [peel, foot]) {
+        s.x = -0.9 * lx;
+        s.y = -0.5 * ly;
+      }
+    },
+    draw(ctx, p) {
+      const [lx, ly] = lean(p);
+      const f = candle(p, 0);
+      flameLight(ctx, HX + 6 * lx, HY + 4 * ly, 250, 0.4 * f, 0.7);
+      lants.forEach(([x, y], i) => {
+        // (each its own flicker, and a slow breath of its own across the loop)
+        const g = candle(p, 0.31 + i * 0.47) + 0.15 * Math.sin(TAU * (p + i * 0.5));
+        flameLight(ctx, x, y, 46, 0.5 * g);
+        if (g > 0) glowFast(ctx, x, y, 16, '#ffc080', 0.22 * g);
+      });
+    },
+  };
+}
+
 /** The beat's two slaps: the peel's turn and the foot's squash at progress u (0 … 1). Each slap winds back and comes
  *  in fast; the foot springs back from the first hit and takes the second. */
 function slaps(u: number): { rot: number; sq: number } {
@@ -1018,6 +1073,7 @@ registerCardScene(
     at: 1.5,
     dur: 1.5,
     sprites: { peel: 1, foot: 1 },
+    ambient: doubleAmbient,
     setup(k) {
       const peel = k.sprite('peel');
       const foot = k.sprite('foot');

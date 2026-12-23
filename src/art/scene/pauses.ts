@@ -22,7 +22,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   deliveryrush: 2.8, // rare
   donotdisturb: 3.3, // rare
   doorbell: 3.4, // rare
-  double: 3.5, // rare
   dough: 2.8, // rare
   doughspinner: 2.6, // rare
   foldover: 2.5, // rare
