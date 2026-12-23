@@ -8,7 +8,8 @@
 // thump, and the crane hauls the peel back up for the next one.
 //
 // Far to near: the sky and the sun, the skyline, the crane, the wall's end, the rubble; live: the peel on its cable,
-// the foot, the hit (flash, dust ring, chunks), the twinkle, the crane's warning light, drifting dust.
+// the foot, the hit (flash, dust ring, chunks), the twinkle, the crane's warning light, drifting dust; the peel rocking
+// on its cable in the evening wind while it hangs back between goes (loops never pause), still by the time it lets go.
 
 import { type CardSceneSpec, CARD_LINE, cardGrade, cardVignette } from '../../art/scene/card';
 import { cardCache } from '../../art/scene/cardCache';
@@ -66,6 +67,15 @@ const STILL_T = 1.7;
 
 /** The peel's angle on its cable at t: held back, the swing down into him, the swing on (damped) and the haul back. */
 function swingAt(t: number): number {
+  return swingBeat(t) + swayAt(t);
+}
+/** The load's own sway while it hangs back between goes (a long cable in the evening wind never hangs dead still): it
+ *  grows as the haul tops out and dies away before it lets go, so the swing down and the hit are as they were. */
+function swayAt(t: number): number {
+  const env = t >= B.haul0 ? sstep(B.haul0 + 0.9, B.haul1 - 0.2, t) : 1 - sstep(0.05, B.go - 0.05, t);
+  return env * (Math.sin(t * w(2.4)) * 0.028 + Math.sin(t * w(4.7) + 1.1) * 0.006);
+}
+function swingBeat(t: number): number {
   if (t < B.go) return BACK - sstep(0, B.go, t) * 0.04 + Math.sin(t * w(2)) * 0.006;
   // the free swing down: a pendulum from BACK, reaching HIT_A at B.hit
   if (t < B.hit) {
