@@ -15,15 +15,16 @@
 // Far to near: the sky, the castle and the stands, the snapped rail, the sand, the crater and the pillar, the bent pole
 // and flung boards, the knight, the clods (still); the shield's dome (a boxed still); the sparks (a sprite). Live (a 2 s
 // beat in a 5 s loop): the sparks die down and flare again off the helm with a flash; a late clod drops back into the
-// crater.
+// crater. All loop (the ambient): the blast's dust settling through the sun on the wind, sparks still skittering off
+// the armour, a shimmer running round the spent shield's rim.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { RARE_BUDGET, flash, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, flash, rareLive } from '../../art/scene/rare';
 import { twinkle } from '../../art/scene/treasure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1215,6 +1216,119 @@ export const CRUSTARMOUR_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.7, 0.42),
 };
 
+// ——— live: the dust settling (the ambient) ———
+
+/** The knight on the card (its pizza, its helm and plume): the dust is never drawn over it. How clear of it a point is
+ *  (0 on it … 1 clear of it by `m`). */
+function clearOfKnight(x: number, y: number, m = 6): number {
+  const [cx, cy] = kn(PZ.x, PZ.y);
+  const r = PZ.r * KN.s;
+  const body = Math.hypot(x - cx, y - cy) - r;
+  const [hx, ht] = kn(HELM.x, HELM.top - 4);
+  const [, hb] = kn(HELM.x, HELM.bot);
+  const helm = Math.max(Math.abs(x - hx) - HELM.hw * KN.s - 2, ht - y, y - hb);
+  // the plume: streaming up and left off the helm's crown
+  const plume = Math.max(hx - 62 - x, x - hx - 6, ht - 22 - y, y - ht - 14);
+  // the pillar under it
+  const pillar = Math.max(Math.abs(x - KN.x) - PIL.rx, KN.y - y);
+  return smooth(0, m, Math.min(body, helm, plume, pillar));
+}
+
+/** The bent pennant pole at the right (its line, as bentPole draws it): how clear of it a point is (0 on it … 1 clear
+ *  of it by 8). */
+function clearOfPole(x: number, y: number): number {
+  const pts: [number, number][] = [[486, 238], [490, 192], [496, 170], [538, 158], [572, 150]];
+  let d = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1];
+    const [bx, by] = pts[i];
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    d = Math.min(d, Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t));
+  }
+  return smooth(4, 10, d);
+}
+
+/** The ambient (all loop, under the beat): the stomp's dust settling through the low sun, sinking and carried left on
+ *  the wind the pennants fly in (bright where the sun catches it, dim over the crater's shade; never over the knight);
+ *  sparks still skittering off the helm's crown and the pauldrons, little streaks flicked out on arcs and dying; and a
+ *  shimmer running round the spent shield's rim, as its gold fades and gathers. A function of the loop's phase p only
+ *  (whole cycles), so the loop is seamless. */
+function crustArmourAmbient(k: CardLive): RareAmbient {
+  const NM = k.calm ? 24 : 74;
+  const motes = Array.from({ length: NM }, (_, i) => ({
+    x: hash(i, 201) * (W + 60),
+    f0: hash(i, 202),
+    c: 1 + Math.floor(hash(i, 203) * 2),
+    sway: 1 + Math.floor(hash(i, 204) * 2),
+    amp: 3 + hash(i, 205) * 6,
+    glint: 2 + Math.floor(hash(i, 206) * 3),
+    ph: hash(i, 207) * TAU,
+    r: 1.3 + hash(i, 208) * 1.6,
+  }));
+  const NS = k.calm ? 6 : 16;
+  const sk = Array.from({ length: NS }, (_, i) => {
+    const a = -Math.PI / 2 + (hash(i, 211) - 0.5) * 2.8;
+    return { b: i % 3, cx: Math.cos(a), cy: Math.sin(a), sp: 44 + hash(i, 212) * 52, f0: (i + hash(i, 213) * 0.7) / NS, c: 2 + Math.floor(hash(i, 214) * 2), w: 0.8 + hash(i, 215) * 0.6 };
+  });
+  const [bx, by] = kn(PZ.x, (HELM.top + GROUND) / 2 + 14);
+  return {
+    draw(ctx, p) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // the dust
+      for (const m of motes) {
+        const f = (m.f0 + m.c * p) % 1;
+        const y = 16 + f * 214;
+        const x = ((m.x - f * 60 + Math.sin(TAU * m.sway * p + m.ph) * m.amp) % (W + 60) + W + 60) % (W + 60) - 30;
+        // (the sun low on the right: brighter there, dimmer down in the crater)
+        const sun = (0.45 + 0.55 * smooth(60, 520, x)) * (1 - 0.5 * smooth(200, 240, y));
+        const a = Math.min(1, 1.2 * sun) * clearOfKnight(x, y) * clearOfPole(x, y) * Math.sin(Math.PI * f) * (0.65 + 0.35 * Math.sin(TAU * m.glint * p + m.ph) ** 2);
+        if (a < 0.02) continue;
+        ctx.fillStyle = rgba('#ffe6bc', a);
+        ctx.beginPath();
+        ctx.arc(x, y, m.r, 0, TAU);
+        ctx.fill();
+      }
+      // the shield's rim: a shimmer running round it each way
+      ctx.lineCap = 'round';
+      for (const [n, o] of [[1, 0], [-1, 0.5]] as const) {
+        const c = ((n * p + o) % 1 + 1) % 1;
+        const ang = Math.PI * (0.94 + 1.12 * c);
+        const fade = Math.sin(Math.PI * c) ** 0.7;
+        ctx.strokeStyle = rgba('#fff0b0', 0.75 * fade);
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 140, 112, 0, ang - 0.16, ang + 0.16);
+        ctx.stroke();
+        glowFast(ctx, bx + Math.cos(ang) * 140, by + Math.sin(ang) * 112, 22, '#ffd060', 0.4 * fade);
+      }
+      // the sparks skittering off the armour
+      for (const q of sk) {
+        const [hx, hy, s] = BURSTS[q.b];
+        const f = (q.f0 + q.c * p) % 1;
+        const a = Math.min(1, f / 0.06) * (1 - f) ** 1.6;
+        if (a < 0.02) continue;
+        const at = (t: number): [number, number] => [hx + q.cx * q.sp * s * t, hy + q.cy * q.sp * s * t + 50 * t * t];
+        const [x1, y1] = at(f);
+        const [x0, y0] = at(Math.max(0, f - 0.16));
+        ctx.strokeStyle = rgba('#ff9a20', 0.7 * a);
+        ctx.lineWidth = q.w * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.strokeStyle = rgba('#fffbe8', a);
+        ctx.lineWidth = q.w;
+        ctx.beginPath();
+        ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   CRUSTARMOUR_CARD,
   rareLive({
@@ -1248,5 +1362,6 @@ registerCardScene(
         },
       };
     },
+    ambient: crustArmourAmbient,
   }),
 );
