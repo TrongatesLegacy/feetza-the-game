@@ -1569,15 +1569,18 @@ function cleanShine(ctx: Ctx, p: Pose, k: number): void {
 }
 
 /** Drips off the fascia, bubbles drifting out of the mouth. */
-function drips(ctx: Ctx, t: number): void {
+function drips(ctx: Ctx, t: number, live = false): void {
   ctx.fillStyle = rgba('#dfffff', 0.7);
   for (let i = 0; i < 12; i++) {
     const ph = ((t * w(1.8 + (i % 3) * 0.7)) / TAU + i * 0.29) % 1;
     const x = MOUTH.x0 + 16 + ((i * 97) % (MOUTH.x1 - MOUTH.x0 - 32));
     if (x > VX - 104 && x < VX + 104) continue;
     const y = MOUTH.y0 + ph * ph * (MOUTH.y1 - MOUTH.y0 + 40);
+    // (live, each drip gathers and is gone into the wet at the bottom over a moment, not popping in and out)
+    if (live) ctx.globalAlpha = sat(ph / 0.08) * sat((1 - ph) / 0.08);
     ctx.fillRect(x, y, 1.2, 4);
   }
+  ctx.globalAlpha = 1;
   for (let i = 0; i < 7; i++) {
     const ph = ((t / LOOP) * (1 + (i % 2)) + i / 7) % 1;
     const x = 190 + ((i * 53) % 150) + Math.sin(ph * TAU * 2 + i) * 14;
@@ -1627,7 +1630,7 @@ function signLive(ctx: Ctx, t: number, gold: number): void {
   }
 }
 
-function scene(ctx: Ctx, t: number): void {
+function scene(ctx: Ctx, t: number, live = false): void {
   const ps = poses(t).sort((a, b) => b.z - a.z);
   const ct = t % TURN;
   const goldOn = ps.some((p) => p.gold && Math.abs(p.z - SLOT[2]) < 0.01) ? 1 : 0;
@@ -1661,7 +1664,9 @@ function scene(ctx: Ctx, t: number): void {
     contact(ctx, p.x, p.y, wd, (p.z < 1.05 ? 0.85 : 0.6) * p.a * (1 - Math.sin(p.hop * Math.PI)));
     const near = p.z < 1.3;
     if (near) drawReflection(ctx, p.foam > 0.5 ? foam : clean, p.x, p.y + 2, wd, (p.gold ? 0.55 : 0.32) * (1 - Math.sin(p.hop * Math.PI) * 0.6), p.gold ? '#ffc040' : undefined);
-    if (p.gold) goldShine(ctx, p, Math.abs(p.z - SLOT[2]) < 0.01 ? ct - 1.14 : 9, t);
+    // (on the pad from the blast on: its flash counted from the blast, across the turn's end too, where it waits a moment
+    // on the pad before it hops; never from the turn's start, which would be a flash ahead of the blast, a white-out)
+    if (p.gold) goldShine(ctx, p, Math.abs(p.z - SLOT[2]) < 0.01 ? (ct >= 1.14 ? ct - 1.14 : ct + TURN - 1.14) : 9, t);
     const jig = Math.abs(p.z - SLOT[1]) < 0.05 ? Math.sin(t * w(11)) * 0.03 : 0;
     const hopSq = p.hop > 0 ? 1 - Math.sin(Math.min(1, p.hop * 4) * Math.PI) * 0.12 : 1;
     const o = { a: p.a, tilt: jig + Math.sin(p.hop * Math.PI) * 0.12, sy: hopSq };
@@ -1677,14 +1682,14 @@ function scene(ctx: Ctx, t: number): void {
   }
   if (!pourDrawn) foamPour(ctx, t);
   if (!brushesDrawn) brushes();
-  drips(ctx, t);
-  ripples(ctx, t);
+  drips(ctx, t, live);
+  ripples(ctx, t, live);
   signLive(ctx, t, goldOn);
 }
 
 /** Rings spreading on the wet apron where drips land (each its own beat, whole rings a loop), the neon trembling in
  *  them. */
-function ripples(ctx: Ctx, t: number): void {
+function ripples(ctx: Ctx, t: number, live: boolean): void {
   const at: [number, number, number][] = [
     [120, 470, 0],
     [410, 520, 0.37],
@@ -1697,10 +1702,14 @@ function ripples(ctx: Ctx, t: number): void {
   for (const [x, y, ph0] of at) {
     const ph = ((t / LOOP) * 3 + ph0) % 1;
     for (const d of [0, 0.25]) {
-      const k = ph - d;
+      // (live, a drop's second ring runs on past the next drop's landing, so it never goes out at the wrap: the still
+      // keeps the rings it always had)
+      let k = ph - d;
+      if (k <= 0 && live) k += 1;
       if (k <= 0) continue;
       const rr = 4 + k * 46;
-      ctx.strokeStyle = rgba('#bff8f4', 0.35 * (1 - k));
+      // (live, each ring swells in over its first moment as the drop lands, rather than popping in)
+      ctx.strokeStyle = rgba('#bff8f4', 0.35 * (1 - k) * (live ? sat(k / 0.06) : 1));
       ctx.beginPath();
       ctx.ellipse(x, y, rr, rr * 0.22, 0, 0, TAU);
       ctx.stroke();
@@ -1772,7 +1781,7 @@ registerCardScene(MIDAS_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.4));
-      scene(ctx, t);
+      scene(ctx, t, true);
       ctx.restore();
     },
   };
