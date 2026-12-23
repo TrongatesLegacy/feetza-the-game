@@ -839,8 +839,9 @@ const LANTERNS: [number, number, string][] = [[132, 16, 9], [158, 12, 11]].flatM
   }),
 );
 
-/** Whether the right pan (dropped by dy), its chains or its coins stand in front of (x, y). */
-function behindPanR(x: number, y: number, dy: number): boolean {
+/** Whether the right pan (moved by dx, dropped by dy), its chains or its coins stand in front of (x, y). */
+function behindPanR(x0: number, y: number, dx0: number, dy: number): boolean {
+  const x = x0 - dx0;
   const [ex, ey] = endAt(1);
   const [px, py0] = panAt(1);
   const py = py0 + dy;
@@ -857,13 +858,48 @@ function behindPanR(x: number, y: number, dy: number): boolean {
 /** A lamp-like flicker (0…1), whole cycles of the loop only: three waves at once, never repeating within it. */
 const flicker = (p: number, ph: number): number => 0.5 + 0.26 * Math.sin(TAU * (3 * p + ph)) + 0.15 * Math.sin(TAU * (7 * p + ph * 2.3)) + 0.09 * Math.sin(TAU * (13 * p + ph * 4.1));
 
-/** The ambient (all loop, under the beat): the brass's blaze flickering as the bazaar's lamplight does; a gleam sliding
- *  out along each arm of the beam and one gliding down the column, as the light moves on the polish; the far lanterns
- *  across the arch twinkling (behind the right pan where it hangs in front of them). */
+/** The balance never quite settles (all loop, under the beat): the beam rocking on its pivot (the pointer ticking to
+ *  and fro over the dial, the pans riding up and down with the arms' ends), each pan swinging a little on its chains,
+ *  its own way. Whole cycles of the loop only: [the beam's turn, the left pan's swing, the right's] at phase p. */
+function rockAt(p: number): [number, number, number] {
+  const beam = 0.024 * Math.sin(TAU * (3 * p + 0.1)) + 0.008 * Math.sin(TAU * (5 * p + 0.4));
+  return [beam, 0.03 * Math.sin(TAU * (2 * p + 0.3)) + 0.01 * Math.sin(TAU * (5 * p)), 0.026 * Math.sin(TAU * (2 * p + 0.75)) + 0.01 * Math.sin(TAU * (4 * p + 0.2))];
+}
+/** Where a pan hangs from: its chains' hook under the beam's end (it swings about it). */
+const hookOf = (side: -1 | 1): [number, number] => {
+  const [ex, ey] = endAt(side);
+  return [ex, ey + 14];
+};
+/** How far a pan's stack top moves when the pan swings by `a` (about its hook) and rides by `dy`: the hopping coin's
+ *  start goes with it. */
+function swungBy(side: -1 | 1, a: number, dy: number, at: [number, number]): [number, number] {
+  const [hx, hy] = hookOf(side);
+  const dx = at[0] - hx;
+  const dyy = at[1] - hy;
+  return [dx * Math.cos(a) - dyy * Math.sin(a) - dx, dx * Math.sin(a) + dyy * Math.cos(a) - dyy + dy];
+}
+
+/** The ambient (all loop, under the beat): the balance rocking gently, never quite settling (rockAt); the brass's
+ *  blaze flickering as the bazaar's lamplight does; a gleam sliding out along each arm of the beam and one gliding down
+ *  the column, as the light moves on the polish; the far lanterns across the arch twinkling (behind the right pan
+ *  where it hangs in front of them). */
 function hagglerAmbient(k: CardLive): RareAmbient {
   const beamS = k.sprite('beam');
+  const panL = k.sprite('panL');
   const panR = k.sprite('panR');
+  panL.pivot = hookOf(-1);
+  panR.pivot = hookOf(1);
   return {
+    update(p) {
+      // (added to the beat's tip and bob, or to the rest: both set these each frame; the swing is the ambient's own)
+      const [b, sl, sr] = rockAt(p);
+      beamS.rotation -= b;
+      const dy = SC.arm * Math.cos(SC.tilt) * Math.sin(b);
+      panL.y += dy;
+      panR.y -= dy;
+      panL.rotation = sl;
+      panR.rotation = sr;
+    },
     draw(ctx, p) {
       // the far lanterns, each its own flicker
       ctx.save();
@@ -873,7 +909,7 @@ function hagglerAmbient(k: CardLive): RareAmbient {
       LANTERNS.forEach(([x, y, col], i) => {
         // (how much of its halo is clear of the pan: sampled across it, so it fades behind the rim as the pan bobs)
         let clear = 0;
-        for (const dx of [-6, 0, 6]) for (const dy of [-5, 0, 5]) clear += behindPanR(x + dx, y + dy, panR.y) ? 0 : 1 / 9;
+        for (const dx of [-6, 0, 6]) for (const dy of [-5, 0, 5]) clear += behindPanR(x + dx, y + dy, panR.x, panR.y) ? 0 : 1 / 9;
         if (clear < 0.05) return;
         const f = flicker(p, i * 0.137);
         glowFast(ctx, x, y, 7, col, 0.55 * f * f * clear);
@@ -979,7 +1015,11 @@ registerCardScene(
           if (u > 0.62) {
             const v = (u - 0.62) / 0.38;
             const s = HOP_REST * (1 - (1 - v) ** 1.6);
-            const [x, y] = hopAt(s);
+            let [x, y] = hopAt(s);
+            // (it leaves the stack where the rocking pan has it now, and flies free of it as it goes)
+            const [ox, oy] = swungBy(1, panR.rotation, panR.y, stackTop());
+            x += ox * (1 - v) ** 2;
+            y += oy * (1 - v) ** 2;
             ctx.globalAlpha = live(u);
             glowFast(ctx, x, y, 46, '#ffb43a', 0.55 * v);
             coin(ctx, x, y, HOP_R, { turn: 1.2 - 0.7 * v + Math.sin(v * 9) * 0.25 * (1 - v), rot: 0.6 * v, stamp: false });
