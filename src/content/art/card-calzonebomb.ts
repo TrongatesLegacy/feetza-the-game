@@ -21,9 +21,9 @@ import { keyLight } from '../../art/scene/keyLight';
 import { glowFast } from '../../art/scene/kit';
 import { type Sample, type V3, camera, dot, march, norm, normalAt, reflect, traceSolid } from '../../art/scene/march';
 import { type RGB, add3, fbm, hash, hex, lerp3, mul3, pixels, put, sat, smooth, vnoise } from '../../art/scene/pixels';
-import { RARE_BUDGET, bump, rareLive, rise, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, ambientMotes, bump, rareLive, rise, spring } from '../../art/scene/rare';
 import { type Ctx, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -915,6 +915,77 @@ export const CALZONEBOMB_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.32, 0.5),
 };
 
+const TAU = Math.PI * 2;
+
+/** The ambient (all loop, under the beat; procedural: the card is at its budget): the column's steam peeling off its
+ *  edges in wisps that curl out and up over the dark room; steam curling up off the two neighbours' hot crowns (riding
+ *  their jolt); the split's molten heart glowing and dimming as it bubbles; and flour dust sinking through the noon
+ *  light in front of the casement. */
+function calzoneAmbient(k: CardLive) {
+  const lf = k.sprite('left');
+  const rt = k.sprite('right');
+  // wisps peeling off the column: each from a billow on the plume's outer edge, curling out to its side and up
+  const plume = COLUMN.slice(9);
+  const NW = k.calm ? 6 : 14;
+  const wisps = Array.from({ length: NW }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    // (the billows furthest out on this side, from low to high up the plume)
+    const pool = plume.filter((q) => (q.x - JET[0]) * side > 0).sort((a, b) => b.y - a.y);
+    const q = pool[Math.floor(((i >> 1) / Math.ceil(NW / 2)) * pool.length)];
+    return { x: q.x + side * q.r * 1.1, y: q.y, side, out: 34 + rnd(i, 81) * 34, up: 18 + rnd(i, 82) * 26, r: 6 + rnd(i, 83) * 5, ph: rnd(i, 84) };
+  });
+  // the neighbours' crowns, where their steam rises from (on the card, at rest)
+  const crowns = [
+    { s: lf, at: CAM.proj(worldAt(LEFT, 0.1, -0.35, LEFT.h * 1.02)) },
+    { s: rt, at: CAM.proj(worldAt(RIGHT, -0.1, -0.35, RIGHT.h * 1.02)) },
+  ];
+  const curls = crowns.flatMap((c, i) => [0, 1].map((j) => ({ c, dx: (j - 0.5) * 18 + (rnd(i * 2 + j, 85) - 0.5) * 6, ph: rnd(i * 2 + j, 86), lean: (i ? 1 : -1) * (4 + rnd(i * 2 + j, 87) * 6) })));
+  const dust = ambientMotes({
+    box: { x: REV_L + 10, y: 0, w: REV_R - REV_L - 20, h: 150 },
+    n: 40,
+    down: true,
+    cross: 1,
+    size: [0.8, 1.5],
+    col: '#fff4e0',
+    a: 0.55,
+    // (brightest in the sun's side, up and to the left; gone before the calzones' crowns, which are in front of it)
+    lit: (x, y) => (0.45 + 0.55 * sat(1 - x / 560) * sat(1 - y / 200)) * sat((116 - y) / 14),
+    calm: k.calm,
+  });
+  return {
+    draw(ctx: Ctx, p: number) {
+      dust.draw?.(ctx, p, -1);
+      // the split's heart bubbling: its glow swelling and dimming
+      const b = 0.5 + 0.35 * Math.sin(TAU * 3 * p) + 0.15 * Math.sin(TAU * 7 * p + 1);
+      glowFast(ctx, JET[0], JET[1], 34 + 10 * b, '#ff8a30', 0.2 + 0.2 * b);
+      // wisps off the column
+      // (each a short trail of soft puffs, thinning back towards the column it tore from)
+      for (const w of wisps) {
+        for (let j = 0; j < 5; j++) {
+          const f = (p + w.ph - j * 0.04 + 1) % 1;
+          const a = Math.sin(Math.PI * f) ** 1.4 * 0.42 * (1 - j * 0.15);
+          if (a < 0.01) continue;
+          const x = w.x + w.side * w.out * f + Math.sin(TAU * (f + w.ph) * 2) * 3;
+          const y = w.y - w.up * f - 6 * Math.sin(Math.PI * f);
+          puff(ctx, x, y, w.r * (0.7 + 0.9 * f) * (1 - j * 0.12), a);
+        }
+      }
+      // steam curling up off the neighbours' crowns: a stream of little puffs, swaying as it rises
+      for (const q of curls) {
+        const [x0, y0] = q.c.at;
+        for (let i = 0; i < 14; i++) {
+          const f = (p * 2 + q.ph + i / 14) % 1;
+          const a = sat(f / 0.08) * (1 - f) ** 1.3 * 0.24;
+          if (a < 0.01) continue;
+          const x = x0 + q.c.s.x + q.dx + q.lean * f + Math.sin(f * 6 + TAU * q.ph) * 4 * f;
+          const y = y0 + q.c.s.y + 6 - f * 50;
+          puff(ctx, x, y, 3.5 + f * 8, a);
+        }
+      }
+    },
+  };
+}
+
 registerCardScene(
   CALZONEBOMB_CARD,
   rareLive({
@@ -922,6 +993,7 @@ registerCardScene(
     at: 2.0,
     dur: 1.8,
     sprites: { left: 1, right: 1 },
+    ambient: calzoneAmbient,
     setup(k) {
       const lf = k.sprite('left');
       const rt = k.sprite('right');
