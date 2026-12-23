@@ -23,7 +23,7 @@ import { RARE_BUDGET, bump, rareLive, rise } from '../../art/scene/rare';
 import { skyFill, stars } from '../../art/scene/sky';
 import { pxPerUnit, vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -727,12 +727,19 @@ function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, w
   ctx.arc(bx, by, br * 0.5, 0, TAU);
   ctx.fill();
   ctx.restore();
-  // a little of that ember's light on the grass, and a wisp of smoke
+  // a little of that ember's light on the grass (its wisps of smoke are the still's own layer: live they rise)
   glowAt(ctx, x, y, s * 0.5, '#d0401a', 0.12 + warm * 0.18, 0.6);
+  // (the wisps' draws, kept so the rest of the still's grass is as it was)
+  r();
+  r();
+}
+
+/** A print's two wisps of smoke in the still (live they rise off it: spiceAmbient). */
+function printWisps(ctx: Ctx, x: number, y: number, s: number, warm: number, seed: number): void {
   ctx.save();
   ctx.lineCap = 'round';
   for (let i = 0; i < 2; i++) {
-    const sx = x + (r() - 0.5) * s * 0.4;
+    const sx = x + (h01(seed, i) - 0.5) * s * 0.4;
     const top = y - s * (0.9 + warm * 0.3);
     const g = ctx.createLinearGradient(0, y, 0, top);
     g.addColorStop(0, rgba('#b0a0a8', 0.22));
@@ -747,8 +754,18 @@ function print(ctx: Ctx, r: R, x: number, y: number, s: number, flip: boolean, w
   ctx.restore();
 }
 
-/** A few embers lifting off the chilli's back. */
-function heat(ctx: Ctx, r: R): void {
+/** A few embers lifting off the chilli's back (the still's own layer: live they rise, spiceAmbient). With `draw` false
+ *  it only takes its draws from `r`, so the world after it is as it was. */
+function heat(ctx: Ctx, r: R, draw = true): void {
+  if (!draw) {
+    for (let i = 0; i < 16; i++) {
+      r();
+      r();
+      r();
+      r();
+    }
+    return;
+  }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 16; i++) {
@@ -804,7 +821,7 @@ function world(ctx: Ctx, r: R): void {
   body(ctx);
   shine(ctx);
   cap(ctx);
-  heat(ctx, r);
+  heat(ctx, r, false);
   nearGrass(ctx, r);
 }
 
@@ -816,6 +833,20 @@ export const SPICEMASTER_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
+    // the prints' wisps of smoke and the embers over the chilli as the still holds them (live they rise: spiceAmbient)
+    {
+      id: 'smoulder',
+      motion: 'sprite',
+      stillOnly: true,
+      box: { x: 0, y: 20, w: 500, h: 260 },
+      draw: (ctx, r) => {
+        ctx.save();
+        ctx.clip(OUTSIDE, 'evenodd');
+        PRINTS.forEach((p, i) => printWisps(ctx, p.x, p.y, p.s, i / (PRINTS.length - 1), i));
+        ctx.restore();
+        heat(ctx, r);
+      },
+    },
     { id: 'fx', motion: 'top', draw() {} },
   ],
   grade: L.grade({ w: W, h: H }, { warm: 0.2 }),
@@ -825,12 +856,165 @@ export const SPICEMASTER_CARD: CardSceneSpec = {
 /** The beat's length (s): its ramps at the edges are 0.1 s of it. */
 const DUR = 2;
 
+/** A fixed hash of (i, j) in 0…1 (the ambient never draws crand). */
+function h01(i: number, j: number): number {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+const sat = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/** A wisp's stroke: faint at its root, fading out at its top, in soft bands that run up it as `ph` grows (a whole
+ *  band each 1 of `ph`, so whole numbers a loop come round seamlessly). */
+function wispGrad(ctx: Ctx, y0: number, y1: number, col: string, a: number, ph: number, nb = 3): CanvasGradient {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  for (let j = 0; j <= 16; j++) {
+    const o = j / 16;
+    const env = sat(o / 0.15) * (1 - o) ** 1.2;
+    const band = 0.5 + 0.5 * (0.5 + 0.5 * Math.cos(TAU * (o * nb - ph)));
+    g.addColorStop(o, rgba(col, a * env * band));
+  }
+  return g;
+}
+
+/** The chilli's outline (its top edge out along the spine, its belly back), and everything outside it (even-odd with
+ *  the card): the prints' smoke rises behind the chilli, so it's drawn only outside it. */
+const OUTSIDE = (() => {
+  const top: [number, number][] = [];
+  const bot: [number, number][] = [];
+  for (const q of SAMPLES) {
+    // (the normal that points up the card, and the one down)
+    const [nx, ny] = q.tx > 0 ? [q.ty, -q.tx] : [-q.ty, q.tx];
+    top.push([q.x + nx * q.r, q.y + ny * q.r]);
+    bot.push([q.x - nx * q.r, q.y - ny * q.r]);
+  }
+  const p = new Path2D();
+  p.rect(-20, -20, W + 40, H + 40);
+  [...top, ...bot.reverse()].forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  p.closePath();
+  return p;
+})();
+
+/** A point on the chilli's back at t along it (a little in from its top edge), where an ember lifts off. */
+function backAt(t: number): [number, number] {
+  const [x, y, tx, ty] = spineAt(t);
+  const [nx, ny] = tx > 0 ? [ty, -tx] : [-ty, tx];
+  const r = radiusAt(t) * 0.86;
+  return [x + nx * r, y + ny * r];
+}
+
+/** A print's smouldering embers on the card: its heel and its ball (the print's own frame, as `print` lays it). */
+function printEmbers(p: (typeof PRINTS)[number]): [number, number][] {
+  const a = WALK + Math.PI / 2;
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  return ([[0, p.s * 0.36], [p.s * 0.02, -p.s * 0.08]] as const).map(([lx0, ly]) => {
+    const lx = p.flip ? -lx0 : lx0;
+    return [p.x + lx * c - ly * sn, p.y + (lx * sn + ly * c) * 0.62];
+  });
+}
+
+/** The ambient (all loop, under the beat): embers lifting off the chilli's back all the time, wobbling up into the dusk
+ *  and cooling as they go; the heat over its back rippling up; the prints still smouldering, their embers breathing and
+ *  their smoke rising and curling (behind the chilli); and the chilli's own glow breathing. */
+function spiceAmbient(k: CardLive) {
+  const NE = k.calm ? 12 : 34;
+  const embers = Array.from({ length: NE }, (_, i) => {
+    const t = 0.3 + h01(i, 1) * 0.55;
+    const [x, y] = backAt(t);
+    return {
+      x,
+      y,
+      c: 1 + Math.floor(h01(i, 2) * 2),
+      ph: h01(i, 3),
+      up: 64 + h01(i, 4) * 64,
+      drift: (h01(i, 5) - 0.4) * 24,
+      sway: 3 + h01(i, 6) * 6,
+      sw: 2 + Math.floor(h01(i, 7) * 3),
+      s: 1.6 + h01(i, 8) * 1.4,
+      hot: h01(i, 9),
+    };
+  });
+  // the heat's ripples over the chilli's back: faint lines of shimmer lifting off it and wavering as they rise
+  const NR = k.calm ? 3 : 6;
+  const ripples = Array.from({ length: NR }, (_, i) => ({ ph: i / NR + 0.07 * h01(i, 21), t0: 0.36 + h01(i, 22) * 0.12, t1: 0.7 + h01(i, 23) * 0.15 }));
+  // the prints' smoke: two wisps a print, each a curl rising off it, its dashes running up it
+  const wisps = PRINTS.flatMap((p, i) => [0, 1].map((j) => ({ p, warm: i / (PRINTS.length - 1), sx: p.x + (h01(i, j) - 0.5) * p.s * 0.4, ph: h01(i * 2 + j, 31) })));
+  const smoulder = PRINTS.flatMap((p, i) => printEmbers(p).map(([x, y], j) => ({ x, y, s: p.s, warm: i / (PRINTS.length - 1), ph: h01(i * 2 + j, 41) })));
+  return {
+    draw(ctx: Ctx, p: number) {
+      // the chilli's glow breathing (two slow swells a loop)
+      glowFast(ctx, L.x, L.y, 240, '#ff4a14', 0.07 + 0.05 * Math.sin(TAU * 2 * p));
+      // the prints' embers, each breathing on its own
+      for (const e of smoulder) {
+        const b = 0.5 + 0.5 * Math.sin(TAU * (3 * p + e.ph));
+        glowFast(ctx, e.x, e.y, e.s * 0.2, '#ff6a1a', (0.16 + 0.2 * e.warm) * b);
+      }
+      // their smoke, behind the chilli
+      ctx.save();
+      ctx.clip(OUTSIDE, 'evenodd');
+      ctx.lineCap = 'round';
+      for (const w of wisps) {
+        const { y, s } = w.p;
+        const top = y - s * (0.9 + w.warm * 0.3);
+        const sw = Math.sin(TAU * (p + w.ph)) * s * 0.12;
+        ctx.strokeStyle = wispGrad(ctx, y, top, '#b0a0a8', 0.7, 3 * p + w.ph);
+        ctx.lineWidth = 1.2 + s * 0.05;
+        ctx.beginPath();
+        ctx.moveTo(w.sx, y - 2);
+        ctx.bezierCurveTo(w.sx - s * 0.3 + sw, y - s * 0.3, w.sx + s * 0.35 - sw, y - s * 0.55, w.sx - s * 0.1 + sw * 1.4, top);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // the heat rippling up off its back
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const q of ripples) {
+        const f = (p * 2 + q.ph) % 1;
+        const a = Math.sin(Math.PI * f) ** 1.5 * 0.2;
+        if (a < 0.004) continue;
+        ctx.strokeStyle = rgba('#ff9a50', a);
+        ctx.lineWidth = 3 - 1.2 * f;
+        ctx.beginPath();
+        for (let j = 0; j <= 16; j++) {
+          const t = q.t0 + ((q.t1 - q.t0) * j) / 16;
+          const [bx, by] = backAt(t);
+          const x = bx + Math.sin(TAU * (2 * p + j * 0.09)) * 2;
+          const y = by - 6 - f * 46 + Math.sin(j * 1.3 + TAU * (3 * p + q.ph)) * (1.5 + f * 3);
+          if (j) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      // the embers lifting off it
+      ctx.save();
+      for (const e of embers) {
+        const f = (e.ph + e.c * p) % 1;
+        // (full on for most of the way up, so it shows against the dark sky, fading out at the top)
+        const a = sat(f / 0.08) * sat((1 - f) / 0.4);
+        if (a < 0.01) continue;
+        const x = e.x + e.drift * f + Math.sin(TAU * (e.sw * p + e.ph)) * e.sway * f;
+        const y = e.y - e.up * f;
+        const hot = 1 - f * (0.6 + 0.4 * e.hot);
+        glowFast(ctx, x, y, 3 + e.s * 2.4, '#ff5a14', 0.6 * a);
+        ctx.fillStyle = rgba(mix('#ff7a2a', '#fff0c8', hot), a);
+        ctx.beginPath();
+        ctx.arc(x, y, e.s * 0.5, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 registerCardScene(
   SPICEMASTER_CARD,
   rareLive({
     loop: 5.5,
     at: 1.8,
     dur: DUR,
+    ambient: spiceAmbient,
     setup() {
       let u0 = -1;
       return {
