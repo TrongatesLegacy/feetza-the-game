@@ -875,6 +875,119 @@ function canvasOf(img: CanvasImageSource, w0: number, h0: number): HTMLCanvasEle
   return c;
 }
 
+// ——— the cold's own life between the beats (live only) ———
+
+/** Where the wind tears snow off the giant's crest: peaks and brows along its skyline (x, y, how big). */
+const DRIFTS: [number, number, number][] = [
+  [160, 56, 0.7],
+  [206, 38, 0.85],
+  [250, 20, 1],
+  [286, 10, 1.1],
+  [320, 16, 1],
+  [364, 37, 0.85],
+  [412, 51, 0.75],
+  [458, 77, 0.6],
+];
+const hash = (n: number) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** Spindrift: the night wind tearing snow off the giant's crest in long plumes streaming away to the right and up,
+ *  white in the moonlight against the dark sky: each plume a run of streaks drawn out along the wind, bright where it
+ *  leaves the ridge and thinning to nothing (each streak a lane coming round whole each loop: no join). */
+function spindrift(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  DRIFTS.forEach(([x0, y0, big], j) => {
+    const gust = 0.7 + 0.3 * Math.sin(t * w((Math.PI * 2) / LOOP) + j * 1.3);
+    const N = 9;
+    for (let i = 0; i < N; i++) {
+      const turns = j % 3 === 1 ? 2 : 1;
+      const u = (((t / LOOP) * turns + i / N + hash(j) * 0.5) % 1 + 1) % 1;
+      const len = (90 + big * 80) * gust;
+      const x = x0 - 4 + u * len;
+      const y = y0 + 4 - u * (16 + big * 12) + Math.sin(u * 7 + i + j) * 2.5;
+      const a = Math.min(1, u * 5) * (1 - u) ** 1.3 * big * gust;
+      const rx = (6 + u * 26) * big;
+      const ry = (1.6 + u * 5) * big;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.18);
+      ctx.scale(1, ry / rx);
+      // (the plume's body: a soft streak of blown snow; its core: the moon on the densest of it)
+      glowFast(ctx, 0, 0, rx, '#dcecff', 0.62 * a);
+      glowFast(ctx, -rx * 0.2, 0, rx * 0.45, '#ffffff', 0.5 * a * (1 - u));
+      ctx.restore();
+    }
+    // (fine crystals flung off with it, glinting)
+    for (let i = 0; i < 6; i++) {
+      const u = (((t / LOOP) * 2 + i / 6 + hash(j + 9)) % 1 + 1) % 1;
+      const x = x0 + u * (100 + big * 80);
+      const y = y0 + 2 - u * 22 + Math.sin(u * 11 + i) * 4;
+      const tw = 0.5 + 0.5 * Math.sin(t * w(13 + i) + i + j);
+      const k = Math.sin(Math.PI * u) * tw * big;
+      glowFast(ctx, x, y, 3, '#ffffff', k * 0.8);
+      ctx.fillStyle = rgba('#ffffff', Math.min(1, k));
+      ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+    }
+  });
+  ctx.restore();
+}
+
+/** Mist lying on the ice: low banks of frost-mist drifting slowly across the fjord round the feet, the "glittering
+ *  mist" the statues hang in, there all loop and thicker while they hang frozen (lanes whole each loop). */
+function iceMist(ctx: Ctx, puffs: HTMLCanvasElement[], t: number, near: boolean): void {
+  const hold = sstep(T.front1 - 0.6, T.front1, t) * (1 - sstep(T.crack - 0.2, T.crack + 0.4, t));
+  for (let i = 0; i < 14; i++) {
+    const u = (((t / LOOP) + i / 14 + hash(i + 30) * 0.07) % 1 + 1) % 1;
+    const y = 262 + hash(i + 31) * 110;
+    // (the far banks behind the feet, the near ones in front of them: the feet hang in it)
+    if (y >= 292 !== near) continue;
+    const d = (y - 250) / 130;
+    const x = -80 + u * (W + 160) + (hash(i + 32) - 0.5) * 40;
+    const s = 90 + d * 120;
+    const a = Math.sin(Math.PI * u) * (0.1 + 0.16 * hold);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.drawImage(puffs[i % puffs.length], x - s / 2, y - s * 0.16, s, s * 0.32);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a * 0.5;
+    ctx.drawImage(puffs[i % puffs.length], x - s / 2, y - s * 0.16, s, s * 0.32);
+    ctx.restore();
+  }
+}
+
+/** Diamond dust: ice crystals hanging in the air over the fjord, turning and catching the moon and the aurora, a few
+ *  at a time (whole turns a loop). */
+function diamondDust(ctx: Ctx, t: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 54; i++) {
+    const turns = 1 + Math.floor(hash(i + 50) * 2);
+    const u = (((t / LOOP) * turns + hash(i + 51)) % 1 + 1) % 1;
+    const x = hash(i + 52) * W + Math.sin(u * Math.PI * 2 + i) * 10 + (u - 0.5) * 30;
+    const y = 120 + hash(i + 53) * 330 + (u - 0.5) * 24;
+    const spin = Math.floor(3 + hash(i + 54) * 5);
+    const tw = Math.max(0, Math.sin(t * w((Math.PI * 2 * spin) / LOOP) + i * 2.1)) ** 4;
+    const a = Math.sin(Math.PI * u) * (0.25 + 0.75 * tw);
+    const col = i % 4 ? '#e6f4ff' : AUR;
+    glowFast(ctx, x, y, 2.5 + tw * 5, col, a);
+    if (tw > 0.5) {
+      // (a star of light as it flashes)
+      ctx.strokeStyle = rgba('#ffffff', (tw - 0.5) * a);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * tw, y);
+      ctx.lineTo(x + 5 * tw, y);
+      ctx.moveTo(x, y - 5 * tw);
+      ctx.lineTo(x, y + 5 * tw);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 registerCardScene(FROSTGIANT_CARD, (k) => {
   const moment = k.sprite('moment');
   const aur = k.sprite('aurora');
@@ -900,6 +1013,7 @@ registerCardScene(FROSTGIANT_CARD, (k) => {
       ctx.save();
       ctx.translate(...k.shift(0.75));
       eyes(ctx, o, Math.sin(t * w(23)));
+      spindrift(ctx, t);
       // (snow sloughing off the brows as they open)
       const slough = sstep(T.open, T.opened + 0.4, t) * (1 - sstep(T.opened + 0.2, T.opened + 1.2, t));
       if (slough > 0) {
@@ -923,7 +1037,9 @@ registerCardScene(FROSTGIANT_CARD, (k) => {
       // the feet, far to near
       ctx.save();
       ctx.translate(...k.shift(0.4));
+      iceMist(ctx, puffs, t, false);
       FEET.forEach((f, i) => hopper(ctx, f, fImg[i], iImg[i], footAt(f, i, t)));
+      iceMist(ctx, puffs, t, true);
       // (the mist glittering round them while they hang frozen)
       const hold = sstep(T.front1 - 0.6, T.front1, t) * (1 - sstep(T.crack - 0.2, T.crack + 0.3, t));
       if (hold > 0) {
@@ -936,6 +1052,7 @@ registerCardScene(FROSTGIANT_CARD, (k) => {
         }
         ctx.globalCompositeOperation = 'source-over';
       }
+      diamondDust(ctx, t);
       ctx.restore();
       snow.draw(ctx, t);
     },
