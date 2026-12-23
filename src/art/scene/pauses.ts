@@ -33,7 +33,6 @@ export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
   frostnova: 2.6, // rare
   garlic: 2.0, // rare
   goldfever: 2.6, // rare
-  haggler: 3.6, // rare
   harvest: 2.8, // rare
   lemon: 2.8, // rare
   magnetpeel: 2.8, // rare
