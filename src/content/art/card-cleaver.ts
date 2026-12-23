@@ -11,8 +11,8 @@
 //
 // Far to near: the wall, the rail, the lamp, the block, the knot end behind the blade (still); the hanging salamis (four
 // sprites that sway); the cleaver (a sprite); the block over its buried edge (still, a strip); the slices (a sprite that
-// hops); the stub (a sprite that jolts). Live: the ambient (the salamis' sway, sawdust in the lamp's cone) and the
-// beat's thunk (top).
+// hops); the stub (a sprite that jolts). Live: the ambient (the salamis' sway in the draught, fat dripping off their tips
+// onto the back of the block, sawdust in the lamp's cone, a moth looping round the lamp) and the beat's thunk (top).
 //
 // The beat: the cleaver is worked loose, lifts high, hangs, and thunks back down into its cut; the block jumps (the
 // slices hop, the stub jolts), the salamis on the rail swing, a puff of sawdust, the blade quivers in the wood and
@@ -1057,10 +1057,123 @@ const PUFF: [number, number, number, number, number][] = Array.from({ length: 20
 });
 
 /** The salamis' sway: whole swings a loop each (the loop 5 s), a phase and a size. */
-const SWAY = CUTS.map((c, i) => ({ n: [2, 3, 3, 2][i], ph: hash(i, 71) * TAU, a: 0.022 + hash(i, 72) * 0.012, kick: (c.x < LAMP.x ? 1 : -1) * (0.05 + hash(i, 73) * 0.02) }));
+const SWAY = CUTS.map((c, i) => ({ n: [2, 3, 3, 2][i], ph: hash(i, 71) * TAU, a: 0.036 + hash(i, 72) * 0.016, kick: (c.x < LAMP.x ? 1 : -1) * (0.05 + hash(i, 73) * 0.02) }));
 
 /** After the thunk (t 0…1 of the rest of the beat): a swing that starts at nothing, rings and dies by the beat's end. */
 const ring = (t: number, f: number): number => (t <= 0 || t >= 1 ? 0 : Math.sin(TAU * f * t) * Math.exp(-3.2 * t) * (1 - t));
+
+/** The drips: fat gathering at a hanging salami's tip, swelling, letting go and falling to the back of the block, where
+ *  it lands with a glint and leaves a wet spot that soaks in. Each its salami (CUTS index), when it lets go (the loop's
+ *  phase) and how long it swells first (phase). */
+const DRIPS = [
+  { cut: 1, at: 0.18, grow: 0.34 },
+  { cut: 3, at: 0.68, grow: 0.3 },
+] as const;
+/** The fall (phase, 0.3 s of the 5 s loop) and the wet spot's soaking in (phase). */
+const FALL = 0.06;
+const SOAK = 0.4;
+/** Where a drip lands: on the block's top, just in front of its back edge. */
+const LAND_Y = BACK_Y + 4;
+
+/** A salami's tip at its sway (turned `rot` about its hook on the rail). */
+function tipOf(c: (typeof CUTS)[number], rot: number): [number, number] {
+  const L = CUT_TOP - RAIL_Y + c.len - 1;
+  return [c.x - Math.sin(rot) * L, RAIL_Y + Math.cos(rot) * L];
+}
+
+function drip(ctx: Ctx, d: (typeof DRIPS)[number], p: number, rot: number): void {
+  const c = CUTS[d.cut];
+  const [tx, ty] = tipOf(c, rot);
+  // (where it let go: the tip at that moment, under its sway; it falls straight down from there)
+  const w = SWAY[d.cut];
+  const [fx, fy] = tipOf(c, w.a * Math.sin(TAU * w.n * d.at + w.ph));
+  // (the phase since it let go, round the loop point)
+  const q = (((p - d.at) % 1) + 1) % 1;
+  // the lamp's light where it is: dim out at the rail's ends
+  const lit = 0.75 + 0.25 / (1 + ((tx - LAMP.x) / 160) ** 2);
+  const bead = (x: number, y: number, r: number, sy: number, a: number) => {
+    ctx.fillStyle = `rgba(${Math.round(150 * lit + 40)},${Math.round(96 * lit + 24)},${Math.round(40 * lit + 12)},${(0.85 * a).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * sy, 0, 0, TAU);
+    ctx.fill();
+    // (its glint, on the lamp's side)
+    ctx.fillStyle = `rgba(255,236,200,${(0.8 * a * lit).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x + Math.sign(LAMP.x - x) * r * 0.35, y - r * sy * 0.3, Math.max(0.35, r * 0.32), 0, TAU);
+    ctx.fill();
+  };
+  if (q < FALL) {
+    // falling: stretched a little, speeding up
+    const f = q / FALL;
+    const y = fy + 3 + (LAND_Y - fy - 3) * f * f;
+    // (a streak behind it as it speeds up)
+    ctx.strokeStyle = `rgba(255,214,150,${(0.35 * f).toFixed(3)})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(fx, y - 2 - 10 * f);
+    ctx.lineTo(fx, y);
+    ctx.stroke();
+    bead(fx, y, 2.3, 1.5, 1);
+    return;
+  }
+  // landed: a glint on the wood and a wet spot soaking in
+  if (q < FALL + SOAK) {
+    const f = (q - FALL) / SOAK;
+    ctx.fillStyle = `rgba(40,20,10,${(0.55 * (1 - f) ** 1.5).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(fx, LAND_Y, 3 + 2 * Math.sqrt(f), 1 + 0.6 * Math.sqrt(f), 0, 0, TAU);
+    ctx.fill();
+    if (f < 0.2) glowFast(ctx, fx, LAND_Y - 1, 7, '#ffe0a8', 0.8 * lit * (1 - f / 0.2));
+  }
+  // gathering at the tip for the next one: from nothing, swelling (it hangs, a little longer as it grows)
+  const g = (((q - (1 - d.grow)) % 1) + 1) % 1;
+  if (q >= 1 - d.grow) {
+    const s = g / d.grow;
+    const r = 0.6 + 2.4 * s;
+    bead(tx, ty + r * (0.6 + 0.5 * s), r, 1 + 0.35 * s, sat(s * 4));
+  }
+}
+
+/** The moth round the lamp: looping in and out of its cone on a wandering path (whole cycles a loop), its wings a blur
+ *  of beats, warm and bright as it crosses the light, a dark speck out of it. */
+function moth(ctx: Ctx, p: number): void {
+  const a = TAU * p;
+  const x = LAMP.x + 34 * Math.sin(a * 2 + 0.4) + 14 * Math.sin(a * 5 + 1.2);
+  const y = LAMP.y + 40 + 16 * Math.sin(a * 3 + 2.1) + 8 * Math.cos(a * 7);
+  // (its heading, from its motion: it faces where it's going)
+  const vx = 68 * Math.cos(a * 2 + 0.4) + 70 * Math.cos(a * 5 + 1.2);
+  const vy = 48 * Math.cos(a * 3 + 2.1) - 56 * Math.sin(a * 7);
+  const head = Math.atan2(vy, vx);
+  const dy = y - LAMP.y;
+  const cone = 0.62 * dy + 12;
+  const lit = Math.max(0.15, (1 - sat((Math.abs(x - LAMP.x) - cone * 0.7) / (cone * 0.5))) * sat(dy / 20));
+  const flap = Math.sin(TAU * 60 * p);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(head);
+  ctx.scale(2.1, 2.1);
+  // the wings: two soft fans either side, opening and closing
+  const wo = 0.35 + 0.65 * Math.abs(flap);
+  ctx.fillStyle = `rgba(${Math.round(70 + 170 * lit)},${Math.round(58 + 150 * lit)},${Math.round(44 + 110 * lit)},${(0.55 + 0.35 * lit).toFixed(3)})`;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0.6, 0);
+    ctx.quadraticCurveTo(-0.5, side * 4.2 * wo, -3.2, side * 3.4 * wo);
+    ctx.quadraticCurveTo(-2.4, side * 0.8 * wo, -1.4, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // the body: one tapered spindle, head to tail
+  ctx.fillStyle = `rgb(${Math.round(40 + 120 * lit)},${Math.round(30 + 96 * lit)},${Math.round(22 + 64 * lit)})`;
+  ctx.beginPath();
+  ctx.moveTo(1.9, 0);
+  ctx.quadraticCurveTo(0.6, 1.1, -2.6, 0.3);
+  ctx.lineTo(-2.6, -0.3);
+  ctx.quadraticCurveTo(0.6, -1.1, 1.9, 0);
+  ctx.fill();
+  ctx.restore();
+  glowFast(ctx, x, y, 12, '#ffd9a0', 0.3 * lit);
+}
 
 registerCardScene(
   CLEAVER_CARD,
@@ -1188,6 +1301,9 @@ registerCardScene(
         },
         draw(ctx, p, u) {
           motes.draw?.(ctx, p, u);
+          // the fat dripping off the salamis' tips (following each tip's sway), and the moth round the lamp
+          for (const d of DRIPS) drip(ctx, d, p, cuts[d.cut].rotation);
+          if (!k.calm) moth(ctx, p);
         },
       };
     },
