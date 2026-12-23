@@ -14,15 +14,17 @@
 // pizza cracked open, the nest's front straw, the flakes (still); the new slice (sprite); the small pizza's front and its
 // broken shards over the slice's foot (still); the steam puff (sprite). Live: it pushes up
 // again: the slice sinks back into the crack, the crack flashes and flakes of crust fly like shell, the slice springs
-// up and a fresh puff of steam rises.
+// up and a fresh puff of steam rises. All loop (the ambient: loops never pause): threads of steam rising off the hatch
+// and curling up past the slice, the big puff drifting and swelling as it hangs, chaff rising in the slice's warm air,
+// lit as it passes through its light, the light breathing.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { softly } from '../../art/scene/paint';
-import { RARE_BUDGET, bump, flash, rareLive, spring } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, ambientMotes, bump, flash, rareLive, spring } from '../../art/scene/rare';
 import { type Ctx, makeCanvas, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1285,6 +1287,87 @@ export const HARVEST_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.4),
 };
 
+// ——— live: the night in the barn going on (the ambient) ———
+
+/** The threads of steam always coming off the hatch: where each leaves the crack or the cheese, how far it rises, its
+ *  drift, how much it curls, how many times it rises a loop, its phase. */
+const THREADS: { x: number; y: number; rise: number; drift: number; curl: number; c: number; f0: number }[] = [
+  { x: 160, y: 240, rise: 120, drift: -26, curl: 7, c: 2, f0: 0.1 },
+  { x: 172, y: 236, rise: 150, drift: -12, curl: 9, c: 1, f0: 0.55 },
+  { x: 196, y: 176, rise: 110, drift: -18, curl: 6, c: 2, f0: 0.8 },
+  { x: 226, y: 150, rise: 96, drift: 10, curl: 6, c: 1, f0: 0.3 },
+  { x: 270, y: 238, rise: 130, drift: 16, curl: 8, c: 2, f0: 0.45 },
+  { x: 284, y: 242, rise: 110, drift: 30, curl: 7, c: 1, f0: 0.05 },
+];
+
+/** A thread of steam at its rise f (0 leaving … 1 gone): a short see-through ribbon from where it's got to back down its
+ *  path, its path curling as it goes, swelling and thinning as it rises; warm gold low in the slice's light, cool and
+ *  pale higher up, a crisp bright edge on the side towards the slice. */
+function thread(ctx: Ctx, q: (typeof THREADS)[number], f: number, p: number, k0 = 1): void {
+  const life = Math.sin(Math.PI * f) ** 1.2 * k0;
+  if (life < 0.02) return;
+  const top = q.rise * f;
+  const len = Math.min(top, 18 + 30 * f);
+  const at = (h: number): [number, number] => {
+    const k = h / q.rise;
+    return [q.x + q.drift * k * k + Math.sin(h * 0.085 - TAU * q.c * p + q.x) * q.curl * (0.3 + k), q.y - h];
+  };
+  const side = q.x < SL.bx ? 1 : -1;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const N = 7;
+  for (let j = 0; j < N; j++) {
+    const h0 = top - len + (len * j) / N;
+    const h1 = top - len + (len * (j + 1)) / N;
+    const [x0, y0] = at(h0);
+    const [x1, y1] = at(h1);
+    const k = h0 / q.rise;
+    const warm = sat(keyFall(x0, y0, 10) * 1.5);
+    // (soft body: thin at its two ends, widest in its middle)
+    const mid = Math.sin((Math.PI * (j + 0.5)) / N);
+    ctx.strokeStyle = rgba(hexOf(lerp3(hex('#c8c4d0'), hex('#ffd890'), warm)), 0.42 * life * mid * (1 - k * 0.5));
+    ctx.lineWidth = (3 + 7 * k) * (0.6 + 0.4 * mid);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#fff4dc', 0.7 * life * mid * (0.35 + 0.65 * warm));
+    ctx.lineWidth = 1;
+    const o = ((3 + 7 * k) * (0.6 + 0.4 * mid)) / 2 - 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x0 + side * o, y0);
+    ctx.lineTo(x1 + side * o, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The ambient, a function of the loop's phase p (whole cycles a loop): threads of steam always rising off the hatch and
+ *  curling up past the slice; the big puff drifting and swelling a little as it hangs; chaff and dust rising in the
+ *  slice's warm air, lit as they pass through its light; the slice's light breathing. */
+function harvestAmbient(k: CardLive): RareAmbient {
+  const pf = k.sprite('puff');
+  const threads = k.calm ? THREADS.filter((_, i) => i % 2 === 0) : THREADS;
+  const chaff = ambientMotes({ box: { x: 112, y: 30, w: 230, h: 215 }, n: 26, cross: 2, size: [0.7, 1.5], col: '#ffe2a8', a: 0.85, lit: (x, y) => sat(keyFall(x, y, 30) * 1.7), calm: k.calm });
+  return {
+    update(p) {
+      // (the beat sets its alpha, scale and lift; the drift and lean are the ambient's)
+      pf.x = 3 * Math.sin(TAU * 2 * p);
+      pf.rotation = 0.02 * Math.sin(TAU * p + 0.8);
+      pf.scaleY += 0.025 * Math.sin(TAU * 2 * p + 1.2);
+    },
+    draw(ctx, p, u) {
+      const br = 0.5 + 0.5 * Math.sin(TAU * 4 * p);
+      glowFast(ctx, SL.bx - 6, SL.by - 60, 90, '#ffb848', 0.05 + 0.05 * br);
+      // (the threads off the cheese go with the slice as it sinks into the crack, and come back as it springs up)
+      const away = u < 0 ? 0 : u < CRACK ? smooth(0, SINK, u) : 1 - smooth(CRACK + 0.05, CRACK + 0.35, u);
+      for (const q of threads) thread(ctx, q, (q.f0 + q.c * p) % 1, p, q.y < 200 ? 1 - away : 1);
+      chaff.draw?.(ctx, p, -1);
+    },
+  };
+}
+
 /** The beat (0…1): the slice sinks back into the crack (SINK), the crack flashes and flakes fly (CRACK), the slice
  *  springs up out of it and the steam puffs up (the still). */
 const SINK = 0.25;
@@ -1340,5 +1423,6 @@ registerCardScene(
         },
       };
     },
+    ambient: harvestAmbient,
   }),
 );
