@@ -840,9 +840,9 @@ function drawHead(ctx: Ctx, cx: number, cy: number, s: State, t: number, still: 
   ctx.rotate(s.droop * 0.22);
   ctx.translate(-cx, -cy);
   const sweep = s.head;
-  if (sweep < 1) {
-    lay(headImg('white'), 1);
-  }
+  // (the white under the gold, its light through the gilt filaments and its halo: once the gold's over it all, it fades
+  // out from under it rather than going in one frame)
+  lay(headImg('white'), sweep < 1 ? 1 : 1 - sstep(T.head1, T.head1 + 0.6, t));
   if (sweep > 0) {
     // the gold from the stalk's end up over it: a circle growing from its foot
     ctx.save();
