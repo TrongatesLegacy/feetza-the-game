@@ -604,6 +604,52 @@ function front(ctx: Ctx, t: number, still = false): void {
       ctx.restore();
     }
   }
+  // while she's clay, she's alive in there: a heartbeat glowing warm through the statue (fading as the crack takes
+  // over, back as she firms into clay again)
+  if (!still) heartbeat(ctx, t, st, HERO.x + sx, top);
+}
+
+/** The statue's glow from inside (its own shape, warm, brightest at its heart; half size: it's soft), made once. */
+const heartC = C.slot<HTMLCanvasElement>();
+function heartGlow(st: LitFoot): HTMLCanvasElement {
+  if (heartC.v) return heartC.v;
+  const c = st.canvas;
+  const [g, x] = makeCanvas(Math.ceil(c.width / 2), Math.ceil(c.height / 2));
+  x.drawImage(c, 0, 0, g.width, g.height);
+  x.globalCompositeOperation = 'source-in';
+  // (its heart: in the foot's middle, above the sole's contact)
+  const cx = (st.ox / c.width) * g.width;
+  const cy = ((st.oy - HERO.w * 0.42 * st.k) / c.height) * g.height;
+  const r = HERO.w * 0.62 * (st.k / 2);
+  const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+  gr.addColorStop(0, '#ffc070');
+  gr.addColorStop(0.45, '#ff8a40');
+  gr.addColorStop(1, rgba('#c04020', 0));
+  x.fillStyle = gr;
+  x.fillRect(0, 0, g.width, g.height);
+  return (heartC.v = g);
+}
+
+/** Her heartbeat through the clay at t (a lub-dub a second, whole cycles of the loop): the warm glow swelling on each
+ *  beat, laid on in light over the statue at (x, top); quiet from the crack's start to her firming back into clay. */
+function heartbeat(ctx: Ctx, t: number, st: LitFoot, x: number, top: number): void {
+  const on = 1 - sstep(T.crack0 - 0.1, T.shed0, t) + sstep(T.clear - 0.6, T.clear, t);
+  if (on <= 0.01) return;
+  const ph = (t * (8 / LOOP)) % 1;
+  // (a beat's swell round its moment c, measured round the cycle so it wraps)
+  const thump = (c: number) => {
+    const dd = ((((ph - c) % 1) + 1.5) % 1) - 0.5;
+    return Math.exp(-(dd * dd) / 0.004);
+  };
+  // (an ember always there, the beats swelling it)
+  const k = 0.2 + 0.45 * thump(0.08) + 0.3 * thump(0.3);
+  const g = heartGlow(st);
+  const d = 1 / st.k;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = Math.min(1, 0.62 * k * on);
+  ctx.drawImage(g, x - st.ox * d, top - st.oy * d, st.canvas.width * d, st.canvas.height * d);
+  ctx.restore();
 }
 
 /** The stomp's dust: a burst rolling out over the front of the pit, then settling; chips flying. */
@@ -765,6 +811,37 @@ const shaftDust = beamDust({
   slot: C.slot<HTMLCanvasElement[]>(),
 });
 
+/** The dawn's shafts breathing (all loop): thin cloud passing the low sun, so each shaft brightens and dims on its own
+ *  slow swell (whole cycles a loop), its light leaning a little as it does; light that adds over the painted shafts,
+ *  cut where the ranks' layer cuts them (behind the front rank). */
+function shaftsLive(ctx: Ctx, p: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.beginPath();
+  ctx.rect(0, 0, W, RANKS_H);
+  ctx.clip();
+  SHAFTS.forEach(([x0, w0, a], i) => {
+    const ph = [0.15, 0.55, 0.85][i];
+    const n = [1, 2, 1][i];
+    const k = (0.5 - 0.5 * Math.cos(Math.PI * 2 * (n * p + ph))) ** 1.3;
+    if (k < 0.01) return;
+    const lean = 10 * Math.sin(Math.PI * 2 * (p + ph * 2));
+    const g = ctx.createLinearGradient(0, 40, 0, 420);
+    g.addColorStop(0, rgba('#ffdcaa', a * 1.1 * k));
+    g.addColorStop(0.55, rgba('#ffdcaa', a * 0.45 * k));
+    g.addColorStop(1, rgba('#ffdcaa', 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 6, 40);
+    ctx.lineTo(x0 + w0 - 6, 40);
+    ctx.lineTo(x0 + w0 + 250 + lean, 420);
+    ctx.lineTo(x0 + 230 + lean, 420);
+    ctx.closePath();
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
 /** The dust lying low over the near floor, stirring all the time: soft drifts rolling slowly in place, swelling and
  *  thinning (whole cycles a loop). */
 function lowDust(ctx: Ctx, t: number): void {
@@ -803,8 +880,11 @@ function motes(ctx: Ctx, t: number): void {
 /** Everything that moves: the boss's glow, the front rank and Gus, the dust, the motes. */
 function scene(ctx: Ctx, t: number, still = false): void {
   const hit = sstep(T.stomp - 0.1, T.stomp + 0.2, t) * (1 - sstep(T.stomp + 1.2, T.dust1, t));
-  // (between the stomps the huge one smoulders: its seams breathing a dull red, twice a loop)
-  const breath = 0.1 + 0.12 * (0.5 - 0.5 * Math.cos((Math.PI * 4 * t) / LOOP));
+  // (between the stomps the huge one smoulders: its seams breathing a dull red, twice a loop, the first breath while
+  // the army is still quiet, and flickering like embers as they glow)
+  const p = t / LOOP;
+  const swell = 0.5 - 0.5 * Math.cos(Math.PI * 2 * (2 * p - 0.1));
+  const breath = 0.12 + swell * (0.24 + 0.05 * Math.sin(Math.PI * 2 * 11 * p) + 0.03 * Math.sin(Math.PI * 2 * 17 * p + 1));
   const glow = still ? 0.8 : Math.max(hit, breath);
   // (the boss is in the ranks' layer; its glow over it)
   bossGlow(ctx, glow);
@@ -866,6 +946,7 @@ registerCardScene(WARLORD_CARD, (k) => {
       if (k.calm) return;
       ctx.save();
       ctx.translate(...k.shift(0.62));
+      shaftsLive(ctx, t / LOOP);
       shaftDust(ctx, t / LOOP);
       ctx.restore();
       ctx.save();
