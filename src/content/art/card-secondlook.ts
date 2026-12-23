@@ -696,7 +696,7 @@ function gapShade(ctx: Ctx, dim: number): void {
 /** Everything in the crack, clipped to it: the wet glints on the flesh, the eye (as `eye`), the spit, the teeth, the
  *  lid's shadow over them, the eye's own glow. Live (`live`), only inside the eye's almond as it is now, which it paints whole (the still's crack is left as it
  *  is round it, so nothing in it is drawn twice: at the beat's edges the live eye is the still's to the pixel). */
-function mouth(ctx: Ctx, open = 1, shut = 0, flare = 0, live = false): void {
+function mouth(ctx: Ctx, open = 1, shut = 0, flare = 0, live = false, look: readonly [number, number] = [0, 0]): void {
   ctx.save();
   clipGap(ctx);
   if (live) {
@@ -705,7 +705,7 @@ function mouth(ctx: Ctx, open = 1, shut = 0, flare = 0, live = false): void {
   }
   // (the glints are on the flesh, behind the eye; the spit hangs between the jaws, in front of it)
   glints(ctx);
-  eye(ctx, open, shut, flare);
+  eye(ctx, open, shut, flare, look);
   strands(ctx);
   teeth(ctx);
   gapShade(ctx, 1);
@@ -725,8 +725,11 @@ function almond(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
 /** The eye: a wet almond, its white veined and shaded as a ball, a big lime iris with fibres and a dark limbal ring, a
  *  slit pupil (narrowing as it flares), glints and the leaves' warm reflection; fleshy lids round it, the upper lid's
  *  shadow on it. `shut` brings the upper lid down over it (0 open … 1 shut), `open` scales it (the second look, wider). */
-function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
+function eye(ctx: Ctx, open = 1, shut = 0, flare = 0, look: readonly [number, number] = [0, 0]): void {
   const { x, y } = EYE;
+  // (where it's looking: the iris, the slit and the cornea's glints move together across the white)
+  const ix = x + look[0];
+  const iy = y + look[1];
   const rx = EYE.rx * (1 + (open - 1) * 0.5);
   const ry = EYE.ry * open;
   ctx.save();
@@ -764,9 +767,9 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
     ctx.quadraticCurveTo(mx, y0 + (hash(i, 64) - 0.5) * ry, x + side * rx * (0.3 + hash(i, 65) * 0.12), y0 + (hash(i, 66) - 0.5) * ry * 0.8);
     ctx.stroke();
   }
-  // the iris and the slit, looking straight at us
+  // the iris and the slit, looking straight at us (still), or glancing about (live: `look`)
   const ir = ry * 1.2;
-  const ig = ctx.createRadialGradient(x - ir * 0.15, y - ir * 0.2, 1, x, y, ir);
+  const ig = ctx.createRadialGradient(ix - ir * 0.15, iy - ir * 0.2, 1, ix, iy, ir);
   ig.addColorStop(0, '#fbffb0');
   ig.addColorStop(0.3, '#d8ff58');
   ig.addColorStop(0.62, '#7acc22');
@@ -774,7 +777,7 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ig.addColorStop(1, '#0e2a04');
   ctx.fillStyle = ig;
   ctx.beginPath();
-  ctx.arc(x, y, ir, 0, TAU);
+  ctx.arc(ix, iy, ir, 0, TAU);
   ctx.fill();
   // (the fibres, dark and light alternately: one path for each)
   for (const odd of [1, 0]) {
@@ -784,28 +787,28 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
     for (let i = odd; i < 40; i += 2) {
       const an = (i / 40) * TAU + hash(i, 70) * 0.1;
       const r0 = ir * (0.3 + hash(i, 71) * 0.1);
-      ctx.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0);
-      ctx.lineTo(x + Math.cos(an + 0.08) * ir * 0.93, y + Math.sin(an + 0.08) * ir * 0.93);
+      ctx.moveTo(ix + Math.cos(an) * r0, iy + Math.sin(an) * r0);
+      ctx.lineTo(ix + Math.cos(an + 0.08) * ir * 0.93, iy + Math.sin(an + 0.08) * ir * 0.93);
     }
     ctx.stroke();
   }
   ctx.strokeStyle = rgba('#e8ff90', 0.45);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(x, y, ir * 0.42, 0, TAU);
+  ctx.arc(ix, iy, ir * 0.42, 0, TAU);
   ctx.stroke();
   ctx.strokeStyle = rgba('#081a02', 0.8);
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(x, y, ir - 1, 0, TAU);
+  ctx.arc(ix, iy, ir - 1, 0, TAU);
   ctx.stroke();
   const pw = ir * 0.17 * (1 - flare * 0.45);
-  const pg = ctx.createRadialGradient(x, y, 0, x, y, ir * 0.85);
+  const pg = ctx.createRadialGradient(ix, iy, 0, ix, iy, ir * 0.85);
   pg.addColorStop(0, '#000000');
   pg.addColorStop(1, '#0a1a04');
   ctx.fillStyle = pg;
   ctx.beginPath();
-  ctx.ellipse(x, y, pw, ir * 0.86, 0, 0, TAU);
+  ctx.ellipse(ix, iy, pw, ir * 0.86, 0, 0, TAU);
   ctx.fill();
   // wet: a soft sheen, a hard glint, a second glint, the leaves' warm light along the bottom
   ctx.fillStyle = rgba('#ffffff', 0.22);
@@ -814,10 +817,10 @@ function eye(ctx: Ctx, open = 1, shut = 0, flare = 0): void {
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.96)';
   ctx.beginPath();
-  ctx.ellipse(x - ir * 0.38, y - ir * 0.42, ir * 0.17, ir * 0.11, -0.4, 0, TAU);
+  ctx.ellipse(ix - ir * 0.38, iy - ir * 0.42, ir * 0.17, ir * 0.11, -0.4, 0, TAU);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x + ir * 0.3, y + ir * 0.32, ir * 0.05, 0, TAU);
+  ctx.arc(ix + ir * 0.3, iy + ir * 0.32, ir * 0.05, 0, TAU);
   ctx.fill();
   ctx.strokeStyle = rgba('#e8902a', 0.35);
   ctx.lineWidth = 2;
@@ -1060,6 +1063,22 @@ function fallingLeaf(ctx: Ctx, x: number, y: number, sz: number, a: number, col:
 const shutAt = (u: number): number => (u < 0.04 ? 0 : u < 0.14 ? smooth(0.04, 0.14, u) : u < 0.3 ? 1 : 1 - smooth(0.3, 0.4, u));
 const wideAt = (u: number): number => (u < 0.36 ? 0 : bump((u - 0.36) / 0.64, 0.22));
 
+/** The mimic alive between its blinks (the ambient's, a function of the loop's phase p): the eye glancing about, a slow
+ *  look to one side and over to the other with a dwell at each, dropping back to us for the second look; and its breath,
+ *  two a loop, the eye's lids parting a little wider as it breathes in (never narrower than the still's), the crack's
+ *  light swelling with it and the mist puffing out as it breathes out. */
+const sgnPow = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e;
+const lookAt = (p: number, wide: number): [number, number] => [
+  20 * sgnPow(Math.sin(TAU * (p - 0.44)), 0.55) * (1 - wide),
+  1.6 * Math.sin(TAU * 2 * p + 0.6) * (1 - wide),
+];
+/** The breath at p: 0 out … 1 in. */
+const breathAt = (p: number): number => 0.5 - 0.5 * Math.cos(TAU * 2 * p);
+/** The eye's opening for a breath (1 the still's: the lids only ever part wider). */
+const breathOpen = (b: number): number => 1 + 0.14 * b;
+/** This frame's look and breath, set by the ambient (drawn first each frame) for the beat's own eye. */
+const now = { look: [0, 0] as [number, number], open: 1 };
+
 /** The falling leaves' colours: the path's autumn reds and golds, a little dusk-dimmed (they aren't graded as the still is). */
 const LEAF_FALL = ['#b8742a', '#a8461c', '#c08c34', '#8c3418', '#b05a22'];
 
@@ -1086,7 +1105,17 @@ function leavesAmbient(k: CardLive): RareAmbient {
     draw(ctx, p, u) {
       const shut = u < 0 ? 0 : shutAt(u);
       const wide = u < 0 ? 0 : wideAt(u);
-      mist(ctx, k.calm ? WISPS_CALM : WISPS, p, shut, wide);
+      const b = breathAt(p);
+      now.look = lookAt(p, wide);
+      now.open = breathOpen(b);
+      // the crack's light breathing (outside the crack, as the still's glow), and the eye alive in it: glancing about,
+      // its lids parting as it breathes in (the beat draws its own eye while it blinks and looks again)
+      ctx.save();
+      clipOutsideGap(ctx);
+      glowFast(ctx, EYE.x, EYE.y + 6, 150, '#9aff40', (0.04 + 0.14 * b) * (1 - shut * 0.8));
+      ctx.restore();
+      if (shut <= 0.01 && wide <= 0.01) mouth(ctx, now.open, 0, 0, true, now.look);
+      mist(ctx, k.calm ? WISPS_CALM : WISPS, p, shut, wide, 1 - b);
       for (const l of ls) {
         // (from just above the card to just below it: where it comes round, it's off the card)
         const f = (l.f0 + l.c * p) % 1;
@@ -1156,8 +1185,9 @@ function lipY(x: number): number {
   return ay + ((by - ay) * (x - ax)) / (bx - ax);
 }
 
-function mist(ctx: Ctx, ws: Wisp[], p: number, shut: number, wide: number): void {
-  const k = (1 - 0.6 * shut) * (1 + 1.4 * wide);
+function mist(ctx: Ctx, ws: Wisp[], p: number, shut: number, wide: number, out = 0.5): void {
+  // (out: the breath going out, 0…1, puffing the mist; the still's is half)
+  const k = (1 - 0.6 * shut) * (1 + 1.4 * wide) * (0.7 + 0.6 * out);
   ctx.save();
   clipOutsideGap(ctx);
   // a low haze of it pooling along the lip, breathing (whole cycles a loop)
@@ -1244,7 +1274,7 @@ registerCardScene(
           }
           if (shut > 0.01 || wide > 0.01) {
             // (the eye over the still's, then the fangs and the glow back over it, as in the still)
-            mouth(ctx, 1 + wide * 0.45, shut, wide, true);
+            mouth(ctx, (1 + wide * 0.45) * now.open, shut, wide, true, now.look);
           }
           if (wide > 0.01) {
             glowFast(ctx, EYE.x, EYE.y, 130, '#b8ff50', 0.4 * wide);
