@@ -25,10 +25,10 @@ import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
-import { RARE_BUDGET, bump, rareLive } from '../../art/scene/rare';
+import { RARE_BUDGET, type RareAmbient, bump, rareLive } from '../../art/scene/rare';
 import { pose, pxPerUnit } from '../../art/style/kit';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
-import { registerCardScene } from '../../game/cardArt';
+import { type CardLive, registerCardScene } from '../../game/cardArt';
 
 const W = 560;
 const H = 300;
@@ -1212,9 +1212,11 @@ function world(ctx: Ctx): void {
   L.bloom(ctx, 0.25, 60);
   // the warm light thrown out round the tent onto the near trunks and needles
   glowAt(ctx, LAMP.x, T.by - 20, 260, '#ff9040', 0.12, 0.5);
-  // the snore puff and its Z over the vent
-  snore(ctx, 0.75, 1);
+  // (the snore puff and its Zs over the vent are the still-only 'zs' sprite: live they drift: dndAmbient)
 }
+
+/** The still-only snore's box: the wisp out of the vent and its four Zs. */
+const ZS_BOX = { x: 232, y: 12, w: 196, h: 62 };
 
 export const DONOTDISTURB_CARD: CardSceneSpec = {
   id: 'donotdisturb',
@@ -1224,6 +1226,8 @@ export const DONOTDISTURB_CARD: CardSceneSpec = {
   budget: RARE_BUDGET,
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
+    // the snore puff and its Zs over the vent, as the still holds them (live they drift up out of the vent all loop)
+    { id: 'zs', motion: 'sprite', stillOnly: true, box: ZS_BOX, draw: (ctx) => snore(ctx, 0.75, 1) },
     { id: 'pass', motion: 'sprite', box: PASS_BOX, draw: (ctx) => passersUp(ctx) },
     { id: 'foot', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => foot(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -1234,9 +1238,36 @@ export const DONOTDISTURB_CARD: CardSceneSpec = {
 
 /** The snore puff in the still and the beat: a soft puff from the vent with its Z, `u` 0 (small, at the vent) … 1. */
 function snore(ctx: Ctx, u: number, a: number): void {
+  wisp(ctx, u, a);
+  const wx = T.ax + 6;
+  const wy = T.ay + 2;
+  // the Zs drifting out to the right from it, inside the picture, bigger as they go
+  for (let i = 0; i < 4; i++) {
+    const t = i / 3 + u * 0.33;
+    zee(ctx, wx + 30 + t * 92, wy + 9 - t * 4, 12 + t * 12, t, a);
+  }
+}
+
+/** One Z of the snore at (x, y), `fs` its size, `t` how far out it is (0 warm at the vent … 1 cool), `a` its alpha. */
+function zee(ctx: Ctx, x: number, y: number, fs: number, t: number, a: number): void {
   ctx.save();
   ctx.globalAlpha = a;
-  // a wisp of breath out of the vent, curling up and right
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${fs}px Fredoka, sans-serif`;
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = rgba('#141a3a', 0.85);
+  ctx.lineJoin = 'round';
+  ctx.strokeText('Z', x, y);
+  ctx.fillStyle = mix('#ffe2a8', '#dfe8ff', t);
+  ctx.fillText('Z', x, y);
+  ctx.restore();
+}
+
+/** The wisp of breath out of the vent, curling up and right (`u` how far it has curled out). */
+function wisp(ctx: Ctx, u: number, a: number): void {
+  ctx.save();
+  ctx.globalAlpha = a;
   ctx.lineCap = 'round';
   const wx = T.ax + 6;
   const wy = T.ay + 2;
@@ -1251,23 +1282,75 @@ function snore(ctx: Ctx, u: number, a: number): void {
     ctx.bezierCurveTo(wx + 12, wy - 2 - u * 2, wx + 10, wy - 10 - u * 3, wx + 24 + u * 8, wy - 9 - u * 4);
     ctx.stroke();
   }
-  // the Zs drifting out to the right from it, inside the picture, bigger as they go
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let i = 0; i < 4; i++) {
-    const t = i / 3 + u * 0.33;
-    const x = wx + 30 + t * 92;
-    const y = wy + 9 - t * 4;
-    const fs = 12 + t * 12;
-    ctx.font = `800 ${fs}px Fredoka, sans-serif`;
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = rgba('#141a3a', 0.85);
-    ctx.lineJoin = 'round';
-    ctx.strokeText('Z', x, y);
-    ctx.fillStyle = mix('#ffe2a8', '#dfe8ff', t);
-    ctx.fillText('Z', x, y);
-  }
   ctx.restore();
+}
+
+// ——— the ambient: the night going on all loop ———
+
+/** A candle's flicker (−1…1), whole cycles of the loop only: quick waves riding slow ones. */
+const candle = (p: number, ph: number): number => 0.42 * Math.sin(TAU * (4 * p + ph)) + 0.28 * Math.sin(TAU * (9 * p + ph * 1.7)) + 0.18 * Math.sin(TAU * (17 * p + ph * 2.9)) + 0.08 * Math.sin(TAU * (29 * p + ph * 4.3));
+
+/** A flame's light swelling (k > 0) or sinking (k < 0) round (x, y), out to r: it scales what's already lit there
+ *  (color-dodge with a dark warm colour to swell, multiply with a grey to sink), so the canvas's seams and stencil stay
+ *  dark and the night round it stays night (card-double.ts's flameLight). */
+function flameLight(ctx: Ctx, x: number, y: number, r: number, k: number, sy = 1): void {
+  if (Math.abs(k) < 0.005) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, sy);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  const col = k > 0 ? '#5a3410' : '#7a6a78';
+  const a = Math.min(1, Math.abs(k));
+  g.addColorStop(0, rgba(col, a));
+  g.addColorStop(0.5, rgba(col, a * 0.6));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.globalCompositeOperation = k > 0 ? 'color-dodge' : 'multiply';
+  ctx.fillStyle = g;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** The stars the still shows in open sky (sky()'s, by index: not behind a pine, the tent, the snore or by the moon). */
+const OPEN_STARS = [1, 3, 4, 5, 7, 9, 14, 18, 21, 23, 25, 28, 40, 46, 48, 50, 53, 59, 60, 66];
+
+/** The ambient (all loop, under the beat): the lantern inside flickering, the canvas and everything it lights swelling
+ *  and sinking with it; the stars twinkling in the open sky; the snore's Zs drifting up and out of the vent one after
+ *  another, the wisp of breath curling and uncurling; the beat's snore puffs them bigger. Whole cycles a loop. */
+function dndAmbient(k: CardLive): RareAmbient {
+  const stars = (k.calm ? OPEN_STARS.slice(0, 7) : OPEN_STARS).map((i) => ({ x: hash(i, 3) * W, y: hash(i, 4) * 150, n: 2 + Math.floor(hash(i, 61) * 3), ph: hash(i, 62) }));
+  const wx = T.ax + 6;
+  const wy = T.ay + 2;
+  return {
+    draw(ctx, p, u) {
+      // the lantern: its flicker scales the canvas's glow round it, the hot spot leaning a little with the flame
+      const f = candle(p, 0);
+      const lx = Math.sin(TAU * (2 * p + 0.1)) * 3;
+      flameLight(ctx, LAMP.x + lx, LAMP.y + 30, 190, 0.3 * f, 0.9);
+      if (f > 0) glowFast(ctx, LAMP.x + lx, LAMP.y, 26, '#ffc070', 0.14 * f);
+      // the stars twinkling: each brightens and fades a few times a loop, never all at once
+      for (const st of stars) {
+        const tw = Math.max(0, Math.sin(TAU * (st.n * p + st.ph))) ** 3;
+        if (tw < 0.02) continue;
+        const a = tw * (1 - st.y / 170);
+        glowFast(ctx, st.x + 0.55, st.y + 0.55, 3.8, '#c8dcff', 0.5 * a);
+        glowFast(ctx, st.x + 0.55, st.y + 0.55, 1.1, '#ffffff', a);
+      }
+      // the snore: the beat's puff swells the wisp and the Zs
+      const puff = u >= 0 ? bump(u, 0.35) : 0;
+      wisp(ctx, 0.75 + 0.25 * Math.sin(TAU * 2 * p), Math.min(1, 0.92 + 0.08 * Math.sin(TAU * (2 * p + 0.25)) + 0.2 * puff));
+      for (let i = 0; i < 4; i++) {
+        // (each Z comes out of the wisp and drifts up and out to the right once a loop, a quarter apart, faded in at
+        // the wisp and out at the far end)
+        const q = (i / 4 + p) % 1;
+        const t = q * 1.3;
+        const a = Math.min(1, q / 0.14, (1 - q) / 0.22);
+        const x = wx + 30 + t * 92 + Math.sin(TAU * (2 * p + i * 0.25)) * 3;
+        // (out of the wisp's curled tip, clear above the ridge)
+        const y = wy - 8 - q * 14 + Math.sin(TAU * (3 * p + i * 0.4)) * 2;
+        zee(ctx, x, y, (12 + t * 12) * (1 + 0.18 * puff), Math.min(1, t), a);
+      }
+    },
+  };
 }
 
 registerCardScene(
@@ -1277,6 +1360,7 @@ registerCardScene(
     at: 1.4,
     dur: 2.2,
     sprites: { foot: 1, pass: 1 },
+    ambient: dndAmbient,
     setup(k) {
       const s = k.sprite('foot');
       s.pivot = [FOOT.x, MOUTH.y];
@@ -1294,10 +1378,8 @@ registerCardScene(
           p.x = 2.5 * bump(u, 0.75);
         },
         draw(ctx, u) {
-          // the snore: the glow breathes in, the puff and its Zs flare over the still's (the same place: no ghost)
+          // the snore: the glow breathes in (the ambient puffs the wisp and its Zs bigger)
           glowFast(ctx, LAMP.x, LAMP.y + 20, 170, '#ffa040', 0.3 * bump(u, 0.35));
-          const p = bump(u, 0.6);
-          if (p > 0) snore(ctx, 0.75, p * 0.5);
         },
       };
     },
