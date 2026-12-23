@@ -12,8 +12,10 @@
 //
 // The cows and the churn are painted pixel by pixel: each cow one outline (Tron's drawing rule, 2026-12-22), a set of
 // round masses melted together (a smooth union of ellipses and tapered capsules, inflated into a height field): the
-// barrel, the haunch and the shoulder flowing down into her near legs, her neck running on into her head and muzzle,
-// the udder; the hooves, the muzzle, the face's blaze and patches colour zones within it; her far legs behind it (their
+// barrel, the haunch and the shoulder flowing down into her near legs (the hind leg back to its hock), her body ending
+// at her shoulder so her neck shows, running from the withers on into the back of her head (down to the pizza, the
+// Holstein's; up to moo, the brown cow's) with the dewlap under it into the brisket, then her head and muzzle (redrawn
+// in the final review's R1, 2026-12-23), the udder; the hooves, the muzzle, the face's blaze and patches colour zones within it; her far legs behind it (their
 // tops under her belly), her ears and horns behind her poll (the Holstein's near ear lying over her neck). Lit from the
 // sun behind (wrap and rim), the sky above and the grass below; the churn a surface of revolution in galvanised steel.
 //
@@ -750,6 +752,27 @@ function legPrims(top: [number, number], foot: [number, number], r0: number, r1:
     { e: [foot[0], foot[1] - 4, r1 * 1.08, 5.5, 0], k: 3 },
   ];
 }
+/** A near hind leg grown out of the haunch: the thigh running down and back from the rump's curve (melting into it
+ *  wide, so the back of the thigh continues the rump's line) to the hock, the cannon down and a little forward to the
+ *  hoof. `dir` is which way she faces (1 right). The hoof is a colour zone at its foot (cowHide). */
+function hindLeg(top: [number, number], hock: [number, number], foot: [number, number], r0: number, dir: number): Prim[] {
+  return [
+    { c: [top[0], top[1], hock[0], hock[1], r0, 9], k: 18 },
+    { e: [hock[0], hock[1], 8.5, 8, 0], k: 5 },
+    { c: [hock[0], hock[1] + 2, foot[0], foot[1] - 4, 8, 7.4], k: 5 },
+    { e: [foot[0] + dir * 0.5, foot[1], 8.8, 5.5, 0], k: 3 },
+  ];
+}
+/** A near foreleg grown out of the shoulder: the forearm (melting into the shoulder and chest wide) to the knee, the
+ *  cannon down to the hoof. */
+function foreLeg(elbow: [number, number], knee: [number, number], foot: [number, number], r0: number): Prim[] {
+  return [
+    { c: [elbow[0], elbow[1], knee[0], knee[1], r0, 9.5], k: 16 },
+    { e: [knee[0], knee[1], 10, 9, 0], k: 5 },
+    { c: [knee[0], knee[1] + 2, foot[0], foot[1] - 4, 8, 7.4], k: 5 },
+    { e: [foot[0], foot[1], 8.8, 5.5, 0], k: 3 },
+  ];
+}
 /** A far leg (behind the body, in its shade): its own part, its top hidden under the belly. */
 function farLeg(top: [number, number], foot: [number, number], r0: number, r1: number, col: (x: number, y: number) => RGB): Part {
   return { prims: legPrims(top, foot, r0, r1, 5), k: 5, R: r1 * 1.2, col: cowHide(col, foot[1] - 8), dim: 0.5, fur: 1.6 };
@@ -801,7 +824,7 @@ const holsteinHide = cowHide((x: number, y: number): RGB => {
 function holsteinCow(ctx: Ctx): void {
   // far legs first, in the body's shade
   paintPart(ctx, farLeg([86, 176], [96, G - 2], 15, 9, holstein));
-  paintPart(ctx, farLeg([170, 178], [178, G - 2], 14, 9, holstein));
+  paintPart(ctx, farLeg([150, 178], [160, G - 2], 14, 9, holstein));
   // (her tail, hanging off the rump behind her, is a sprite of its own: it swishes live, holTail)
   // ears out to the sides (the sun glowing through them) and short horns, behind her poll
   paintPart(ctx, { prims: [{ e: [HH[0] + 33, HH[1] - 19, 15, 7.5, 0.35] }], R: 6, col: (x, y) => mixC(HOL_W, PINK, inEll(x, y, [HH[0] + 32, HH[1] - 19, 8.5, 3.8, 0.35], 0.4) * 0.9), glow: 0.5, fur: 1.4 });
@@ -826,20 +849,24 @@ const HOL_EAR: Part = { prims: [{ e: [HH[0] - 30, HH[1] - 19, 15, 7.5, -0.35] }]
  *  shoulder into the near foreleg; the neck on into the head, the brow narrowing to the muzzle; the udder. */
 const HOL_BODY: Part = {
     prims: [
+      // the rump and hip bones, the barrel and belly, the chest and withers: a body as long as a cow's, ending at her
+      // shoulder, so her neck shows before her head
       { e: [52, 142, 44, 40, -0.1] },
-      { e: [112, 150, 82, 40, 0] },
-      { e: [168, 152, 44, 42, 0.15] },
-      { e: [112, 170, 72, 30, 0] },
+      { e: [100, 150, 70, 40, 0] },
+      { e: [140, 152, 32, 38, 0.12] },
+      { e: [104, 172, 62, 28, 0] },
       { e: [58, 114, 20, 12, 0] },
-      { e: [160, 116, 24, 12, 0.1] },
-      { c: [180, 136, 212, 150, 31, 21] },
-      { e: [206, 182, 14, 20, 0.2] },
-      // the haunch and the near hind leg
+      { e: [140, 116, 22, 12, 0.1] },
+      // the neck: from her withers and shoulder down and forward to the back of her head (its top line running on into
+      // her poll, its underside into her jaw), the dewlap under it running down into her brisket
+      { c: [150, 140, 210, 154, 25, 17], k: 14 },
+      { e: [176, 184, 12, 14, 0.4], k: 12 },
+      // the haunch, the thigh running down from the rump's curve, back to the hock, the cannon down to the hoof
       { e: [60, 166, 24, 30, 0.12], k: 14 },
-      ...legPrims([62, 178], [58, G + 4], 17, 10, 12),
-      // the shoulder and the near foreleg
-      { e: [180, 166, 20, 26, -0.15], k: 14 },
-      ...legPrims([183, 180], [196, G + 6], 15, 10, 12),
+      ...hindLeg([62, 176], [50, 226], [56, G], 20, 1),
+      // the shoulder, the forearm down from it, the knee, the cannon to the hoof
+      { e: [160, 170, 18, 26, -0.1], k: 14 },
+      ...foreLeg([162, 186], [170, 226], [174, G + 2], 14),
       // the udder between the hind legs, its teats
       { e: HOL_UDDER, k: 7 },
       { c: [70, 205, 70, 215, 3, 2.4], k: 2 },
@@ -949,7 +976,7 @@ const brownHide = cowHide((x: number, y: number): RGB => {
  *  up into her head and muzzle, her haunch and shoulder flowing into her near legs). */
 function brownCow(ctx: Ctx): void {
   paintPart(ctx, farLeg([476, 176], [470, G - 2], 15, 9, brown));
-  paintPart(ctx, farLeg([396, 178], [386, G - 2], 14, 9, brown));
+  paintPart(ctx, farLeg([412, 178], [404, G - 2], 14, 9, brown));
   // (her tail, behind her rump, is a sprite of its own: it swishes live, brnTail)
   const rot = BROT;
   const [e1x, e1y] = bAt(-30, -14);
@@ -979,18 +1006,20 @@ const [b2x, b2y] = bAt(0, 10);
 const BRN_BODY: Part = {
     prims: [
       { e: [510, 142, 44, 40, 0.1] },
-      { e: [452, 150, 82, 40, 0] },
-      { e: [396, 152, 44, 42, -0.15] },
-      { e: [452, 170, 72, 30, 0] },
+      { e: [464, 150, 68, 38, 0] },
+      { e: [428, 160, 28, 34, -0.12] },
+      { e: [460, 170, 60, 25, 0] },
       { e: [504, 114, 20, 12, 0] },
-      { e: [404, 116, 24, 12, -0.1] },
-      { c: [404, 140, 388, 108, 33, 25] },
-      { e: [400, 170, 14, 18, -0.2] },
-      // the haunch and the near hind leg, the shoulder and the near foreleg
+      { e: [428, 122, 20, 11, -0.1] },
+      // the neck: up and forward from her withers and shoulder to the back of her head thrown up to moo (its top line
+      // on into her poll, its underside up into her jaw), the dewlap under it down into her brisket
+      { c: [424, 142, 398, 100, 23, 17], k: 14 },
+      { e: [400, 178, 11, 15, -0.35], k: 12 },
+      // the haunch and the near hind leg (back to the hock), the shoulder and the near foreleg
       { e: [500, 166, 24, 30, -0.12], k: 14 },
-      ...legPrims([502, 178], [506, G + 4], 17, 10, 12),
-      { e: [384, 166, 20, 26, 0.15], k: 14 },
-      ...legPrims([381, 180], [372, G + 6], 15, 10, 12),
+      ...hindLeg([500, 176], [512, 226], [506, G], 20, -1),
+      { e: [408, 176, 15, 22, 0.1], k: 14 },
+      ...foreLeg([400, 186], [390, 226], [384, G + 2], 14),
       // the head thrown back on the neck's end, the muzzle
       { e: [b1x, b1y, 26, 24, BROT], k: 14 },
       { e: [b2x, b2y, 21, 22, BROT], k: 12 },
@@ -1060,7 +1089,7 @@ function brownHead(ctx: Ctx): void {
 }
 
 /** Where the cows' hooves meet the grass: a firm contact under each. */
-const HOOVES: [number, number, number][] = [[96, 254, 0.7], [178, 254, 0.7], [58, 260, 1], [196, 262, 1], [470, 254, 0.7], [386, 254, 0.7], [506, 260, 1], [372, 262, 1]];
+const HOOVES: [number, number, number][] = [[96, 254, 0.7], [160, 254, 0.7], [56, 260, 1], [174, 262, 1], [470, 254, 0.7], [404, 254, 0.7], [506, 260, 1], [384, 262, 1]];
 
 function cows(ctx: Ctx): void {
   for (const [x, y, a] of HOOVES) L.contact(ctx, x + 2, y, 15, 4, 0.8 * a);
