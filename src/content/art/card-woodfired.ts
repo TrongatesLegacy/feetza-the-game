@@ -48,12 +48,18 @@ const LANTERNS = Array.from({ length: 10 }, (_, i) => {
   return { x: lerp(46, 514, u), y: 30 + Math.sin(u * Math.PI) * 34 };
 });
 
-/** The beats: a puff every BEAT from PUFF0 (nine of them), the wind-up, the fireball, the lanterns going dark. */
+/** The beats: a puff every BEAT from PUFF0 (nine of them), the wind-up, the fireball, the lanterns blown out one by
+ *  one along the string from DARK (OUT_STEP apart, each fading over OUT_FADE: the last is dark before the loop point,
+ *  so the relight from the left starts from a dark string with no snap). */
 const PUFF0 = 0.35;
 const BEAT = 0.48;
 const WIND = PUFF0 + BEAT * 9;
 const BALL = WIND + 0.6;
-const DARK = LOOP - 0.5;
+const DARK = LOOP - 0.85;
+const OUT_STEP = 0.065;
+const OUT_FADE = 0.2;
+/** A lantern lighting: its glow and paper ramp up over IGNITE (no pop on in one frame), and it swells as it catches. */
+const IGNITE = 0.1;
 const STILL_T = BALL + 0.35;
 
 // ——— the world ———
@@ -733,15 +739,17 @@ function fireball(ctx: Ctx, P: Parts, t: number): void {
 }
 
 /** The lanterns: dark paper globes on their string, each lit as its puff comes, the tenth big and red; all flashing as
- *  the fireball goes, dark again before the next round. */
+ *  the fireball goes, then blown out one by one along the string (a wisp of smoke off each), dark before the next round. */
 const LANTERN_COLS = Array.from({ length: 10 }, (_, i) => {
   const col = i === 9 ? '#e8302a' : ['#f0b030', '#e86a2a', '#f0d040'][i % 3];
   return { col, paper: shade(col, -0.2), unlit: shade(mix(col, '#6a5a5a', 0.4), -0.78) };
 });
 
+/** When lantern i goes out (s into the loop). */
+const outAt = (i: number): number => DARK + i * OUT_STEP;
+
 function lanterns(ctx: Ctx, t: number): void {
   const n = litAt(t);
-  const off = t >= DARK ? sat((t - DARK) / 0.4) : 0;
   const flash = t >= BALL && t < BALL + 0.8 ? 0.5 + 0.5 * Math.sin((t - BALL) * 30) : 0;
   for (const [i, L] of LANTERNS.entries()) {
     const big = i === 9;
@@ -749,9 +757,12 @@ function lanterns(ctx: Ctx, t: number): void {
     const sway = Math.sin(t * w(TAU * 0.5) + i) * 0.08;
     const lx = L.x + Math.sin(sway) * 10;
     const ly = L.y + 10;
-    const on = i < n ? (1 - off) * (1 + flash * 0.4) : 0;
     const age = i < n ? t - (i < 9 ? PUFF0 + i * BEAT : BALL) : 0;
-    const pop = age > 0 && age < 0.25 ? 1 + (1 - age / 0.25) * 0.5 : 1;
+    // (lit: ramped in as it catches, faded out as it's blown out)
+    const lit = i < n ? sat(age / IGNITE) * (1 - ease(sat((t - outAt(i)) / OUT_FADE))) : 0;
+    const on = lit * (1 + flash * 0.4);
+    const k = age / 0.3;
+    const pop = age > 0 && k < 1 ? 1 + 0.5 * Math.sin(Math.PI * k) * (1 - k * 0.5) : 1;
     const { col, paper, unlit } = LANTERN_COLS[i];
     ctx.strokeStyle = '#2a1a14';
     ctx.lineWidth = 1;
@@ -760,7 +771,8 @@ function lanterns(ctx: Ctx, t: number): void {
     ctx.lineTo(lx, ly - r);
     ctx.stroke();
     if (on > 0) glowFast(ctx, lx, ly, r * 4.2 * pop, col, 0.9 * Math.min(1, on));
-    ctx.fillStyle = on > 0 ? mix(paper, '#fff4c0', 0.45 * Math.min(1, on)) : unlit;
+    const litCol = mix(paper, '#fff4c0', 0.45 * Math.min(1, on));
+    ctx.fillStyle = lit >= 1 ? litCol : lit > 0 ? mix(unlit, litCol, lit) : unlit;
     ctx.beginPath();
     ctx.ellipse(lx, ly, r * 0.86 * pop, r * pop, 0, 0, TAU);
     ctx.fill();
@@ -774,6 +786,23 @@ function lanterns(ctx: Ctx, t: number): void {
     ctx.fillStyle = '#2a1a14';
     ctx.fillRect(lx - r * 0.4, ly - r * pop - 2, r * 0.8, 3);
     ctx.fillRect(lx - r * 0.35, ly + r * pop - 1, r * 0.7, 2.5);
+    // the wisp of smoke off it once it's out, curling up off its cap and thinning (round the loop point: the last
+    // lanterns' wisps run on into the next round)
+    const sa = (((t - outAt(i) - OUT_FADE * 0.4) % LOOP) + LOOP) % LOOP;
+    if (sa < 0.7) {
+      const f = sa / 0.7;
+      const a = sat(f / 0.15) * (1 - f) ** 1.3 * 0.7;
+      const top = ly - r - 3 - 22 * f;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = rgba('#b8a8b0', a);
+      ctx.lineWidth = 1.6 + f * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly - r - 2);
+      ctx.bezierCurveTo(lx + 4 * Math.sin(f * 5 + i), ly - r - 8, lx - 5 * Math.sin(f * 4 + i), top + 8, lx + 3 * Math.sin(f * 6 + i), top);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
