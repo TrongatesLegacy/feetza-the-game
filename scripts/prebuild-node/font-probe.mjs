@@ -14,21 +14,21 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { FAMILIES, GENERICS } from './fonts.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : d);
 const OUT = resolve(arg('out', '.'));
 mkdirSync(join(OUT, 'chrome-text'), { recursive: true });
 
-/** The families the art names (src/, `ctx.font = …`), generics apart. */
-export const FAMILIES = ['Georgia', 'Impact', 'Arial Black', 'Arial', 'Arial Narrow', 'Arial Rounded MT Bold', 'Times New Roman', 'Courier New', 'Comic Sans MS', 'Chalkboard SE', 'Rockwell', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'];
-export const GENERICS = ['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui'];
 /** The art's font strings (their family lists, as `ctx.font = …` has them in src/), bold and regular. */
-const LISTS = ['Fredoka, sans-serif', 'sans-serif', '"Arial Black", Impact, sans-serif', 'Georgia, serif', '"Lilita One", sans-serif', 'system-ui, sans-serif', 'Georgia, "Times New Roman", serif', 'monospace', '"Rockwell", "Georgia", serif', '"Courier New", monospace', 'serif', 'Impact, "Arial Black", sans-serif', 'Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif', 'Arial, sans-serif', '"Lilita One", "Impact", sans-serif', '"Comic Sans MS", "Chalkboard SE", cursive', '"Arial Narrow", Arial, sans-serif', '"Arial Black", Arial, sans-serif'];
+const LISTS = ['Fredoka, sans-serif', 'sans-serif', '"Arial Black", Impact, sans-serif', 'Georgia, serif', '"Lilita One", sans-serif', 'system-ui, sans-serif', 'Georgia, "Times New Roman", serif', 'monospace', '"Rockwell", "Georgia", serif', '"Courier New", monospace', 'serif', 'Impact, "Arial Black", sans-serif', 'Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif', 'Arial, sans-serif', '"Lilita One", "Impact", sans-serif', '"Comic Sans MS", "Chalkboard SE", cursive', '"Arial Narrow", Arial, sans-serif', '"Arial Black", Arial, sans-serif', '"Arial Rounded MT Bold", "Trebuchet MS", "Verdana", sans-serif', '"Impact", "Haettenschweiler", "Arial Black", sans-serif', '"Chalkduster", "Chalkboard SE", "Comic Sans MS", "Segoe Print", cursive', '"Rockwell", "Cooper Black", "Georgia", serif', '"Brush Script MT", "Lucida Handwriting", cursive', '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'];
 // (lists starting with Fredoka or Lilita One left out: both are the @fontsource files in Chrome and Node, and the
 // probe page doesn't load them)
 const STRINGS = LISTS.filter((l) => !/^"?(Fredoka|Lilita)/.test(l)).flatMap((l) => [`bold 26px ${l}`, `26px ${l}`, `900 26px ${l}`]);
 const TEXT = 'DEED OF SALE 10 Pizza Wag';
+// (the emoji list, the sprite badges': a ZWJ sequence, single emoji and a VS16 heart)
+const textOf = (s) => (s.includes('Emoji') ? 'A \u2764\ufe0f\u200d\u{1fa79} \u{1f525} \u{1f47b} \u2764\ufe0f \u{1f468}\u200d\u{1f469}\u200d\u{1f467} z' : TEXT);
 const EMOJI = ['❤️‍\u{1FA79}', '\u{1F525}', '\u{1F47B}'];
 const W = 460;
 const H = 44;
@@ -95,7 +95,7 @@ if (argv.includes('--chrome')) {
     writeFileSync(join(OUT, 'fontmap.json'), JSON.stringify(map, null, 1));
     writeFileSync(join(OUT, 'chrome-faces.json'), JSON.stringify({ map, detail, faces }, null, 1));
     // each font string drawn on a canvas (the CPU canvas: CI mode), as PNGs
-    const pngs = await tab.eval(`const out = {}; for (const s of ${JSON.stringify(STRINGS)}) { const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; const ctx = c.getContext('2d'); (${draw.toString()})(ctx, s, ${JSON.stringify(TEXT)}, ${W}, ${H}); out[s] = c.toDataURL('image/png'); } return out;`);
+    const pngs = await tab.eval(`const out = {}; for (const s of ${JSON.stringify(STRINGS)}) { const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; const ctx = c.getContext('2d'); (${draw.toString()})(ctx, s, (${textOf.toString()})(s), ${W}, ${H}); out[s] = c.toDataURL('image/png'); } return out;`);
     for (const [s, url] of Object.entries(pngs)) writeFileSync(join(OUT, 'chrome-text', `${slug(s)}.png`), Buffer.from(url.split(',')[1], 'base64'));
     console.log(JSON.stringify(map, null, 1));
   } finally {
@@ -110,7 +110,7 @@ if (argv.includes('--chrome')) {
   const faces = existsSync(join(OUT, 'chrome-faces.json')) ? JSON.parse(readFileSync(join(OUT, 'chrome-faces.json'), 'utf8')).faces : {};
   for (const s of STRINGS) {
     const c = createCanvas(W, H);
-    draw(c.getContext('2d'), s, TEXT, W, H);
+    draw(c.getContext('2d'), s, textOf(s), W, H);
     const png = c.toBuffer('image/png');
     writeFileSync(join(OUT, 'node-text', `${slug(s)}.png`), png);
     const f = join(OUT, 'chrome-text', `${slug(s)}.png`);
