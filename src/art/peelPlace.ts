@@ -21,7 +21,7 @@ import { PLACE_HEADS, headOver } from './peelPlaceHeads';
 import { PLACE_DEFS, type LoopDef, type PlaceDef, type PlaceEmit, type PlaceState } from './peelPlaceDefs';
 import { hasPlaceFile, loadPlace, placeIn } from '../game/sceneLoad';
 import { kitSpec, paintCropSteps } from './scene/layers';
-import { makeCanvas, rgba, shade, type Ctx } from './util';
+import { hashStr, makeCanvas, rgba, rng, shade, type Ctx } from './util';
 import { INK } from './feetCommon';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -155,7 +155,7 @@ function* baseSteps(loc: LocationId, shape: PeelShape): Generator<void, Painted 
     frames.push([loopFrame(lp, k, 0)]);
     yield;
   }
-  const live = new PlaceLive({ loc, def, shape, RR: BASE_RR, box, crop, k, base, front: fr, frames });
+  const live = new PlaceLive({ loc, def, shape, RR: BASE_RR, box, crop, k, base, front: fr, frames }, rng(hashStr(`place:still:${loc}`)));
   live.rest(def.stillT ?? 0);
   const still = live.compose();
   const out = { base, front: fr, still };
@@ -310,9 +310,9 @@ const reduced = () => !!save.settings.reducedMotion;
 
 /** One place a place peel's window shows (a locker canvas, the cursor peel). */
 export class PlaceLive implements PlaceState {
-  t = crand() * 20;
+  t: number;
   sm = 9;
-  readonly r = crand;
+  readonly r: () => number;
   readonly win: HTMLCanvasElement;
   private wctx: Ctx;
   private ph: number[];
@@ -321,9 +321,16 @@ export class PlaceLive implements PlaceState {
   /** The still: every loop on its first frame, nothing moving. */
   still = false;
 
-  constructor(readonly mini: PlaceMini) {
+  /** `rand`: where its random draws come from (the cosmetic generator; the still passes a stream seeded by its place,
+   *  so a place's still paints the same every time, as the prebuild packs it). */
+  constructor(
+    readonly mini: PlaceMini,
+    rand: () => number = crand,
+  ) {
+    this.r = rand;
+    this.t = rand() * 20;
     [this.win, this.wctx] = makeCanvas(mini.base.width, mini.base.height);
-    this.ph = (mini.def.loops ?? []).map((lp) => crand() * lp.n);
+    this.ph = (mini.def.loops ?? []).map((lp) => rand() * lp.n);
   }
 
   /** At rest at time t (the still): every loop on its first frame. */
