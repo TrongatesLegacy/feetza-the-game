@@ -89,12 +89,19 @@ export function installShim() {
     // match: each family the painters name is registered here as the file fontconfig matches for it, so napi draws
     // with the font Chrome would (checked on the ubuntu runner: node-prebuild-trial.yml).
     if (process.platform === 'linux') {
-      const fams = ['Georgia', 'Impact', 'Arial Black', 'Arial', 'Times New Roman', 'Courier New', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif', 'monospace', 'cursive'];
+      // PREBUILD_NODE_FONTMAP=file.json (font-probe.mjs --chrome): the family Chrome itself draws each with (null: Chrome
+      // passes over it to the next in the list, so it isn't registered). Without it, fontconfig's match for each
+      const map = process.env.PREBUILD_NODE_FONTMAP ? JSON.parse(readFileSync(process.env.PREBUILD_NODE_FONTMAP, 'utf8')) : null;
+      const fams = map ? Object.keys(map).filter((k) => k !== '(none)') : ['Georgia', 'Impact', 'Arial Black', 'Arial', 'Times New Roman', 'Courier New', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif', 'monospace', 'cursive'];
       for (const fam of fams) {
+        if (map && !map[fam]) {
+          (shimStats.fonts ??= {})[fam] = 'not registered (Chrome passes over it)';
+          continue;
+        }
         // every style of the family fontconfig matches (its bold, italic…: the art's text is mostly bold, and with the
         // regular file alone napi drew a bold Georgia or sans-serif as a different face from Chrome's, up to 255 levels
         // off on the first runner trial), normal width only (not DejaVu's Condensed)
-        const m = spawnSync('fc-match', ['-f', '%{family[0]}', fam], { encoding: 'utf8' });
+        const m = spawnSync('fc-match', ['-f', '%{family[0]}', map ? map[fam] : fam], { encoding: 'utf8' });
         const family = m.status === 0 && m.stdout ? m.stdout.trim() : null;
         const l = family ? spawnSync('fc-list', ['-f', '%{file}\n', `${family.replace(/([-:,\\])/g, '\\$1')}:width=100`], { encoding: 'utf8' }) : null;
         const files = [...new Set((l?.stdout ?? '').split('\n').filter(Boolean))].sort();

@@ -55,8 +55,20 @@ jobs:
       # prebuild's coverage on (counting while the page loads, binary while it paints); one page at a time
       - name: Paint in Chrome
         run: node scripts/prebuild-node/chrome-ref.mjs --out ref/chrome --list --coverage prebuild --units "$UNITS" --cards "$CARDS" 2>&1 | tee results/chrome.log
+      # which face Chrome draws each family the art names with (font-probe.mjs: fontmap.json, the Node painter's map
+      # below), and the art's font strings drawn both ways: with fontconfig's match for each family (run 2's shim) and
+      # with Chrome's map
+      - name: Fonts, Chrome against Node
+        run: |
+          mkdir -p results/fonts
+          node scripts/prebuild-node/font-probe.mjs --chrome --out results/fonts 2>&1 | tee results/fonts/chrome.log
+          mkdir -p results/fonts-fc && cp -r results/fonts/chrome-text results/fonts/chrome-faces.json results/fonts-fc/
+          node scripts/prebuild-node/font-probe.mjs --node --out results/fonts-fc > /dev/null
+          PREBUILD_NODE_FONTMAP=results/fonts/fontmap.json node scripts/prebuild-node/font-probe.mjs --node --out results/fonts
       # the Node painter on the same units (units.json: the members Chrome painted), coverage on (binary)
       - name: Paint in Node 22
+        env:
+          PREBUILD_NODE_FONTMAP: results/fonts/fontmap.json
         run: node scripts/prebuild-node/run.mjs --units ref/chrome/units.json --out ref/node22 2>&1 | tee results/node22.log
       - name: Compare (Node 22)
         run: node scripts/prebuild-node/compare.mjs --chrome ref/chrome --node ref/node22 --out results --tag node22 2>&1 | tee results/compare-node22.log
@@ -66,6 +78,8 @@ jobs:
           node-version: 26
       - name: Paint in Node 26
         continue-on-error: true
+        env:
+          PREBUILD_NODE_FONTMAP: results/fonts/fontmap.json
         run: |
           node --version
           node scripts/prebuild-node/run.mjs --units ref/chrome/units.json --out ref/node26 2>&1 | tee results/node26.log
