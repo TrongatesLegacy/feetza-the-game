@@ -45,9 +45,11 @@
 //
 // Rules for new art and new registries:
 // - Packed: fixed art only, as near-lossless WebP (--nl; the opaque backdrop layers lossy, --q), each image without
-//   its transparent margins (src/game/packs.ts: crop puts them back). Art painted with randomness (crand,
-//   Math.random) is found and left out (painted at run time), and so is a key two backdrops paint: give each its own
-//   name (or move a true duplicate to 'shared').
+//   its transparent margins (src/game/packs.ts: crop puts them back). Art painted with unseeded randomness (crand,
+//   Math.random, the core's rng streams; not a stream seeded by a fixed value), of any kind, is found and left out
+//   (painted at run time) and named (art meant to vary stays so; a still that draws it is seeded at its source from
+//   something stable), and so is a key two backdrops paint: give each its own name (or move a true duplicate to
+//   'shared').
 // - A unit depends on the files whose code ran while it was painted, the files that registered what it looked up, the
 //   data files it read (traceData) and what those import. A content module that changes shared state at load time
 //   other than through a traced registry is invisible to it: give any new registry `traced(…)` / `tracedMap(…)`
@@ -225,8 +227,8 @@ function install(build) {
   const { manifest, shared } = manifestOf(build);
   writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(join(stage, 'build.json'), JSON.stringify(build));
-  const random = Object.values(build.units).reduce((n, u) => n + u.random.length, 0);
-  if (random) logLine(`left out (painted with randomness): ${random}`);
+  const random = Object.values(build.units).flatMap((u) => u.random);
+  if (random.length) logLine(`left out (painted with randomness: meant to vary, or a still to seed from something stable): ${random.length}: ${random.join(', ')}`);
   if (shared.length) logLine(`left out (one key painted by several backdrops): ${shared.join(', ')}`);
   if (!whole(stage)) throw new Error('the new packs are incomplete');
   // the new packs replace the old ones in one go: old aside, new in, old gone
@@ -701,7 +703,7 @@ try {
       done.set(u.id, { u, r, deps, atlases, pageMs: Date.now() - tu });
       paintMs += r.ms;
       painted++;
-      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)`);
+      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)${r.random.length ? `; left out, painted with randomness: ${r.random.join(', ')}` : ''}`);
     }
     tab.ws?.close();
   }

@@ -409,7 +409,7 @@ export function dropBackdropsExcept(keep: string[]): void {
 
 type Recorder = (key: string, canvas: HTMLCanvasElement, random: boolean) => void;
 let recorder: Recorder | null = null;
-/** Math.random calls while recording (the prebuild counts them); the cosmetic generator counts its own. */
+/** Math.random and the core streams' calls while recording (the prebuild counts them); crand counts its own. */
 let randomCalls = 0;
 const randomNow = () => randomCalls + crandCount.n;
 /** The randomness used so far while recording (a painter that isn't packedCanvas compares it before and after). */
