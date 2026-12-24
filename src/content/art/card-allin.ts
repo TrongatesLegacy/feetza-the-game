@@ -738,6 +738,8 @@ export const ALL_IN_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 272, y: 192, r: 112 },
   budget: 4.75 * 1048576,
+  // (a material it paints with lays the stone map: listed, so it's loaded whatever was painted before it)
+  textures: ['stone'],
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: WY + 4 }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'far', depth: 0.75, box: { x: 330, y: 60 + DY, w: W - 330, h: WY - 56 - DY }, draw: (ctx, r) => farCliff(ctx, r) },

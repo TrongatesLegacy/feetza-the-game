@@ -1171,6 +1171,8 @@ export const ENDLESS_FEAST_CARD: CardSceneSpec = {
   focus: { x: 250, y: 190, r: 110 },
   // (5.25: its live code's jaws, neck crust, feet and ripples, 1.6 MB, counted since run 10)
   budget: 5.25 * 1048576,
+  // (a material it paints with lays the stone map: listed, so it's loaded whatever was painted before it)
+  textures: ['stone'],
   layers: [
     { id: 'cave', depth: 1, box: { x: 0, y: 0, w: W, h: SHORE + 12 }, draw: (ctx, r) => cave(ctx, r) },
     { id: 'light', depth: 0.8, box: { x: 0, y: 0, w: W, h: WL }, draw: (ctx, r) => light(ctx, r) },

@@ -1048,6 +1048,8 @@ export const BOOMTOWN_CARD: CardSceneSpec = {
   motion: 'moving',
   focus: { x: 290, y: 160, r: 120 },
   budget: 2.25 * 1048576,
+  // (a material it paints with lays the stone map: listed, so it's loaded whatever was painted before it)
+  textures: ['stone'],
   layers: [
     { id: 'world', draw: (ctx, r) => world(ctx, r) },
     { id: 'moment', stillOnly: true, motion: 'sprite', draw: (ctx) => scene(ctx, partsAt(), STILL_T) },

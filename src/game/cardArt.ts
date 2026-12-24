@@ -17,7 +17,7 @@ import { UPGRADES } from '../content/toppingData';
 import { type CardPiece, type CardSceneSpec, bakeCardPiece, cardBandProblem, cardDropped, frameOf, paintCardShade, planCard } from '../art/scene/card';
 import { asCard, cardCacheBytes, releaseIdle } from '../art/scene/cardCache';
 import { PAUSE_ALLOWED } from '../art/scene/pauses';
-import { holdTextures, loadTextures } from '../art/scene/texture';
+import { holdTextures, loadTextures, onlyTextures } from '../art/scene/texture';
 import { makeCanvas } from '../art/util';
 import { cachedArt, readArt, writeArt } from './artCache';
 import { traced } from './packTrace';
@@ -355,10 +355,24 @@ export function warmCardArt(ids: readonly string[]): void {
 export async function prebuildCard(id: string): Promise<void> {
   const spec = scenes[id]?.spec;
   if (!spec) return;
-  await loadTextures(spec.textures);
-  const g = paintSteps(spec);
-  let r = asCard(id, () => g.next());
-  while (!r.done) r = asCard(id, () => g.next());
+  // (its textures held while they load and it paints: the maps' idle drop firing halfway would leave the rest of the
+  // card without them. And only its own: one it doesn't list draws nothing, rather than whatever the cards before it
+  // in its bucket left loaded. So a card's packed art never depends on how long the cards before it took)
+  const release = holdTextures();
+  let r: ReturnType<ReturnType<typeof paintSteps>['next']>;
+  try {
+    await loadTextures(spec.textures);
+    const g = paintSteps(spec);
+    const end = onlyTextures(spec.textures, `card ${id}`);
+    try {
+      r = asCard(id, () => g.next());
+      while (!r.done) r = asCard(id, () => g.next());
+    } finally {
+      end();
+    }
+  } finally {
+    release();
+  }
   letCachesGo(id);
   writeArt(keyOf(id), r.value.canvases, r.value.st);
 }
