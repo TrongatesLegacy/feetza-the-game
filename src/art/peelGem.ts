@@ -37,7 +37,7 @@ import { INK } from './feetCommon';
 import { ellipse, hashStr, makeCanvas, mix, rgba, rng, shade, type Ctx } from './util';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
-import { noise1 } from '../game/liveKit';
+import { noise1 } from '../game/fxKit';
 
 const { x: HX, y: HY, r: R } = PEEL_HEAD;
 type Pt = [number, number];

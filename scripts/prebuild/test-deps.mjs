@@ -60,11 +60,15 @@ const styled = units.filter(([id, u]) => id.startsWith('feet:') && Object.keys(u
   ok(styled.length > 0 && styled.every((u) => st.includes(u)), `src/art/style/kit.ts: all ${styled.length} styled feet units stale (${kinds(st)})`);
 }
 
-// a foot style file: the feet registered there, their live textures, and thumbnails; no backdrop, pizza or sprite
+// a foot style file: the feet registered there, their live textures, thumbnails, and the topping cards that draw one
+// of its feet (cards draw the game's own styled roster feet, so a card unit that looked up a style registered there
+// depends on it); no backdrop, pizza or sprite, and no card that didn't look one of its feet up
 for (const file of ['src/content/style/roster-2.ts', 'src/content/style/acts-d-4.ts', 'src/content/style/bosses.ts']) {
-  const owners = units.filter(([id, u]) => id.startsWith('feet:') && Object.entries(u.regs).some(([k, v]) => k.startsWith('styles/') && v.includes(file))).map(([id]) => id);
+  const regsFile = (u) => Object.entries(u.regs).some(([k, v]) => k.startsWith('styles/') && v.includes(file));
+  const owners = units.filter(([id, u]) => id.startsWith('feet:') && regsFile(u)).map(([id]) => id);
+  const cards = units.filter(([id, u]) => id.startsWith('cards:') && regsFile(u)).map(([id]) => id);
   const st = staleAfter(file);
-  ok(owners.length > 0 && owners.every((u) => st.includes(u)) && st.every((u) => u.startsWith('feet:') || u.startsWith('live:') || u.startsWith('thumbs:')), `${file}: ${st.filter((u) => u.startsWith('feet:') || u.startsWith('live:')).join(' ')} + ${st.filter((u) => u.startsWith('thumbs:')).length} thumbnail chunks`);
+  ok(owners.length > 0 && [...owners, ...cards].every((u) => st.includes(u)) && st.every((u) => u.startsWith('feet:') || u.startsWith('live:') || u.startsWith('thumbs:') || cards.includes(u)), `${file}: ${st.filter((u) => u.startsWith('feet:') || u.startsWith('live:')).join(' ')} + ${st.filter((u) => u.startsWith('thumbs:')).length} thumbnail chunks + ${st.filter((u) => u.startsWith('cards:')).join(' ') || 'no'} card buckets drawing its feet`);
 }
 
 // a pizza topping file: pizzas (and what shows pizzas), no backdrop or foot

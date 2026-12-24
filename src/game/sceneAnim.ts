@@ -12,7 +12,7 @@
 import Phaser from 'phaser';
 import { makeCanvas } from '../art/util';
 import { crand } from '../systems/cosmeticRandom';
-import { FX_R, type FxFrame, Spring, fxAtlas } from './liveKit';
+import { FX_R, type FxFrame, Spring, fxAtlas } from './fxKit';
 import { type KitLive, calm } from './sceneLive';
 import { packedCanvas } from './packs';
 

@@ -11,7 +11,12 @@
 
 import type { ArenaId, LocationId } from '../art/backdrops';
 import { MINI_WAVE, STAGES, WAVES_PER_STAGE } from '../data/stages';
-import { endlessPlus } from './Run';
+
+/** Endless+ (unlocked by beating wave 100): past the journey's end every stage's place, mini-boss and
+ * boss are dealt from shuffled decks, a new deal each loop. The scene sets it for the run (seed: the deal). Kept here,
+ * not in Run.ts (which re-exports it): the Locker's peel goals read NEMESES at load, and an import of Run.ts from here
+ * made every peel thumbnail depend on it (scripts/prebuild/test-deps.mjs). */
+export const endlessPlus = { on: false, seed: 1 };
 
 export interface Nemesis {
   /** Ability peels that bring it: the hero and its variants. */
