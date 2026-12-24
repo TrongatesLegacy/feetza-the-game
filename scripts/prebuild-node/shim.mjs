@@ -87,15 +87,20 @@ export function installShim() {
     for (const f of fredoka) napi.GlobalFonts.registerFromPath(f, 'Fredoka');
     // On Linux, Chrome takes a family it hasn't (Georgia, Impact, Arial Black… on a CI runner) from fontconfig's
     // match: each family the painters name is registered here as the file fontconfig matches for it, so napi draws
-    // with the font Chrome would. (Untested: no Linux or Docker on the machine this was written on.)
+    // with the font Chrome would (checked on the ubuntu runner: node-prebuild-trial.yml).
     if (process.platform === 'linux') {
       const fams = ['Georgia', 'Impact', 'Arial Black', 'Arial', 'Times New Roman', 'Courier New', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif', 'monospace', 'cursive'];
       for (const fam of fams) {
-        const r = spawnSync('fc-match', ['-f', '%{file}', fam], { encoding: 'utf8' });
+        // every style of the family fontconfig matches (its bold, italic…: the art's text is mostly bold, and with the
+        // regular file alone napi drew a bold Georgia or sans-serif as a different face from Chrome's, up to 255 levels
+        // off on the first runner trial), normal width only (not DejaVu's Condensed)
+        const m = spawnSync('fc-match', ['-f', '%{family[0]}', fam], { encoding: 'utf8' });
+        const family = m.status === 0 && m.stdout ? m.stdout.trim() : null;
+        const l = family ? spawnSync('fc-list', ['-f', '%{file}\n', `${family.replace(/([-:,\\])/g, '\\$1')}:width=100`], { encoding: 'utf8' }) : null;
+        const files = [...new Set((l?.stdout ?? '').split('\n').filter(Boolean))].sort();
+        const ok = files.filter((f) => napi.GlobalFonts.registerFromPath(f, fam));
         // (each match kept for the run's log: shimStats.fonts)
-        const file = r.status === 0 && r.stdout ? r.stdout.trim() : null;
-        const ok = !!file && !!napi.GlobalFonts.registerFromPath(file, fam);
-        (shimStats.fonts ??= {})[fam] = file ? `${file}${ok ? '' : ' (not registered)'}` : `no match (${r.error?.message ?? r.stderr})`;
+        (shimStats.fonts ??= {})[fam] = family ? `${family}: ${ok.join(', ')}${ok.length < files.length ? ` (not registered: ${files.filter((f) => !ok.includes(f)).join(', ')})` : ''}` : `no match (${m.error?.message ?? m.stderr})`;
       }
     }
   } else {
