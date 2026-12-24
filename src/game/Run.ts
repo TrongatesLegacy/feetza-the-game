@@ -15,7 +15,7 @@ import { CONSUMABLE_COOLDOWN, Needs, NeedsMeter, RARITY_DEFS, Rarity, UpgradeKin
 import { LATE_MENU_FROM, primeLevels } from '../data/prices';
 import { UPGRADES, UPGRADE_BY_ID, declaring } from '../content/toppingData';
 import { freshKitState, type KitState } from './kitState';
-import { applyNemesis, homeOf } from './nemesis';
+import { applyNemesis, endlessPlus, homeOf } from './nemesis';
 import { save, unlockPizza } from '../systems/save';
 import { applyAll, Effect, Op, Phase, Stat, Unit, type DealRuleId, type EffectData, type PriceId, type TrickId } from '../effects';
 import { Ledger, type ValueCtx } from '../effects/ledger';
@@ -148,9 +148,8 @@ export function miniFor(n: number): string {
 
 // ——— Act 10 · Finale: Endless+ ———
 
-/** Endless+ (unlocked by beating wave 100): past the journey's end every stage's place, mini-boss and
- * boss are dealt from shuffled decks, a new deal each loop. The scene sets it for the run (seed: the deal). */
-export const endlessPlus = { on: false, seed: 1 };
+// endlessPlus (src/game/nemesis.ts): whether Endless+ is on, and its deal's seed
+export { endlessPlus };
 
 
 /** The finale's own bosses stay in the finale (the buyout and the ending belong to waves 95 and 100). */

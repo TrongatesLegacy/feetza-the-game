@@ -13,7 +13,7 @@
 // the step, the sun's shafts: painted once. Live: the belt's cleats and rollers, the sign's bulbs, the lamps, the
 // boxes, their lids, springs and figures, Arthur, the motes.
 //
-// The seagull is the card's own (gullUp, the wave event's look): one outline, its body, neck and head a tube round one
+// The seagull is the wave event's own (seagull() in eventArt.ts): one outline, its body, neck and head a tube round one
 // spine, the bill growing out of its face in profile (Tron's drawing rule, 2026-12-22).
 
 import { type CardSceneSpec, cardGrade, cardVignette } from '../../art/scene/card';
@@ -22,7 +22,7 @@ import { type R, glowFast, groundShadow } from '../../art/scene/kit';
 import { type FootLight, type LitFoot, drawLegColumn, drawLitFoot, legColumn, legTop, litFootSteps } from '../../art/scene/litFoot';
 import { fbm, pose, vnoise } from '../../art/style/kit';
 import { type Ctx, makeCanvas, rgba, shade } from '../../art/util';
-import { balloon, moth, pizzaBox } from '../../art/eventArt';
+import { balloon, moth, pizzaBox, seagull } from '../../art/eventArt';
 import { registerCardScene } from '../../game/cardArt';
 
 const C = cardCache('eventhorizon');
@@ -910,150 +910,9 @@ function heroUp(): HTMLCanvasElement {
   return c;
 }
 
-/** The seagull with its crust (the wave event's, at the event sprite's size and placing), one outline (Tron's drawing
- *  rule, 2026-12-22): its body, neck and head a tube round one spine (the tail, the body, the neck rising in an S into
- *  the back of the head, the face), painted as the union of discs along it: their ink a size larger first, then their
- *  fill, so the ink runs only round the outside and nothing crosses a join. The bill grows out of the face (its ink
- *  under the head's fill, so only its outer edges are inked): closed, in profile, the near side only (one gape line,
- *  the gull's red spot), the crust held in its tip. The wings rise behind, their roots under the body. */
-function gullUp(): HTMLCanvasElement {
-  const [c, x] = makeCanvas(220, 130);
-  const INK_G = '#2a1810';
-  const ink = (lw: number) => {
-    x.lineWidth = lw;
-    x.strokeStyle = INK_G;
-    x.lineJoin = 'round';
-    x.stroke();
-  };
-  // the wings, raised behind
-  x.beginPath();
-  x.moveTo(106, 70);
-  x.bezierCurveTo(80, 20, 40, 18, 6, 34);
-  x.bezierCurveTo(40, 40, 66, 56, 92, 80);
-  x.closePath();
-  x.moveTo(114, 66);
-  x.bezierCurveTo(140, 18, 178, 16, 212, 30);
-  x.bezierCurveTo(178, 38, 150, 54, 124, 78);
-  x.closePath();
-  const wg = x.createLinearGradient(0, 18, 0, 80);
-  wg.addColorStop(0, '#ffffff');
-  wg.addColorStop(1, '#c8d2dc');
-  x.fillStyle = wg;
-  x.fill();
-  ink(4);
-  x.beginPath();
-  x.moveTo(6, 34);
-  x.bezierCurveTo(24, 30, 34, 30, 44, 34);
-  x.moveTo(212, 30);
-  x.bezierCurveTo(194, 27, 184, 27, 174, 31);
-  x.lineWidth = 7;
-  x.strokeStyle = '#3a3e44';
-  x.stroke();
-  // the spine: tail, body, the neck rising in an S into the back of the head, the face (x, y, radius)
-  const keys: [number, number, number][] = [
-    [80, 87, 4],
-    [91, 85, 10],
-    [107, 81, 20],
-    [123, 77, 19],
-    [133, 71, 13.5],
-    [137, 64, 11],
-    [143, 58.5, 14.5],
-    [150, 60, 11.5],
-    [155, 63, 7],
-  ];
-  const pts: [number, number, number][] = [];
-  const cr = (a: number, b: number, c2: number, d: number, t: number) =>
-    0.5 * (2 * b + (c2 - a) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (3 * b - a - 3 * c2 + d) * t * t * t);
-  for (let i = 0; i < keys.length - 1; i++) {
-    const [a, b, c2, d] = [keys[Math.max(0, i - 1)], keys[i], keys[i + 1], keys[Math.min(keys.length - 1, i + 2)]];
-    for (let j = 0; j < 12; j++) {
-      const t = j / 12;
-      pts.push([cr(a[0], b[0], c2[0], d[0], t), cr(a[1], b[1], c2[1], d[1], t), cr(a[2], b[2], c2[2], d[2], t)]);
-    }
-  }
-  pts.push(keys[keys.length - 1]);
-  const discs = (grow: number) => {
-    x.beginPath();
-    for (const [px, py, r] of pts) {
-      x.moveTo(px + r + grow, py);
-      x.arc(px, py, r + grow, 0, TAU);
-    }
-  };
-  // the bill: closed, in profile (its near side only), a little hooked at the tip
-  const bill = new Path2D();
-  bill.moveTo(150, 57.5);
-  bill.quadraticCurveTo(163, 59, 169.5, 65);
-  bill.quadraticCurveTo(171.5, 69, 168.5, 71.2);
-  bill.quadraticCurveTo(167.5, 69.2, 166, 70.6);
-  bill.quadraticCurveTo(159, 71.6, 151, 70);
-  bill.closePath();
-  // ink first (the body's a size larger, the bill's edge), then the fills over it
-  x.fillStyle = INK_G;
-  discs(2);
-  x.fill();
-  x.lineWidth = 4;
-  x.strokeStyle = INK_G;
-  x.lineJoin = 'round';
-  x.stroke(bill);
-  const bg = x.createLinearGradient(150, 58, 150, 71);
-  bg.addColorStop(0, '#ffd060');
-  bg.addColorStop(1, '#f09a1e');
-  x.fillStyle = bg;
-  x.fill(bill);
-  const fg = x.createLinearGradient(0, 46, 0, 106);
-  fg.addColorStop(0, '#ffffff');
-  fg.addColorStop(0.65, '#f2f4f6');
-  fg.addColorStop(1, '#c4ccd6');
-  x.fillStyle = fg;
-  discs(0);
-  x.fill();
-  // a soft grey under the breast and down the back (one form, shaded)
-  x.save();
-  discs(0);
-  x.clip();
-  const sh = x.createRadialGradient(118, 70, 8, 112, 84, 34);
-  sh.addColorStop(0, 'rgba(160,172,186,0)');
-  sh.addColorStop(1, 'rgba(160,172,186,0.2)');
-  x.fillStyle = sh;
-  x.fillRect(70, 40, 100, 70);
-  x.restore();
-  // the gape (the bill's one line, near side only) and the red spot on the lower mandible
-  x.beginPath();
-  x.moveTo(153, 65.2);
-  x.quadraticCurveTo(160, 66, 167.5, 68);
-  ink(1.6);
-  x.beginPath();
-  x.ellipse(163.5, 68.6, 1.8, 1.3, 0.2, 0, TAU);
-  x.fillStyle = '#d8301e';
-  x.fill();
-  // the eye
-  x.beginPath();
-  x.arc(147, 56, 3, 0, TAU);
-  x.fillStyle = INK_G;
-  x.fill();
-  x.beginPath();
-  x.arc(146, 55, 1, 0, TAU);
-  x.fillStyle = '#ffffff';
-  x.fill();
-  // the golden crust held in the bill's tip
-  x.beginPath();
-  x.moveTo(164, 70);
-  x.lineTo(188, 62);
-  x.lineTo(180, 88);
-  x.closePath();
-  x.fillStyle = '#ffd23f';
-  x.fill();
-  ink(3);
-  x.beginPath();
-  x.ellipse(176, 70, 3, 6, 0, 0, TAU);
-  x.fillStyle = 'rgba(255,255,255,0.8)';
-  x.fill();
-  return c;
-}
-
 function figures(): Fig[] {
   return [
-    { img: litSprite(gullUp()), w: 1.25, ax: 0.51, ay: 0.72 },
+    { img: litSprite(seagull()), w: 1.25, ax: 0.51, ay: 0.72 },
     { img: litSprite(pizzaBox(0.3, true)), w: 1.05, ax: 0.5, ay: 0.95 },
     { img: litSprite(heroUp()), w: 0.78, ax: 0.5, ay: 0.77 },
     { img: litSprite(balloon()), w: 0.62, ax: 0.5, ay: 0.66 },

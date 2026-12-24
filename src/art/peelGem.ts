@@ -27,7 +27,8 @@
 // Built as the batch-1 materials are (one rig per peel per detail, built in idle time, shared): the head's static
 // layers (the stone or plate at rest, the band, the studs) are painted once, a few layers that move (silk, opal
 // patches, nebulae, the feather's lit barbs) once per rig detail; each frame only what moves is drawn between them
-// (vector facets, a few gradients and draws). Everything cosmetic uses crand().
+// (vector facets, a few gradients and draws). Everything cosmetic uses crand() as it moves; the still (paintGemHead, packed
+// as the Locker's thumbnails) draws from a stream seeded by its look instead, so it paints the same every time.
 
 import { PEEL_HEAD, headPath, type PeelLook, type PeelShape } from './peelArt';
 import { windowBars } from './peelCraftArt';
@@ -36,7 +37,7 @@ import { INK } from './feetCommon';
 import { ellipse, hashStr, makeCanvas, mix, rgba, rng, shade, type Ctx } from './util';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
-import { noise1 } from '../game/liveKit';
+import { noise1 } from '../game/fxKit';
 
 const { x: HX, y: HY, r: R } = PEEL_HEAD;
 type Pt = [number, number];
@@ -1534,7 +1535,7 @@ interface Tw {
 const reduced = () => !!save.settings.reducedMotion;
 
 export class GemLive {
-  t = crand() * 30;
+  t: number;
   /** Seconds since the last smack. */
   sm = 9;
   menu = true;
@@ -1551,10 +1552,10 @@ export class GemLive {
   private hz2 = 1;
   private swing = 0;
   private catchT = -1;
-  private catchNext = 1.5 + crand() * 2.5;
+  private catchNext: number;
   private catchDir = 1;
   private bloomT = -1;
-  private bloomNext = 3 + crand() * 3;
+  private bloomNext: number;
   private tw: Tw[] = [{ x: 0, y: 0, t: 9, s: 0 }, { x: 0, y: 0, t: 9, s: 0 }, { x: 0, y: 0, t: 9, s: 0 }];
   private twNext = 0.3;
   private best = -1;
@@ -1567,12 +1568,20 @@ export class GemLive {
   private ringFlash: Float32Array;
   private ringNext = 0.6;
 
-  constructor(readonly mini: GemMini) {
+  /** `rand`: where its random draws come from (the cosmetic generator; the still passes a stream seeded by its look,
+   *  so a peel's still paints the same every time: its glint's size and Platinum Prop's pulses come from it). */
+  constructor(
+    readonly mini: GemMini,
+    private readonly rand: () => number = crand,
+  ) {
     const d = mini.def;
+    this.t = this.rand() * 30;
+    this.catchNext = 1.5 + this.rand() * 2.5;
+    this.bloomNext = 3 + this.rand() * 3;
     this.studs = mini.look.studs ? studSpots(mini.look.shape) : [];
     this.padFlash = new Float32Array(mini.traces.length);
     this.ringFlash = new Float32Array(mini.ring?.pts.length ?? 0);
-    for (let i = 0; i < Math.min(3, mini.traces.length); i++) this.pulses.push({ tr: Math.floor(crand() * mini.traces.length), d: crand() * 30, wait: i * 0.5 });
+    for (let i = 0; i < Math.min(3, mini.traces.length); i++) this.pulses.push({ tr: Math.floor(this.rand() * mini.traces.length), d: this.rand() * 30, wait: i * 0.5 });
     const [cx, cy] = mini.geo.c;
     if (d.glow) this.glows.push({ x: cx, y: cy, rx: R * 1.15, ry: R * 1.2, color: parseInt(d.glow.slice(1), 16), a: 0 });
     if (d.rainbow)
@@ -1631,13 +1640,13 @@ export class GemLive {
       this.catchT += dt / 1.3;
       if (this.catchT >= 1) {
         this.catchT = -1;
-        this.catchNext = 2.8 + crand() * 3;
+        this.catchNext = 2.8 + this.rand() * 3;
       }
     } else {
       this.catchNext -= dt;
       if (this.catchNext <= 0 && !reduced()) {
         this.catchT = 0;
-        this.catchDir = crand() < 0.5 ? -1 : 1;
+        this.catchDir = this.rand() < 0.5 ? -1 : 1;
       }
     }
     // the ultra-rares: a slow bloom of light runs through them every few seconds
@@ -1646,7 +1655,7 @@ export class GemLive {
         this.bloomT += dt / 1.6;
         if (this.bloomT >= 1) {
           this.bloomT = -1;
-          this.bloomNext = 4 + crand() * 3;
+          this.bloomNext = 4 + this.rand() * 3;
         }
       } else {
         this.bloomNext -= dt;
@@ -1655,12 +1664,12 @@ export class GemLive {
       // a glint drifts off the rim now and then, as light leaving the stone
       this.driftNext -= dt;
       if (this.driftNext <= 0 && this.emit && !reduced()) {
-        this.driftNext = 0.7 + crand() * 0.9;
-        const a = L0 + (crand() - 0.5) * 2.4;
+        this.driftNext = 0.7 + this.rand() * 0.9;
+        const a = L0 + (this.rand() - 0.5) * 2.4;
         const [cx, cy] = this.mini.geo.c;
         const rr = radAt(this.mini.geo.rad, a) + 8;
         const m = this.menu ? 0.6 : 1;
-        this.emit(crand() < 0.6 ? 'glint' : d.mote, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, Math.cos(a) * 26 * m, (Math.sin(a) * 26 - 14) * m, 11, 4, 0.9 + crand() * 0.5, { drag: 0.6, fin: 0.3 });
+        this.emit(this.rand() < 0.6 ? 'glint' : d.mote, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, Math.cos(a) * 26 * m, (Math.sin(a) * 26 - 14) * m, 11, 4, 0.9 + this.rand() * 0.5, { drag: 0.6, fin: 0.3 });
       }
     }
     this.light();
@@ -1668,7 +1677,7 @@ export class GemLive {
     for (const w of this.tw) w.t += dt;
     this.twNext -= dt;
     if (this.twNext <= 0 && this.best >= 0 && this.bestV > 0.45) {
-      this.twNext = (0.28 + crand() * 0.45) / this.calm;
+      this.twNext = (0.28 + this.rand() * 0.45) / this.calm;
       const w = this.tw.find((x) => x.t > 0.5);
       const g = this.best >= 1000 ? this.mini.centre : this.mini.geo;
       const f = g?.facets[this.best % 1000];
@@ -1688,7 +1697,7 @@ export class GemLive {
         w.x = bx + (f.cx - bx) * 0.25;
         w.y = by + (f.cy - by) * 0.25;
         w.t = 0;
-        w.s = 7 + crand() * 6 + (d.stone?.fire ?? 0) * 3;
+        w.s = 7 + this.rand() * 6 + (d.stone?.fire ?? 0) * 3;
       }
     }
     // the studs glint in turn
@@ -1704,17 +1713,17 @@ export class GemLive {
       p.d += dt * 60;
       if (p.d >= tr[p.tr].len) {
         this.padFlash[p.tr] = 1;
-        p.tr = Math.floor(crand() * tr.length);
+        p.tr = Math.floor(this.rand() * tr.length);
         p.d = 0;
-        p.wait = 0.2 + crand() * 0.9;
+        p.wait = 0.2 + this.rand() * 0.9;
       }
     }
     // the Crown Jewel's ring stones twinkle in turn
     for (let i = 0; i < this.ringFlash.length; i++) this.ringFlash[i] = Math.max(0, this.ringFlash[i] - dt * 3);
     this.ringNext -= dt;
     if (this.ringNext <= 0 && this.ringFlash.length) {
-      this.ringNext = 0.25 + crand() * 0.5;
-      this.ringFlash[Math.floor(crand() * this.ringFlash.length)] = 1;
+      this.ringNext = 0.25 + this.rand() * 0.5;
+      this.ringFlash[Math.floor(this.rand() * this.ringFlash.length)] = 1;
     }
     // glows behind: the ruby's red, Prismatic's rainbow
     if (d.glow && this.glows[0]) this.glows[0].a = (0.16 + 0.06 * Math.sin(this.t * 1.3)) * (1 + 1.6 * this.hit(0.7));
@@ -1758,22 +1767,22 @@ export class GemLive {
     const m = this.menu ? 0.55 : 1;
     // a chime of glints off the rim, and motes of the stone's colour
     for (let i = 0; i < Math.round(9 * n); i++) {
-      const a = (i / 9) * TAU + crand() * 0.5;
+      const a = (i / 9) * TAU + this.rand() * 0.5;
       const rr = radAt(g.rad, a) + 6;
-      const sp = (110 + crand() * 130) * m;
-      this.emit('glint', cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, Math.cos(a) * sp, Math.sin(a) * sp - 20, 20 + crand() * 8, 6, 0.38 + crand() * 0.2, { drag: 2.2, fin: 0.02, spin: 0 });
+      const sp = (110 + this.rand() * 130) * m;
+      this.emit('glint', cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, Math.cos(a) * sp, Math.sin(a) * sp - 20, 20 + this.rand() * 8, 6, 0.38 + this.rand() * 0.2, { drag: 2.2, fin: 0.02, spin: 0 });
     }
     for (let i = 0; i < Math.round(12 * n); i++) {
-      const a = crand() * TAU;
-      const rr = radAt(g.rad, a) * (0.5 + crand() * 0.5);
-      const sp = (80 + crand() * 150) * m;
-      this.emit(d.mote, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, Math.cos(a) * sp, Math.sin(a) * sp - 30, 12 + crand() * 6, 4, 0.5 + crand() * 0.35, { drag: 1.6, grav: 60 });
+      const a = this.rand() * TAU;
+      const rr = radAt(g.rad, a) * (0.5 + this.rand() * 0.5);
+      const sp = (80 + this.rand() * 150) * m;
+      this.emit(d.mote, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, Math.cos(a) * sp, Math.sin(a) * sp - 30, 12 + this.rand() * 6, 4, 0.5 + this.rand() * 0.35, { drag: 1.6, grav: 60 });
     }
     if (d.engrave === 'feather')
       for (let i = 0; i < Math.round(5 * n); i++) {
-        const a = -Math.PI / 2 + (crand() - 0.5) * 2.6;
-        const sp = (90 + crand() * 120) * m;
-        this.emit('feather', cx + Math.cos(a) * 40, cy + Math.sin(a) * 40, Math.cos(a) * sp, Math.sin(a) * sp - 40, 18 + crand() * 6, 16, 0.9 + crand() * 0.4, { drag: 2.4, grav: 120, spin: (crand() - 0.5) * 5 });
+        const a = -Math.PI / 2 + (this.rand() - 0.5) * 2.6;
+        const sp = (90 + this.rand() * 120) * m;
+        this.emit('feather', cx + Math.cos(a) * 40, cy + Math.sin(a) * 40, Math.cos(a) * sp, Math.sin(a) * sp - 40, 18 + this.rand() * 6, 16, 0.9 + this.rand() * 0.4, { drag: 2.4, grav: 120, spin: (this.rand() - 0.5) * 5 });
       }
     this.padFlash.fill(1);
     this.ringFlash.fill(1);
@@ -2358,7 +2367,8 @@ export function paintGemHead(ctx: Ctx, look: PeelLook): void {
   if (mini === undefined) stillMinis.set(key, (mini = gemMiniNow(look, RR)));
   gemUnder(ctx, look);
   if (mini) {
-    const live = new GemLive(mini);
+    // (its random draws from a stream of its own look's: the still is the same every time it's painted)
+    const live = new GemLive(mini, rng(hashStr(`gem:still:${look.seed}`)));
     live.rest();
     live.draw(ctx);
     live.pinGlint();

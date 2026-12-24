@@ -10,6 +10,7 @@ import Phaser from 'phaser';
 import { setGame } from '../../src/game/assets';
 import { loadAllScenes } from '../../src/game/sceneLoad';
 import { countRandom } from '../../src/game/packs';
+import { rng } from '../../src/core/rng';
 import { type Unit, paintUnit as paint } from '../../src/game/prebuildUnit';
 import { installCosmeticKeys, installCosmeticShake } from '../../src/systems/cosmeticText';
 import '../../src/content/cards';
@@ -47,6 +48,9 @@ export async function boot(): Promise<number> {
   // (as the page's unit mode, before its game boots: art painted with any randomness is left out of the packs)
   const rnd = Math.random;
   Math.random = () => (countRandom(), rnd());
+  const [play, look] = [rng.play, rng.look];
+  rng.play = () => (countRandom(), play());
+  rng.look = () => (countRandom(), look());
   scene = await headlessScene();
   return Math.round(performance.now() - t0);
 }

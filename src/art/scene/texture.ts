@@ -85,9 +85,28 @@ export function loadTextures(names: readonly TextureName[] | undefined): Promise
   return Promise.all(jobs).then(() => undefined);
 }
 
+/** While the prebuild paints a card (onlyTextures): the textures its spec lists, and the card. */
+let only: { names: ReadonlySet<string>; who: string; told: Set<string> } | null = null;
+
+/** The prebuild's card painter (prebuildCard): until the returned function is called, a texture `names` doesn't list
+ *  draws nothing, with an error naming it. A card painted in a bucket would otherwise use whatever maps the cards
+ *  before it left loaded, so its packed art would depend on the order and timing of the cards painted before it. For
+ *  a synchronous paint only (nothing else paints in between). */
+export function onlyTextures(names: readonly TextureName[] | undefined, who: string): () => void {
+  only = { names: new Set(names ?? []), who, told: new Set() };
+  return () => {
+    only = null;
+  };
+}
+
 /** A texture's map if it's loaded (else null: draw without it). */
 export function texImage(n: TextureName, m: TexMap = 'd'): ImageBitmap | null {
   touch();
+  if (only && !only.names.has(n)) {
+    if (!only.told.has(n)) console.error(`[textures] ${only.who} paints with '${n}' but its spec doesn't list it in textures: drawn without it`);
+    only.told.add(n);
+    return null;
+  }
   return imgs.get(key(n, m)) ?? null;
 }
 

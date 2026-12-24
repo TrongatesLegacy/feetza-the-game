@@ -1021,7 +1021,11 @@ const MISSES: Leap[] = [
   { t0: 4.2, t1: 5.2, from: [404, BASE + 6], to: [446, BASE + 10], h: 150 },
   { t0: 6.3, t1: 7.35, from: [372, BASE + 6], to: [420, BASE + 10], h: 176 },
 ];
-const CATCH = { t0: 4.65, t1: 5.3, from: [270, BASE + 6] as [number, number], to: [FOOT.x - 6, FOOT.y - 16] as [number, number], h: 60 };
+/** Where the caught fish lies, under his toe tips (its middle a little above their lowest edge, so the toes close over
+ *  its back): from the foot's middle, before he lifts it. */
+const GRIP = { dx: -4, dy: -2, s: 1.15 };
+// (it rises into his toes from below and is still rising as it gets there: never over them and back down)
+const CATCH = { t0: 4.65, t1: 5.3, from: [270, BASE + 6] as [number, number], to: [FOOT.x + GRIP.dx, FOOT.y + GRIP.dy] as [number, number], h: 40 };
 const HOLD_END = 6.75;
 const DROP_END = 7.4;
 
@@ -1152,25 +1156,27 @@ function foot(ctx: Ctx, t: number): void {
   const f = footNow(grip ? 'sneak' : 'awe');
   const sy = 1 - 0.05 * hit;
   const sway = Math.sin(u * TAU * 2) * 0.012;
-  drawLitFoot(ctx, f, { tilt: -0.03 * hit + sway, sx: 1 + 0.04 * hit, sy, lift: lift * (220 / FOOT_W) }, FOOT.x, FOOT.y, FOOT_W);
-  // the catch in his toes: across them, flapping, his toes over its middle
+  const stance = { tilt: -0.03 * hit + sway, sx: 1 + 0.04 * hit, sy, lift: lift * (220 / FOOT_W) };
+  drawLitFoot(ctx, f, stance, FOOT.x, FOOT.y, FOOT_W);
+  // the catch: rising into his toes, held under them, dropped. Drawn on his foot, then his toes drawn again over it
+  // (the band from the creases at their roots to their tips, which rises with him): the toes close over the fish's
+  // back and it shows between them and under their tips, never across them
+  if (catchNow(ctx, t, lift)) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(FOOT.x - FOOT_W * 0.55, FOOT.y - lift - 36, FOOT_W * 1.1, 42);
+    ctx.clip();
+    drawLitFoot(ctx, f, stance, FOOT.x, FOOT.y, FOOT_W);
+    ctx.restore();
+  }
   if (grip) {
-    const fy = FOOT.y - 14 - lift * 1.2;
-    const flap = t < HOLD_END - 0.3 ? 9 : 3;
-    drawFish(ctx, FOOT.x - 4, fy, -0.06 - 0.75 * (lift / 30) + Math.sin(t * TAU * 1.5) * 0.1, t, flap, 1.1);
     // drips running off it
+    const fy = FOOT.y + GRIP.dy - lift;
     ctx.fillStyle = rgba('#e8f4f8', 0.75);
     for (let k = 0; k < 6; k++) {
       const ph = (u * 16 + k / 6) % 1;
       ctx.fillRect(FOOT.x - 40 + k * 15, fy + 8 + ph * (FOOT.y - fy + 10), 1.4, 3);
     }
-    // his toes back over it (the gripping toes' tips)
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(FOOT.x - FOOT_W * 0.42, fy - 15, FOOT_W * 0.84, 10);
-    ctx.clip();
-    drawLitFoot(ctx, f, { tilt: -0.03 * hit + sway, sx: 1 + 0.04 * hit, sy, lift: lift * (220 / FOOT_W) }, FOOT.x, FOOT.y, FOOT_W);
-    ctx.restore();
   }
   // drops thrown up where the river breaks on his toes
   ctx.fillStyle = rgba('#f4fafa', 0.8);
@@ -1197,15 +1203,39 @@ function foot(ctx: Ctx, t: number): void {
   ctx.restore();
 }
 
-/** The catch's leap, and the drop back once he lets go. */
-function catchFish(ctx: Ctx, t: number): void {
-  splash(ctx, CATCH.from[0], CATCH.from[1], t - CATCH.t0);
+/** The caught fish, if it's near his toes (its leap, the hold, the drop back once he lets go): whether it drew. */
+function catchNow(ctx: Ctx, t: number, lift: number): boolean {
   if (t >= CATCH.t0 && t < CATCH.t1) {
     const u = (t - CATCH.t0) / (CATCH.t1 - CATCH.t0);
     const p = along(CATCH, u);
     // (levelling out as it reaches his toes)
     const ang = lerp(p.ang, -0.06, sstep(0.7, 1, u));
-    drawFish(ctx, p.x, p.y, ang, t, 9, lerp(1, 1.15, u));
+    drawFish(ctx, p.x, p.y, ang, t, 9, lerp(1, GRIP.s, u));
+    return true;
+  }
+  if (t >= CATCH.t1 && t <= HOLD_END) {
+    // held under his toes as he lifts it, flapping (a wriggle that settles before he lets go)
+    const calm = 1 - sstep(HOLD_END - 0.35, HOLD_END, t);
+    const flap = t < HOLD_END - 0.3 ? 9 : 3;
+    const wob = Math.sin((t - CATCH.t1) * TAU * 1.5) * 0.07 * calm * sstep(CATCH.t1, CATCH.t1 + 0.15, t);
+    // (its nose tipped up a little as he lifts it, still under his toes)
+    drawFish(ctx, FOOT.x + GRIP.dx, FOOT.y + GRIP.dy - lift, -0.06 - 0.2 * (lift / 30) + wob, t, flap, GRIP.s);
+    return true;
+  }
+  if (t > HOLD_END && t < DROP_END) {
+    const u = (t - HOLD_END) / (DROP_END - HOLD_END);
+    const y = lerp(FOOT.y + GRIP.dy, BASE + 6, u * u);
+    drawFish(ctx, FOOT.x + GRIP.dx + u * 10, y, -0.06 + u * 1.9, t, 6, lerp(GRIP.s, 1, u));
+    return true;
+  }
+  return false;
+}
+
+/** The catch's leap from the pool (its splash and spray trail), its hit, and the splash where it drops back. */
+function catchFish(ctx: Ctx, t: number): void {
+  splash(ctx, CATCH.from[0], CATCH.from[1], t - CATCH.t0);
+  if (t >= CATCH.t0 && t < CATCH.t1) {
+    const u = (t - CATCH.t0) / (CATCH.t1 - CATCH.t0);
     // a trail of spray behind it
     ctx.fillStyle = rgba('#ffffff', 0.55);
     for (let k = 1; k < 8; k++) {
@@ -1230,11 +1260,6 @@ function catchFish(ctx: Ctx, t: number): void {
       const y = FOOT.y - 16 + Math.sin(ang) * sp * hitK + 240 * hitK * hitK;
       ctx.fillRect(x - 1, y - 1, 2, 2);
     }
-  }
-  if (t > HOLD_END && t < DROP_END) {
-    const u = (t - HOLD_END) / (DROP_END - HOLD_END);
-    const y = lerp(FOOT.y - 12, BASE + 6, u * u);
-    drawFish(ctx, FOOT.x - 4 + u * 10, y, -0.06 + u * 1.9, t, 6, lerp(1.15, 1, u));
   }
   splash(ctx, FOOT.x + 6, BASE + 6, t - DROP_END);
 }

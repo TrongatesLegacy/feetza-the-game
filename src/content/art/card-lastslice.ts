@@ -200,16 +200,29 @@ interface Store {
   sign: string;
   side: 1 | -1;
 }
+// The town in scale with the five and the slice (Tron, 2026-12-24: "the western village seems tiny compared to the feet
+// and pizza and randomly starts away from the pizza slice"): a foot in its hat stands about 1.3 units, so the storefronts'
+// doors are taller than that, their porches over the five's hats, the false fronts two storeys, 2.4–3.2 units; and
+// they run the street's whole length on both sides, from beside us (the nearest run on past the card's edges) to the
+// mission, the street between them wide enough for the five abreast, and for the outer two to be knocked flat with
+// their hats landing beside them, short of the boardwalks: the slice stands in the street, the town round it.
+// An alley on each side at the tumbleweed's depth, where it blows out of one and into the other.
 const STORES: Store[] = [
-  { z0: 1.5, z1: 2.4, h: 0.62, col: '#8a5a3a', sign: 'SALOON', side: 1 },
-  { z0: 2.4, z1: 3.6, h: 0.5, col: '#a07a52', sign: 'BANK', side: 1 },
-  { z0: 3.6, z1: 5.4, h: 0.56, col: '#7a6a5a', sign: 'HOTEL', side: 1 },
-  { z0: 5.4, z1: 8.5, h: 0.44, col: '#9a7048', sign: '', side: 1 },
-  { z0: 2.2, z1: 3.4, h: 0.58, col: '#7a5238', sign: 'JAIL', side: -1 },
-  { z0: 3.4, z1: 5.6, h: 0.46, col: '#9a7a5a', sign: 'GENERAL', side: -1 },
-  { z0: 5.6, z1: 9, h: 0.4, col: '#8a6248', sign: '', side: -1 },
+  { z0: 0.8, z1: 3.1, h: 3.0, col: '#8a5a3a', sign: 'SALOON', side: 1 },
+  { z0: 3.3, z1: 5.6, h: 2.6, col: '#a07a52', sign: 'BANK', side: 1 },
+  { z0: 5.6, z1: 8.2, h: 3.2, col: '#7a6a5a', sign: 'HOTEL', side: 1 },
+  { z0: 8.2, z1: 11, h: 2.4, col: '#9a7048', sign: '', side: 1 },
+  { z0: 0.8, z1: 3.1, h: 2.6, col: '#7a5238', sign: 'JAIL', side: -1 },
+  { z0: 3.3, z1: 6.0, h: 2.68, col: '#9a7a5a', sign: 'GENERAL', side: -1 },
+  { z0: 6.0, z1: 8.6, h: 2.4, col: '#8a6248', sign: '', side: -1 },
+  { z0: 8.6, z1: 11, h: 2.7, col: '#7a5a40', sign: '', side: -1 },
 ];
-const EDGE = 1.55;
+/** The storefronts' line (each side), the boardwalks' depth out from them, the porch roofs' height. */
+const EDGE = 3.0;
+const BOARD = 0.3;
+const PORCH = 1.85;
+/** The tumbleweed's depth: the alleys either side of it (between the stores' z1 and the next one's z0). */
+const WEED_Z = 3.2;
 function store(ctx: Ctx, r: () => number, s: Store): void {
   const X = s.side * EDGE;
   const P = (z: number, yW: number): [number, number] => [gx(X, z), gy(z) - (yW * K) / z];
@@ -225,15 +238,17 @@ function store(ctx: Ctx, r: () => number, s: Store): void {
     ctx.lineTo(...d);
     ctx.closePath();
   };
-  // the facade: boards running back, its colour weathered, the shade on it (it faces across the street, the sun's
-  // high: lit, but the porch roof throws a hard band of shadow across its foot)
+  // (the left side faces away from the sun, high on our left: in shade; the right side faces it: lit)
+  const lit = s.side > 0;
+  // the facade: boards running back, its colour weathered; its false front's top edge stepped at the middle
   quad(s.z0, s.z1, 0, s.h);
-  ctx.fillStyle = s.col;
+  ctx.fillStyle = lit ? s.col : mix(s.col, '#2a1a20', 0.42);
   ctx.fill();
   ctx.save();
   ctx.clip();
-  for (let k = 0; k < 16; k++) {
-    const yW = (k / 16) * s.h;
+  const NB = Math.round(s.h * 9);
+  for (let k = 0; k < NB; k++) {
+    const yW = (k / NB) * s.h;
     const a = P(s.z0, yW);
     const b = P(s.z1, yW);
     ctx.strokeStyle = rgba('#2a1a10', 0.25);
@@ -242,7 +257,7 @@ function store(ctx: Ctx, r: () => number, s: Store): void {
     ctx.moveTo(...a);
     ctx.lineTo(...b);
     ctx.stroke();
-    ctx.strokeStyle = rgba('#ffe8c8', 0.12);
+    ctx.strokeStyle = rgba('#ffe8c8', lit ? 0.12 : 0.05);
     ctx.beginPath();
     ctx.moveTo(a[0], a[1] - 1.2);
     ctx.lineTo(b[0], b[1] - 0.4);
@@ -251,66 +266,240 @@ function store(ctx: Ctx, r: () => number, s: Store): void {
   const bx = Math.min(P(s.z0, 0)[0], P(s.z1, 0)[0]);
   const bw = Math.abs(P(s.z0, 0)[0] - P(s.z1, 0)[0]);
   texture(ctx, 'wood', (m) => m.fill(ctxPath(s, P)), { x: bx, y: P(s.z0, s.h)[1], w: bw, h: P(s.z0, 0)[1] - P(s.z0, s.h)[1] }, { blend: 'overlay', alpha: 0.5, scale: 60, rot: 0.04 * s.side });
-  // the porch roof's shadow, hard, across its lower part
-  quad(s.z0, s.z1, 0, 0.26);
-  ctx.fillStyle = rgba('#1a0e08', 0.45);
+  // the porch roof's shadow, hard, across the ground floor
+  quad(s.z0, s.z1, 0, PORCH + 0.05);
+  ctx.fillStyle = rgba('#1a0e08', lit ? 0.42 : 0.3);
   ctx.fill();
-  // windows and a door in the shade, dark, a glint
-  for (let k = 0; k < 2; k++) {
-    const za = s.z0 + (s.z1 - s.z0) * (0.2 + k * 0.45);
-    const zb = za + (s.z1 - s.z0) * 0.22;
-    quad(za, zb, 0.3, 0.44);
+  const len = s.z1 - s.z0;
+  // the ground floor: a door (taller than a foot in its hat) between two windows, in the porch's shade
+  const opening = (za: number, zb: number, y0: number, y1: number, door: boolean) => {
+    quad(za, zb, y0, y1);
     ctx.fillStyle = '#1a1210';
     ctx.fill();
-    ctx.strokeStyle = rgba('#e8d0a8', 0.5);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba('#e8d0a8', lit ? 0.45 : 0.25);
+    ctx.lineWidth = Math.max(0.8, 3 / ((za + zb) / 2));
     ctx.stroke();
+    if (!door) {
+      // (the glass's glint and its cross bar)
+      const [gxa, gya] = P(za + (zb - za) * 0.25, y1 - (y1 - y0) * 0.3);
+      ctx.fillStyle = rgba('#fff4e0', lit ? 0.22 : 0.1);
+      ctx.beginPath();
+      ctx.arc(gxa, gya, Math.max(0.8, 6 / za), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(...P(za, (y0 + y1) / 2));
+      ctx.lineTo(...P(zb, (y0 + y1) / 2));
+      ctx.stroke();
+    }
+  };
+  const zd = s.z0 + len * 0.5;
+  opening(zd - 0.28, zd + 0.28, 0, 1.6, true);
+  opening(s.z0 + len * 0.1, s.z0 + len * 0.32, 0.55, 1.3, false);
+  opening(s.z0 + len * 0.68, s.z0 + len * 0.9, 0.55, 1.3, false);
+  // the upper storey's windows, in the sun (or the shade)
+  // (a signed store whose board comes down over them has none: the board fills the upper storey's front)
+  if (s.h > 2.5 && !(s.sign && boardBand(s)[0] < 2.52)) {
+    for (const f of [0.18, 0.62]) opening(s.z0 + len * f, s.z0 + len * (f + 0.2), 2.05, 2.5, false);
   }
   ctx.restore();
-  // the sign on the false front
-  if (s.sign) {
-    const zm = (s.z0 + s.z1) / 2;
-    const [sx, sy] = P(zm, s.h * 0.82);
-    const sc = (K / zm) * 0.0016;
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.transform(1, (-s.side * 0.5 * (gy(s.z1) - gy(s.z0))) / Math.max(1, Math.abs(gx(X, s.z1) - gx(X, s.z0))) * 0, 0, 1, 0, 0);
-    ctx.scale(sc * 0.55, sc);
-    ctx.fillStyle = '#e8d8b8';
-    ctx.font = 'bold 60px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(s.sign, 0, 20);
-    ctx.restore();
-  }
-  // the porch roof's edge and its posts
-  const zp = (z: number): [number, number] => [gx(X - s.side * 0.3, z), gy(z) - (0.28 * K) / z];
-  ctx.strokeStyle = '#3a2416';
-  ctx.lineWidth = 2;
+  // the false front's cornice: a capping board along its top, a lit lip under it on the sunny side
+  quad(s.z0, s.z1, s.h - 0.12, s.h + 0.04);
+  ctx.fillStyle = lit ? '#4a2c18' : '#2a1810';
+  ctx.fill();
+  quad(s.z0, s.z1, s.h - 0.17, s.h - 0.12);
+  ctx.fillStyle = rgba(lit ? '#ffe0b0' : '#a08868', lit ? 0.45 : 0.25);
+  ctx.fill();
+  // the sign: a painted board on the false front under the cornice, in the facade's own plane
+  if (s.sign) signboard(ctx, s, lit);
+  // the porch roof's edge and its posts, standing at the boardwalk's edge
+  const zp = (z: number, y = PORCH): [number, number] => [gx(X - s.side * BOARD, z), gy(z) - (y * K) / z];
+  ctx.fillStyle = lit ? '#6a4228' : '#3a2418';
   ctx.beginPath();
-  ctx.moveTo(...P(s.z0, 0.28));
-  ctx.lineTo(...zp(s.z0));
-  ctx.lineTo(...zp(s.z1));
+  ctx.moveTo(...P(s.z0, PORCH + 0.08));
+  ctx.lineTo(...P(s.z1, PORCH + 0.08));
+  ctx.lineTo(...zp(s.z1, PORCH - 0.04));
+  ctx.lineTo(...zp(s.z0, PORCH - 0.04));
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#2a160c';
+  ctx.lineWidth = Math.max(1, 6 / s.z0);
+  ctx.beginPath();
+  ctx.moveTo(...zp(s.z0, PORCH - 0.04));
+  ctx.lineTo(...zp(s.z1, PORCH - 0.04));
   ctx.stroke();
-  for (let k = 0; k <= 2; k++) {
-    const z = s.z0 + ((s.z1 - s.z0) * k) / 2;
+  const NP = Math.max(2, Math.round(len / 0.9));
+  for (let k = 0; k <= NP; k++) {
+    const z = s.z0 + (len * k) / NP;
     const [px, py] = zp(z);
-    ctx.strokeStyle = '#4a2e1a';
-    ctx.lineWidth = Math.max(1, 14 / z);
+    ctx.strokeStyle = lit ? '#5a3a20' : '#3a2416';
+    ctx.lineWidth = Math.max(1, 26 / z);
     ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.lineTo(px, gy(z));
     ctx.stroke();
   }
-  // the boardwalk at its foot
-  ctx.fillStyle = '#6a4a30';
+  // the boardwalk at its foot, its planks across it
+  ctx.fillStyle = lit ? '#7a5636' : '#4a3020';
   ctx.beginPath();
   ctx.moveTo(...P(s.z0, 0));
   ctx.lineTo(...P(s.z1, 0));
-  ctx.lineTo(gx(X - s.side * 0.3, s.z1), gy(s.z1));
-  ctx.lineTo(gx(X - s.side * 0.3, s.z0), gy(s.z0));
+  ctx.lineTo(gx(X - s.side * BOARD, s.z1), gy(s.z1));
+  ctx.lineTo(gx(X - s.side * BOARD, s.z0), gy(s.z0));
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = rgba('#1a0e08', 0.4);
+  ctx.lineWidth = 0.8;
+  for (let z = s.z0; z < s.z1; z += 0.18) {
+    ctx.beginPath();
+    ctx.moveTo(gx(X, z), gy(z));
+    ctx.lineTo(gx(X - s.side * BOARD, z), gy(z));
+    ctx.stroke();
+  }
+  // (its edge, a little raised: a dark lip)
+  ctx.strokeStyle = '#2a160c';
+  ctx.lineWidth = Math.max(1, 8 / s.z0);
+  ctx.beginPath();
+  ctx.moveTo(gx(X - s.side * BOARD, s.z0), gy(s.z0));
+  ctx.lineTo(gx(X - s.side * BOARD, s.z1), gy(s.z1));
+  ctx.stroke();
+  // the noon haze over the far stores: they pale and cool with distance, so the street reads deep
+  const haze = 0.32 * sat((s.z0 - 3) / 7);
+  if (haze > 0.01) {
+    quad(s.z0, s.z1, 0, s.h + 0.04);
+    ctx.fillStyle = rgba('#e8dcd0', haze);
+    ctx.fill();
+  }
   void r;
+}
+/** A signed store's board, from y0 to y1 up its false front (under the cornice's lip). */
+const boardBand = (s: Store): [number, number] => [s.h - 0.58, s.h - 0.2];
+/** Each sign's board and its lettering. */
+const BOARDS: Record<string, { board: string; ink: string; letter: string; edge?: number }> = {
+  SALOON: { board: '#5a1c14', ink: '#1a0a06', letter: '#f2e2bc' },
+  BANK: { board: '#3a2616', ink: '#160c06', letter: '#f2cc6a' },
+  // (dark letters on a pale board: a fine edge, or the ink swallows them far off)
+  HOTEL: { board: '#eadcb8', ink: '#1a0806', letter: '#6e1c10', edge: 0.05 },
+  JAIL: { board: '#24201c', ink: '#0c0a08', letter: '#e8e0cc' },
+  GENERAL: { board: '#2e3e2c', ink: '#0e140c', letter: '#f2e4bc' },
+};
+// The signs lie flat on their storefronts (Tron, 2026-12-24, on t2: "the building names are incorrectly angled with the
+// buildings"). A storefront's face is the plane X = ±EDGE: on it a point at depth z, height y is at screen x = VPX + XK/z
+// (x depends on z alone, so the face's verticals stay vertical) and y = HOR + K(1 - y)/z, a straight line in x for a
+// given y: the board's top and bottom, its lettering's cap line and baseline, all run to the vanishing point, and the
+// letters narrow and shorten with depth. So the board and its lettering are painted flat on a small scratch canvas (in
+// the board's own units, the letters their true shape) and laid on the face a device pixel's column at a time: each
+// column is one depth, where the mapping is only a vertical scale, so a column of the scratch canvas drawn into it is
+// the exact projection (a proper projective map, not a skew). The board's edge is inked over it in the face's lines.
+function signboard(ctx: Ctx, s: Store, lit: boolean): void {
+  const X = s.side * EDGE;
+  const len = s.z1 - s.z0;
+  const [y0, y1] = boardBand(s);
+  const pal = BOARDS[s.sign] ?? BOARDS.GENERAL;
+  const tone = (c: string) => (lit ? c : mix(c, '#2a1a20', 0.42));
+  // (where the face leaves the card, the board starts a little inside it: x at 12 from the edge; the nearest stores,
+  // SALOON and JAIL, run off the card before it, so theirs isn't drawn)
+  const zEdge = (Math.abs(X) * K) / (s.side > 0 ? W - 12 - VPX : VPX - 12);
+  const za0 = Math.max(s.z0 + len * 0.1, zEdge);
+  const zb0 = s.z1 - len * 0.1;
+  if (zb0 - za0 < 0.4) return;
+  // the board's flat painting: its size in face units, the letters fitted to it
+  const bh = y1 - y0;
+  const em = bh * 0.62;
+  const m = ctx.getTransform();
+  const dpr = Math.max(1, Math.hypot(m.a, m.b));
+  // (the letters at their true width; the board as long as they need, up to the face's room, condensed past that)
+  const [mcv, mc] = makeCanvas(1, 1);
+  mc.font = `bold 100px Georgia, serif`;
+  const tw = (mc.measureText(s.sign).width / 100) * em * 1.12;
+  const bl = Math.min(zb0 - za0, tw + bh * 0.9);
+  const zm = za0 + (zb0 - za0) * 0.5;
+  const za = zm - bl / 2;
+  const zb = zm + bl / 2;
+  // (sharp at the near end: as many scratch pixels to a face unit as the near end has screen pixels, and half again)
+  const ppu = (K / za) * dpr * 1.5;
+  const [src, sc] = makeCanvas(bl * ppu, bh * ppu);
+  const sw = src.width;
+  const sh = src.height;
+  const u = sh / bh;
+  sc.fillStyle = tone(pal.board);
+  sc.fillRect(0, 0, sw, sh);
+  // (two plank joints along it, the paint worn paler at the top, darker at the foot)
+  const wear = sc.createLinearGradient(0, 0, 0, sh);
+  wear.addColorStop(0, rgba('#fff4dc', lit ? 0.14 : 0.06));
+  wear.addColorStop(0.5, rgba('#fff4dc', 0));
+  wear.addColorStop(1, rgba('#1a0c06', 0.22));
+  sc.fillStyle = wear;
+  sc.fillRect(0, 0, sw, sh);
+  sc.strokeStyle = rgba('#1a0c06', 0.3);
+  sc.lineWidth = Math.max(1, 0.012 * u);
+  for (const f of [0.34, 0.68]) {
+    sc.beginPath();
+    sc.moveTo(0, sh * f);
+    sc.lineTo(sw, sh * f);
+    sc.stroke();
+  }
+  // (an inked frame, a fine pinstripe of the lettering's colour inside it)
+  sc.strokeStyle = tone(pal.ink);
+  sc.lineWidth = 0.05 * u;
+  sc.strokeRect(0.025 * u, 0.025 * u, sw - 0.05 * u, sh - 0.05 * u);
+  sc.strokeStyle = rgba(tone(pal.letter), 0.7);
+  sc.lineWidth = 0.014 * u;
+  sc.strokeRect(0.07 * u, 0.07 * u, sw - 0.14 * u, sh - 0.14 * u);
+  // the lettering: inked, its strokes outlined, filled in the sign's colour
+  const fpx = em * u;
+  sc.font = `bold ${fpx}px Georgia, serif`;
+  sc.textAlign = 'center';
+  sc.textBaseline = 'alphabetic';
+  const met = sc.measureText(s.sign);
+  const room = sw - 0.36 * u;
+  const squeeze = Math.min(1, room / (met.width * 1.06));
+  const cap = met.actualBoundingBoxAscent;
+  sc.save();
+  sc.translate(sw / 2, sh / 2 + cap / 2);
+  sc.scale(squeeze, 1);
+  sc.lineJoin = 'round';
+  sc.strokeStyle = tone(pal.ink);
+  sc.lineWidth = fpx * (pal.edge ?? 0.15);
+  sc.strokeText(s.sign, 0, 0);
+  sc.fillStyle = tone(pal.letter);
+  sc.fillText(s.sign, 0, 0);
+  sc.restore();
+  // laid on the face, column by column (a device pixel wide; each a hair over its neighbour so no seam shows)
+  const xAt = (z: number) => VPX + (X * K) / z;
+  const zAt = (x: number) => (X * K) / (x - VPX);
+  // (the scratch canvas runs left to right on the card: near to far on the left side, far to near on the right)
+  const uAt = (z: number) => (s.side < 0 ? (z - za) / bl : (zb - z) / bl) * sw;
+  const x0 = Math.min(xAt(za), xAt(zb));
+  const x1 = Math.max(xAt(za), xAt(zb));
+  const step = 1 / dpr;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  for (let xl = x0; xl < x1; xl += step) {
+    const xr = Math.min(x1, xl + step);
+    const ua = Math.max(0, Math.min(sw, uAt(zAt(xl))));
+    const ub = Math.max(0, Math.min(sw, uAt(zAt(xr))));
+    const zc = zAt((xl + xr) / 2);
+    const top = gy(zc) - (y1 * K) / zc;
+    const bot = gy(zc) - (y0 * K) / zc;
+    ctx.drawImage(src, Math.min(ua, ub), 0, Math.max(0.01, Math.abs(ub - ua)), sh, xl, top, xr - xl + step * 0.4, bot - top);
+  }
+  // (its edge inked in the face's own lines: top and bottom run to the vanishing point, its ends stand upright)
+  const P = (z: number, y: number): [number, number] => [xAt(z), gy(z) - (y * K) / z];
+  ctx.beginPath();
+  ctx.moveTo(...P(za, y0));
+  ctx.lineTo(...P(zb, y0));
+  ctx.lineTo(...P(zb, y1));
+  ctx.lineTo(...P(za, y1));
+  ctx.closePath();
+  ctx.strokeStyle = tone(pal.ink);
+  ctx.lineWidth = Math.max(1.2, 4 / za);
+  ctx.lineJoin = 'miter';
+  ctx.stroke();
+  ctx.restore();
+  // (the scratch canvases let go at once: nothing kept)
+  src.width = src.height = 0;
+  mcv.width = mcv.height = 0;
 }
 const ctxPath = (s: Store, P: (z: number, y: number) => [number, number]) => {
   const p = new Path2D();
@@ -321,7 +510,47 @@ const ctxPath = (s: Store, P: (z: number, y: number) => [number, number]) => {
   p.closePath();
   return p;
 };
-
+/** The alleys between the stores: the dark gap, its far wall in shade. Drawn first, behind the stores. */
+function alleys(ctx: Ctx): void {
+  for (const side of [-1, 1] as const) {
+    const row = STORES.filter((q) => q.side === side).sort((a, b) => a.z0 - b.z0);
+    for (let i = 0; i + 1 < row.length; i++) {
+      const a = row[i];
+      const b = row[i + 1];
+      if (b.z0 - a.z1 < 0.05) continue;
+      const X = side * EDGE;
+      const hgt = Math.min(a.h, b.h);
+      // (the next store's side wall, seen down the gap, and the ground of the alley)
+      ctx.fillStyle = '#2a1a14';
+      ctx.beginPath();
+      ctx.moveTo(gx(X, a.z1), gy(a.z1));
+      ctx.lineTo(gx(X, b.z0), gy(b.z0));
+      ctx.lineTo(gx(X, b.z0), gy(b.z0) - (hgt * K) / b.z0);
+      ctx.lineTo(gx(X, a.z1), gy(a.z1) - (hgt * K) / a.z1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = rgba('#e8c890', 0.18);
+      ctx.beginPath();
+      ctx.moveTo(gx(X, a.z1), gy(a.z1));
+      ctx.lineTo(gx(X, b.z0), gy(b.z0));
+      ctx.lineTo(gx(X, b.z0), gy(b.z0) - (0.4 * K) / b.z0);
+      ctx.lineTo(gx(X, a.z1), gy(a.z1) - (0.4 * K) / a.z1);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+/** The left-hand stores' shadow on the street at their feet (the sun's high on the left: a short band). */
+function storeShade(ctx: Ctx): void {
+  ctx.fillStyle = rgba('#3a1e10', 0.3);
+  ctx.beginPath();
+  ctx.moveTo(gx(-EDGE, 0.8), gy(0.8));
+  ctx.lineTo(gx(-EDGE, 11), gy(11));
+  ctx.lineTo(gx(-EDGE + BOARD + 0.28, 11), gy(11));
+  ctx.lineTo(gx(-EDGE + BOARD + 0.28, 0.8), gy(0.8));
+  ctx.closePath();
+  ctx.fill();
+}
 /** The street: dust and hard-packed earth, wagon ruts running away to the mission, hoof prints, pebbles; darker and
  *  coarser near us; the heat shimmering on it far off. */
 function street(ctx: Ctx, r: () => number): void {
@@ -529,7 +758,8 @@ function drawFoot(ctx: Ctx, i: number, t: number): void {
   // its hat flying: up off it, tumbling end over end, down beside it (its shadow on the street under it)
   if (s.hat > 0) {
     const u = s.hat;
-    const hx = x + side * u * FW * k * 1.7;
+    // (the outer two's hats land a little nearer them: short of the boardwalk)
+    const hx = x + side * u * FW * k * (i === 0 || i === 4 ? 1.35 : 1.7);
     const hy = y - FW * 1.54 * k - Math.sin(u * Math.PI) * 80 * k + u * FW * 1.45 * k;
     ctx.fillStyle = rgba('#3a2010', 0.3 * (0.4 + 0.6 * u));
     ctx.beginPath();
@@ -853,9 +1083,14 @@ function weed(): HTMLCanvasElement {
 function tumbleweed(ctx: Ctx, t: number): void {
   const u = (((t - 0.2) % LOOP) + LOOP) % LOOP / 3.4;
   if (u >= 1) return;
-  const z = 3.0;
-  const x = -60 + u * 680;
+  const z = WEED_Z;
+  // (out of the left-hand alley and into the right-hand one: hidden where the storefronts stand in front of it)
+  const x = gx(-EDGE - 0.4 + u * (2 * EDGE + 0.8), z);
   const s = 70 / z * 1.5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(gx(-EDGE, z), 0, gx(EDGE, z) - gx(-EDGE, z), H);
+  ctx.clip();
   const y = gy(z) - s * 0.45 - Math.abs(Math.sin(u * Math.PI * 5)) * 22;
   // its shadow
   ctx.fillStyle = rgba('#3a2010', 0.3);
@@ -866,6 +1101,7 @@ function tumbleweed(ctx: Ctx, t: number): void {
   ctx.translate(x, y);
   ctx.rotate(u * Math.PI * 8);
   ctx.drawImage(weed(), -s / 2, -s / 2, s, s);
+  ctx.restore();
   ctx.restore();
 }
 
@@ -927,6 +1163,10 @@ function clockAndDoves(ctx: Ctx, t: number): void {
 /** The heat shimmering over the far street: pale bands wavering across it. */
 function shimmer(ctx: Ctx, t: number): void {
   ctx.save();
+  // (only over the far street, in the gap between the stores at its end)
+  ctx.beginPath();
+  ctx.rect(gx(-EDGE, 11), 0, gx(EDGE, 11) - gx(-EDGE, 11), H);
+  ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 5; i++) {
     const y = HOR + 6 + i * 6;
@@ -1001,9 +1241,10 @@ function sand(ctx: Ctx, t: number, puffs: HTMLCanvasElement[], near: boolean): v
 /** A dust devil out on the far flat beyond the mission, twisting all the time, wandering a little back and forth. */
 function devil(ctx: Ctx, t: number, puffs: HTMLCanvasElement[]): void {
   const p = t / LOOP;
-  const bx = 58 + Math.sin(TAU * p) * 16;
+  // (in the gap at the street's far end, left of the mission: the stores hide the flat either side)
+  const bx = 262 + Math.sin(TAU * p) * 5;
   const by = HOR + 3;
-  const h = 60;
+  const h = 44;
   ctx.save();
   ctx.lineCap = 'round';
   // (its foot: a scuff of dust spreading on the ground)
@@ -1063,19 +1304,16 @@ export const LAST_SLICE_CARD: CardSceneSpec = {
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HOR + 10 }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'mission', depth: 1, box: { x: TOWER.x - 70, y: TOWER.base - TOWER.h - 30, w: 140, h: TOWER.h + 40 }, draw: (ctx, r) => mission(ctx, r) },
+    // (the street and its stores: one layer, at one depth)
     {
       id: 'street',
       depth: 0.6,
-      box: { x: 0, y: HOR - 4, w: W, h: H - HOR + 4 },
+      // (from just under the card's top: the tallest storefront's top, where the card's edge cuts it, is below 18)
+      box: { x: 0, y: 18, w: W, h: H - 18 },
       draw: (ctx, r) => {
         street(ctx, r);
-      },
-    },
-    {
-      id: 'stores',
-      depth: 0.6,
-      box: { x: 0, y: 60, w: W, h: H - 60 },
-      draw: (ctx, r) => {
+        storeShade(ctx);
+        alleys(ctx);
         for (const s of [...STORES].sort((a, b) => b.z0 - a.z0)) store(ctx, r, s);
         sliceShadow(ctx);
       },

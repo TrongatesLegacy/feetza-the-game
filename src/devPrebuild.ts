@@ -30,6 +30,7 @@ import { releaseLive } from './game/liveBackdrop';
 import { liveDefOf, packedLiveImages, paintedLiveImages, prewarmLive } from './game/liveKit';
 import { styleFor } from './art/style/registry';
 import { type PackEntry, type PackManifest, countRandom, crop, packKey, setPackRecorder } from './game/packs';
+import { rng } from './core/rng';
 import { registrants } from './game/packTrace';
 import { PEELS, peelThumbAsync } from './game/peels';
 import { cardArtIds, prebuildCard } from './game/cardArt';
@@ -175,9 +176,16 @@ async function boot(): Promise<Phaser.Scene> {
 
 /** Boot, wait for the runner to start its coverage and hand over a unit, paint it, pack it. */
 async function unitPage(): Promise<void> {
-  // art painted with any randomness (cosmetic or Math.random) is left out of the packs: it's meant to vary
+  // art painted with any unseeded randomness is left out of the packs (it's meant to vary; or it's a still that should
+  // be seeded from something stable, as the peel gems' are: the run names every key it leaves out). Counted: the
+  // cosmetic generator (crand, cpick, cosmetic(): seeded from the clock; it counts its own draws), Math.random (and
+  // Phaser's helpers, which draw from it) and the core's streams (rng.play and rng.look: a fresh seed when no run has
+  // started). A stream of the painters' own seeded by a fixed value (src/art/util.ts rng(seed)) isn't counted.
   const rnd = Math.random;
   Math.random = () => (countRandom(), rnd());
+  const [play, look] = [rng.play, rng.look];
+  rng.play = () => (countRandom(), play());
+  rng.look = () => (countRandom(), look());
   const sc = await boot();
   state.state = 'ready';
   const w = window as unknown as { __prebuildGo?: Unit };

@@ -967,6 +967,8 @@ export const VOW_FOCUS_CARD: CardSceneSpec = {
   motion: 'tilt',
   focus: { x: 278, y: 222, r: 112 },
   budget: 4.75 * 1048576,
+  // (a material it paints with lays the stone map: listed, so it's loaded whatever was painted before it)
+  textures: ['stone'],
   layers: [
     { id: 'sky', depth: 1, box: { x: 0, y: 0, w: W, h: HZ + 4 }, draw: (ctx, r) => sky(ctx, r) },
     { id: 'wall', depth: 0.85, box: { x: 0, y: 0, w: W, h: HZ + 4 }, draw: (ctx, r) => wall(ctx, r) },

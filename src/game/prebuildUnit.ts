@@ -11,7 +11,7 @@ import { setArtRecorder } from './artCache';
 import { PROPS_KEY, ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, loadTitleRoom } from './assets';
 import { releaseLive } from './liveBackdrop';
 import { prewarmLive } from './liveKit';
-import { type Frame, type PackEntry, packKey, setPackRecorder } from './packs';
+import { type Frame, type PackEntry, packKey, randomCount, setPackRecorder } from './packs';
 import { beginTrace, endTrace } from './packTrace';
 import { peelThumbAsync } from './peels';
 import { prebuildCard } from './cardArt';
@@ -205,7 +205,7 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
   const t0 = performance.now();
   beginTrace();
 
-  /** Backdrop textures recorded (bg units), with the keys painted with randomness and every key seen. */
+  /** Backdrop textures recorded (bg units), with the keys painted with randomness (any unit) and every key seen. */
   let scope: { b: BackdropId; m: 's' | 'l' } | null = null;
   const items: Item[] = [];
   const seen = new Set<string>();
@@ -222,6 +222,27 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
     if (cached.has(key) || canvases.some((c) => c.width < 1 || c.height < 1)) return;
     cached.set(key, { key, canvases: [...canvases], data: data === undefined ? null : JSON.parse(JSON.stringify(data)) });
   });
+  /** The art cache's keys (any unit but a backdrop's) whose painting drew randomness: left out, named in `random`.
+   * Measured around each member's paint (a member painted whole, its dependencies too, before the next starts), so a
+   * foot first drawn for a thumbnail counts for that thumbnail (a later one reusing it doesn't: the foot's own unit
+   * names it). Nothing else on the page draws meanwhile (the page's own draws while idle are measured first, and fail
+   * the unit when there are any: the members' counts would be wrong). */
+  const drewRandom = new Set<string>();
+  const measured = async (keys: string[], paint: () => unknown): Promise<void> => {
+    const n0 = randomCount();
+    try {
+      await paint();
+    } finally {
+      if (randomCount() !== n0) for (const k of keys) drewRandom.add(k);
+    }
+  };
+  if (u.kind !== 'bg') {
+    const n0 = randomCount();
+    for (let i = 0; i < 10; i++) await frame();
+    // real-time: a short idle wait, not gameplay
+    await new Promise((res) => setTimeout(res, 100));
+    if (randomCount() !== n0) throw new Error(`the page drew randomness while idle (${randomCount() - n0} draws in ten frames): the members' paints can't be told apart from it`);
+  }
   const out = { atlases: [] as UnitAtlas[], entries: {} as Record<string, PackEntry> };
   const name = (s: string) => `${u.pack}-${s}`;
 
@@ -269,14 +290,16 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
     let keep: (key: string) => string | null;
     if (u.kind === 'sprites') {
       overrideBackdropAnim(true);
-      await generateAll(sc, () => {}, [], []);
+      // (the title's sprites are the only art generateAll paints here: the trattoria is shown live, which it leaves
+      // to loadTitleRoom, and it's handed no feet or pizzas)
+      await measured(['sprites'], () => generateAll(sc, () => {}, [], []));
       overrideBackdropAnim(null);
-      ensurePropSprites();
+      await measured([PROPS_KEY], () => ensurePropSprites());
       keep = (k) => (k === 'sprites' || k === PROPS_KEY ? k : null);
     } else if (u.kind === 'feet') {
       for (const id of u.members) {
         try {
-          ensureFootArt(null, id);
+          await measured([`foot:${id}`], () => ensureFootArt(null, id));
         } catch (e) {
           say(`foot ${id} failed: ${String(e)}`);
         }
@@ -287,7 +310,8 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
     } else if (u.kind === 'live') {
       for (const id of u.members) {
         try {
-          prewarmLive(sc, FOOT_BY_ID[id]);
+          // (liveKit doesn't record a foot's live textures painted with randomness: named here)
+          await measured([`live:${id}`], () => prewarmLive(sc, FOOT_BY_ID[id]));
         } catch (e) {
           say(`live ${id} failed: ${String(e)}`);
         }
@@ -298,7 +322,7 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
     } else if (u.kind === 'cards') {
       for (const id of u.members) {
         try {
-          await prebuildCard(id);
+          await measured([`card:${id}`], () => prebuildCard(id));
         } catch (e) {
           say(`card ${id} failed: ${String(e)}`);
         }
@@ -308,7 +332,7 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
       keep = (k) => (want.has(k) ? k : null);
     } else if (u.kind === 'pizzas') {
       for (const id of u.members) {
-        ensurePizzaArt(id);
+        await measured([`pizza:${id}`], () => ensurePizzaArt(id));
         await breathe();
       }
       const want = new Set(u.members.map((id) => `pizza:${id}`));
@@ -318,7 +342,7 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
       // packed: they're made from the packed feet and places when a peel's full-size art is wanted)
       for (const id of u.members) {
         try {
-          await peelThumbAsync(id);
+          await measured([`thumb:${id}@180`], () => peelThumbAsync(id));
         } catch (e) {
           say(`peel ${id} failed: ${String(e)}`);
         }
@@ -329,8 +353,12 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
     const list: Item[] = [];
     for (const it of cached.values()) {
       const k = keep(it.key);
-      if (k) list.push({ ...it, key: k });
+      if (k && drewRandom.has(k)) random.push(k);
+      else if (k) list.push({ ...it, key: k });
     }
+    // (a member painted with randomness that recorded nothing: a foot's live textures, which liveKit doesn't record
+    // then)
+    for (const k of drewRandom) if (!random.includes(k)) random.push(k);
     const base = name(`${u.kind === 'live' ? 'live-' : ''}${u.id.replace(/^[a-z]+:/, '').replace(/[^a-z0-9]+/gi, '-') || u.kind}`);
     // each pizza, each foot and each topping card in atlases of its own, and the title's sprites apart from the
     // props: one read fetches only what it asked for (boot's three menu pizzas were six 1024² bucket atlases, ~2 MB;

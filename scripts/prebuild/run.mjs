@@ -45,9 +45,11 @@
 //
 // Rules for new art and new registries:
 // - Packed: fixed art only, as near-lossless WebP (--nl; the opaque backdrop layers lossy, --q), each image without
-//   its transparent margins (src/game/packs.ts: crop puts them back). Art painted with randomness (crand,
-//   Math.random) is found and left out (painted at run time), and so is a key two backdrops paint: give each its own
-//   name (or move a true duplicate to 'shared').
+//   its transparent margins (src/game/packs.ts: crop puts them back). Art painted with unseeded randomness (crand,
+//   Math.random, the core's rng streams; not a stream seeded by a fixed value), of any kind, is found and left out
+//   (painted at run time) and named (art meant to vary stays so; a still that draws it is seeded at its source from
+//   something stable), and so is a key two backdrops paint: give each its own name (or move a true duplicate to
+//   'shared').
 // - A unit depends on the files whose code ran while it was painted, the files that registered what it looked up, the
 //   data files it read (traceData) and what those import. A content module that changes shared state at load time
 //   other than through a traced registry is invisible to it: give any new registry `traced(…)` / `tracedMap(…)`
@@ -225,8 +227,8 @@ function install(build) {
   const { manifest, shared } = manifestOf(build);
   writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(join(stage, 'build.json'), JSON.stringify(build));
-  const random = Object.values(build.units).reduce((n, u) => n + u.random.length, 0);
-  if (random) logLine(`left out (painted with randomness): ${random}`);
+  const random = Object.values(build.units).flatMap((u) => u.random);
+  if (random.length) logLine(`left out (painted with randomness: meant to vary, or a still to seed from something stable): ${random.length}: ${random.join(', ')}`);
   if (shared.length) logLine(`left out (one key painted by several backdrops): ${shared.join(', ')}`);
   if (!whole(stage)) throw new Error('the new packs are incomplete');
   // the new packs replace the old ones in one go: old aside, new in, old gone
@@ -486,7 +488,7 @@ async function pageState(tab, not = ['starting', 'running'], ms = 30 * 60_000) {
 }
 
 /** The src/ modules any of whose functions ran since the last take (the module's own top level left out when
- * `noTop`: it ran when the page loaded). */
+ * `noTop`: it ran when the page loaded). Counts are only tested for > 0: call counts or binary (0 or 1) alike. */
 async function coverage(tab, noTop, used, loadFns) {
   const r = await tab.send('Profiler.takePreciseCoverage');
   if (r.error) throw new Error(`coverage: ${r.error.message}`);
@@ -661,7 +663,12 @@ try {
     while (next < mine.length) {
       const u = mine[next++];
       const tu = Date.now();
-      // (coverage from the page's first script: what runs while it loads, then what runs while it paints)
+      // (coverage from the page's first script: what runs while it loads, then what runs while it paints. Binary
+      // while it paints: call counting keeps V8 from optimising and inlining, which made the cards 3–4× slower. But
+      // binary coverage reports a function once only (one that ran, was taken and ran again isn't reported again),
+      // so the load is counted: its take lists every function and resets the counts, and the switch to binary right
+      // after it makes the paint's take list every function that ran since, those that ran at load too, as counting
+      // did. The deps of 30 units of every kind came out the same both ways)
       await tab.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
       await tab.go(`${url}?dev&noArtCache&prebuild=unit`);
       await pageState(tab, ['starting'], 120_000);
@@ -673,6 +680,7 @@ try {
         const ranFns = fns.filter((x) => x.ranges[0].count > 0 && x.ranges[0].startOffset > 0);
         loadL.set(decodeURIComponent(m[1]), { any: ranFns.length > 0, ran: new Set(ranFns.map((x) => x.functionName)), all: new Set(fns.map((x) => x.functionName)) });
       }
+      await tab.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
       await tab.eval(`window.__prebuildGo = ${JSON.stringify(u)}`);
       await pageState(tab, ['starting', 'ready', 'running']);
       const used = new Map();
@@ -695,7 +703,7 @@ try {
       done.set(u.id, { u, r, deps, atlases, pageMs: Date.now() - tu });
       paintMs += r.ms;
       painted++;
-      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)`);
+      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)${r.random.length ? `; left out, painted with randomness: ${r.random.join(', ')}` : ''}`);
     }
     tab.ws?.close();
   }

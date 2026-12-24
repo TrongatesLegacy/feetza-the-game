@@ -1,32 +1,30 @@
 // Pizza Cutter's card (Rare: a still and one idle beat; the gate's PC4, the pizza: straight down on a big pizza under a
 // pendant lamp, the pendant's pool the light, the table dark round it, the loop the hero, no tablecloth; painted in Rare
-// batch 21, 2026-12-17). The card throws a pizza cutter like a
-// boomerang that hits out and back, so: we look straight down on a round walnut table at night, a big pepperoni pizza in
-// the pendant lamp's pool. A pizza cutter, thrown from off the table on the right, has flown out low across the pizza,
-// whipped round its far (left) side and come back across the top, carving a glowing out-and-back loop through the
-// cheese, and on the way back it clips Clumsy Clara's toes, sneaking over the table's edge on the right: a flash, sparks.
-// Every few seconds it whips round the loop's end again and nicks her toes.
+// batch 21, 2026-12-17; t2, 2026-12-24, re-pitched with no foot: Clumsy Clara's toes, seen from above at the right edge,
+// are gone, Tron: "not every card art needs to include a foot"). The card throws a pizza cutter like a boomerang that
+// hits out and back, so: we look straight down on a round walnut table at night, a big pepperoni pizza in the pendant
+// lamp's pool. A pizza cutter, thrown from off the table on the right, has flown out low across the table, whipped round
+// the pizza's far (left) side and come back across the top, carving a glowing out-and-back loop through the cheese,
+// and now bites its way out through the crust on its way back to the thrower: a hot flash, embers and crumbs of crust
+// spat out ahead of it across the table. Every few seconds it whips round the loop's end again and bites out again.
 //
 // Lit with the kit's lighting pass (keyLight): the one light is the pendant above the pizza (just up and left of its
 // middle), warm; its pool falls on the pizza and fades across the table into a plum dark; the floor past the table's
-// edge is near black, the dark Clara's foot lies against. The pizza is painted pixel by pixel as one height field (the
-// crust's ring with its bubbles and char, the sauce, the cheese's melt and blisters, cupped pepperoni with grease, basil)
-// lit by the lamp as a point light, the carved loop a molten groove through it. Clara's toes are the game's own foot,
-// front-on to us as the roster draws it, lying on the table with her toes towards the pizza, lit by the pendant.
+// edge is near black. The pizza is painted pixel by pixel as one height field (the crust's ring with its bubbles and
+// char, the sauce, the cheese's melt and blisters, cupped pepperoni with grease, basil) lit by the lamp as a point
+// light, the carved loop a molten groove through it.
 //
-// Far to near: the floor, the table and the pizza with its groove (still); the loop's glow (still); Clara (a sprite that
-// jolts); the cutter (a sprite that flies round the loop's end). Live: the cutter's hot head, the nick's flash and
-// sparks (top); and all loop (the ambient) heat running along the carved loop, steam rising off the hot pie, the
-// pendant's pool breathing a little, the wheel still grinding sparks off her toenail.
+// Far to near: the floor, the table and the pizza with its groove (still); the loop's glow (still); the cutter (a
+// sprite that flies round the loop's end). Live: the cutter's hot head, the bite's flash (top); and all loop (the
+// ambient) heat running along the carved loop, steam rising off the hot pie, the pendant's pool breathing a little, the
+// wheel still biting the crust, embers and crumbs spitting off it.
 
 import { type CardSceneSpec } from '../../art/scene/card';
 import { keyLight } from '../../art/scene/keyLight';
 import { glowAt, glowFast } from '../../art/scene/kit';
-import { type FootLight, drawLitFoot, litFoot, terminatorOn } from '../../art/scene/litFoot';
 import { RARE_BUDGET, type RareAmbient, flash, rareLive, spring } from '../../art/scene/rare';
 import { texture } from '../../art/scene/texture';
 import { twinkle } from '../../art/scene/treasure';
-import { STANCES } from '../../art/style/figure';
 import { type Ctx, makeCanvas, mix, rgba } from '../../art/util';
 import { type CardLive, type CardSprite, registerCardScene } from '../../game/cardArt';
 
@@ -36,22 +34,20 @@ const TAU = Math.PI * 2;
 const INK = '#0e0a0c';
 
 /** The pizza: its middle and radius. */
-const PZ = { x: 226, y: 146, r: 126 };
+const PZ = { x: 262, y: 150, r: 126 };
 /** The round table: its middle and radius (its edge runs down the right of the picture). */
-const TABLE = { x: 210, y: 150, r: 252 };
+const TABLE = { x: 250, y: 150, r: 262 };
 /** The pendant lamp, straight above a point just up and left of the pizza's middle, and its height (units). */
-const LAMP = { x: 206, y: 122, z: 280 };
+const LAMP = { x: 242, y: 126, z: 280 };
 
-/** The loop: out low across the pizza from the right, round its far side, back across the top to Clara's toes, then
- *  off towards the thrower on the right. Three cubic pieces. */
+/** The loop: out low across the table from the right, round the pizza's far side, back across the top and out through
+ *  its crust, then off towards the thrower on the right. Three cubic pieces. */
 type Pt = [number, number];
 const OUT: [Pt, Pt, Pt, Pt] = [[600, 218], [420, 236], [140, 252], [106, 150]];
 const BACK: [Pt, Pt, Pt, Pt] = [[106, 150], [78, 30], [300, -10], [372, 188]];
 const AWAY: [Pt, Pt, Pt, Pt] = [[372, 188], [360, 254], [470, 272], [600, 262]];
 
-/** Clara: her toes' tips (the sole's contact as drawLitFoot takes it, turned so her toes point left), her width. */
-const FOOT = { id: 'clara', x: 402, y: 218, w: 120, turn: 0.75 };
-/** Where the cutter's wheel nicks her toes. */
+/** Where the cutter's wheel bites out through the crust (the loop's end, on the crust's outer ring). */
 const NICK: Pt = [376, 186];
 
 /** The one light: the pendant, warm. */
@@ -494,62 +490,9 @@ function world(ctx: Ctx): void {
   loopGlow(ctx);
 }
 
-// ——— Clara ———
-
-/** Clara in the pendant's light: it comes from the up-left on the picture, which, her foot turned with its toes to the
- *  left, is from her toes and a little from her lit side; the plum dark on her far side and her ankle. */
-const FOOT_LIGHT: FootLight = {
-  key: { from: [-0.82, 0.57], lit: '#ffdcb4', shade: '#4a2c3c' },
-  wash: '#f8dcc4',
-  bounce: { col: '#ffa860', a: 0.42, h: 0.3 },
-  rims: [
-    { from: [-0.82, 0.57], col: '#ffd090', a: 1, w: 6 },
-    { from: [-1, -0.1], col: '#ffc070', a: 0.7, w: 4 },
-  ],
-};
-const ST = STANCES.struck;
-const FOOT_BOX = { x: FOOT.x - 70, y: FOOT.y - 160, w: 200, h: 220 };
-
-function clara(ctx: Ctx): void {
-  const f = litFoot(FOOT.id, ST.pose, FOOT.w, { leg: 26, light: FOOT_LIGHT, res: 2 });
-  // the instep's form: the pendant's highlight on the top of the foot, the ankle darker under the cuff
-  {
-    const fx = f.canvas.getContext('2d')!;
-    const u = (FOOT.w / 220) * f.k;
-    fx.save();
-    fx.globalCompositeOperation = 'source-atop';
-    const hg = fx.createRadialGradient(f.ox - 30 * u, f.oy - 120 * u, 0, f.ox - 30 * u, f.oy - 120 * u, 90 * u);
-    hg.addColorStop(0, rgba('#fff4e0', 0.4));
-    hg.addColorStop(1, rgba('#fff4e0', 0));
-    fx.fillStyle = hg;
-    fx.fillRect(0, 0, f.canvas.width, f.canvas.height);
-    const dg = fx.createLinearGradient(0, f.oy - 290 * u, 0, f.oy - 190 * u);
-    dg.addColorStop(0, rgba('#3a2034', 0.4));
-    dg.addColorStop(1, rgba('#3a2034', 0));
-    fx.fillStyle = dg;
-    fx.fillRect(0, 0, f.canvas.width, f.oy - 190 * u);
-    fx.restore();
-  }
-  terminatorOn(f.canvas, { at: 0.52, depth: 0.72, shade: [0.5, 0.36, 0.44], far: 'right', lift: 0.4 });
-  ctx.save();
-  ctx.translate(FOOT.x, FOOT.y);
-  ctx.rotate(FOOT.turn);
-  // her shadow on the table, off to the lower right of her
-  ctx.save();
-  ctx.translate(6, -6);
-  ctx.globalAlpha = 0.7;
-  ctx.filter = 'brightness(0) blur(3px)';
-  drawLitFoot(ctx, f, { tilt: 0, sx: ST.sx, sy: ST.sy, lift: 0 }, 0, 0, FOOT.w);
-  ctx.restore();
-  ctx.filter = `drop-shadow(0px 0px 0.7px ${INK}) drop-shadow(0px 0px 0.7px ${INK})`;
-  drawLitFoot(ctx, f, { tilt: 0, sx: ST.sx, sy: ST.sy, lift: 0 }, 0, 0, FOOT.w);
-  ctx.restore();
-  f.canvas.width = f.canvas.height = 0;
-}
-
 // ——— the cutter ———
 
-/** The cutter's heading where it nicks her (along the loop, towards the thrower). */
+/** The cutter's heading where it bites out through the crust (along the loop, towards the thrower). */
 const HEAD_E = Math.atan2(BACK_PTS[BACK_PTS.length - 1][1] - BACK_PTS[BACK_PTS.length - 4][1], BACK_PTS[BACK_PTS.length - 1][0] - BACK_PTS[BACK_PTS.length - 4][0]);
 /** The cutter at rest: its wheel at the nick. */
 const WHEEL: Pt = [NICK[0] - 19, NICK[1] + 19];
@@ -667,7 +610,7 @@ function cutter(ctx: Ctx, x: number, y: number, a: number): void {
   ctx.restore();
 }
 
-/** The cutter at rest, nicking her toes, with its shadow on the table under it (it's in the air). */
+/** The cutter at rest, biting out through the crust, with its shadow on the pizza under it (it's in the air). */
 function cutterAtRest(ctx: Ctx): void {
   ctx.save();
   ctx.globalAlpha = 0.45;
@@ -677,18 +620,19 @@ function cutterAtRest(ctx: Ctx): void {
   cutter(ctx, WHEEL[0], WHEEL[1], HEAD_E);
 }
 
-/** The nick in the still: a hot flash at her toes, sparks thrown on along the loop. */
+/** The bite in the still: a hot flash where the wheel cuts out through the crust, embers and crumbs of crust spat out
+ *  ahead of it across the table. */
 function nick(ctx: Ctx): void {
-  // the loop's hot head, where the cutter has just come round to her
+  // the loop's hot head, where the cutter has just come round
   glowAt(ctx, WHEEL[0] - 6, WHEEL[1] - 20, 40, '#ff9a30', 0.45);
-  glowAt(ctx, NICK[0], NICK[1], 66, '#ffb040', 0.55);
-  glowAt(ctx, NICK[0], NICK[1], 20, '#fff6d8', 0.85);
+  glowAt(ctx, NICK[0], NICK[1], 60, '#ffb040', 0.5);
+  glowAt(ctx, NICK[0], NICK[1], 18, '#fff6d8', 0.8);
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 14; i++) {
-    const a = Math.PI * 1.42 + (hash(i, 51) - 0.5) * 0.9;
+  for (let i = 0; i < 12; i++) {
+    const a = SPRAY + (hash(i, 51) - 0.5) * 1.3;
     const r0 = 6 + hash(i, 52) * 6;
-    const r1 = r0 + 14 + hash(i, 53) * 28;
+    const r1 = r0 + 12 + hash(i, 53) * 26;
     ctx.strokeStyle = rgba(i % 3 ? '#ffd070' : '#fff8e0', 0.9);
     ctx.lineWidth = 1.2 + hash(i, 54);
     ctx.beginPath();
@@ -696,8 +640,33 @@ function nick(ctx: Ctx): void {
     ctx.lineTo(NICK[0] + Math.cos(a) * r1, NICK[1] + Math.sin(a) * r1);
     ctx.stroke();
   }
+  // crumbs of crust flying out with them, each lit on its side towards the lamp
+  for (let i = 0; i < 9; i++) {
+    const a = SPRAY + (hash(i, 55) - 0.5) * 1.1;
+    const r = 14 + hash(i, 56) * 34;
+    crumb(ctx, NICK[0] + Math.cos(a) * r, NICK[1] + Math.sin(a) * r, 1.4 + hash(i, 57) * 1.6, a + hash(i, 58) * 3, 1);
+  }
   ctx.restore();
-  twinkle(ctx, NICK[0] - 10, NICK[1] - 6, 14, 1);
+  twinkle(ctx, NICK[0] + 4, NICK[1] - 4, 14, 1);
+}
+
+/** Which way the bite throws its embers and crumbs: ahead of the cutter and out across the table. */
+const SPRAY = HEAD_E - 0.35;
+
+/** A crumb of crust: a little baked lump, its lamp side lit. */
+function crumb(ctx: Ctx, x: number, y: number, r: number, rot: number, a: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = rgba('#5a2e12', a);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.25, r, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = rgba('#e0a860', a);
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.3, -r * 0.25, r * 0.7, r * 0.55, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
 }
 
 const NICK_BOX = { x: NICK[0] - 80, y: NICK[1] - 64, w: 150, h: 130 };
@@ -707,12 +676,11 @@ export const PIZZACUTTER_CARD: CardSceneSpec = {
   id: 'pizzacutter',
   frame: 'window',
   motion: 'idle',
-  focus: { x: 300, y: 150, r: 130 },
+  focus: { x: 290, y: 150, r: 130 },
   budget: RARE_BUDGET,
   textures: ['wood'],
   layers: [
     { id: 'world', draw: (ctx) => world(ctx) },
-    { id: 'clara', motion: 'sprite', box: FOOT_BOX, draw: (ctx) => clara(ctx) },
     { id: 'cutter', motion: 'sprite', box: CUT_BOX, draw: (ctx) => cutterAtRest(ctx) },
     { id: 'nick', motion: 'sprite', box: NICK_BOX, draw: (ctx) => nick(ctx) },
     { id: 'fx', motion: 'top', draw() {} },
@@ -721,10 +689,19 @@ export const PIZZACUTTER_CARD: CardSceneSpec = {
   shade: L.shade({ w: W, h: H }, 0.5, 0.3),
 };
 
-/** The beat (0…1): the cutter leaves her toes, comes in round the loop's far end and whips back along the top to nick
- *  her toes again at HIT. */
-const IN = 0.12;
+/** The beat (0…1): the cutter flies off the crust along its wake and out past the card's right edge to the thrower
+ *  (to IN), is thrown again and comes back in from that edge, out low across the table along the loop (to TURN), round
+ *  its far end and whips back along the top to bite out through the crust again at HIT. Never faded: always on its
+ *  path or off the card. */
+const IN = 0.1;
+const TURN = 0.4;
 const HIT = 0.68;
+/** Its spin through the beat: winding up as it leaves, on round the loop, four whole turns by the bite (so it comes to
+ *  rest at its resting turn), slowing as it lands. */
+const spin = (u: number): number => {
+  const k = Math.min(1, u / HIT);
+  return Math.PI * 8 * (1 - (1 - k) ** 1.6);
+};
 
 /** A point along the return (0 the loop's far end … 1 the nick) and its heading. */
 function on(pts: Pt[], t: number): [number, number, number] {
@@ -739,8 +716,8 @@ function on(pts: Pt[], t: number): [number, number, number] {
 const along = (t: number): [number, number, number] => on(BACK_PTS, t);
 /** Where the loop ends (the nick) and its heading there, which the still's cutter is drawn along. */
 const END = along(1);
-/** How far along the away path the cutter gets before it has faded out. */
-const AWAY_REACH = 0.38;
+/** Past the away path's end (off the card's right), how far on it flies before it's thrown back (units). */
+const AWAY_ON = 140;
 
 // ——— live: the loop stays hot (the ambient) ———
 
@@ -792,17 +769,15 @@ function poolLight(ctx: Ctx, x: number, y: number, r: number, k: number): void {
 }
 
 /** The ambient (all loop, under the beat): heat running along the carved loop the way the cutter went (bright pulses
- *  sliding out and round and back to her toes, kept off her foot and the cutter, which lie over it); steam rising off
- *  the hot pie in slow curling wisps; the pendant's pool breathing a little; the wheel still grinding at her toenail
+ *  sliding out and round and back to the crust, kept off the cutter, which lies over it); steam rising off
+ *  the hot pie in slow curling wisps; the pendant's pool breathing a little; the wheel still biting the crust
  *  (the nick's flash flickering, sparks spitting off it up and away). A function of the loop's phase p only, so the
  *  loop is seamless. */
 function cutterAmbient(k: CardLive): RareAmbient {
-  const cl = k.sprite('clara');
   const ct = k.sprite('cutter');
   const nk = k.sprite('nick');
-  const onClara = coverOf(k, 'clara', cl);
   const onCutter = coverOf(k, 'cutter', ct);
-  const clear = (x: number, y: number) => (1 - onClara(x, y)) * (1 - onCutter(x, y));
+  const clear = (x: number, y: number) => 1 - onCutter(x, y);
   const PULSES = 3;
   const TAIL = 34;
   const N = CARVE.length;
@@ -813,7 +788,7 @@ function cutterAmbient(k: CardLive): RareAmbient {
     return { x: PZ.x + Math.cos(a) * r, y: PZ.y + Math.sin(a) * r, f0: i / NW + hash(i, 63) * 0.08, dx: (hash(i, 64) - 0.5) * 50, dy: -10 - hash(i, 65) * 30, curl: 1 + Math.floor(hash(i, 66) * 2), ph: hash(i, 67) * TAU, s: 22 + hash(i, 68) * 18 };
   });
   const NS = k.calm ? 3 : 8;
-  const sparks = Array.from({ length: NS }, (_, i) => ({ f0: i / NS + hash(i, 71) * 0.05, ang: Math.PI * 1.42 + (hash(i, 72) - 0.5) * 1.1, sp: 60 + hash(i, 73) * 60 }));
+  const sparks = Array.from({ length: NS }, (_, i) => ({ f0: i / NS + hash(i, 71) * 0.05, ang: SPRAY + (hash(i, 72) - 0.5) * 1.2, sp: 60 + hash(i, 73) * 60, crumb: i % 2 === 1 }));
   const SPARK_C = 6;
   return {
     update(p) {
@@ -853,7 +828,8 @@ function cutterAmbient(k: CardLive): RareAmbient {
           ctx.stroke();
         }
       }
-      // sparks off her toenail: streaks thrown up and away from the wheel, falling as they cool
+      // embers and crumbs off the crust: thrown out ahead of the wheel across the table, the embers cooling as they go,
+      // the crumbs tumbling and coming to rest as they fade
       const lit = nk.alpha;
       for (const sp of sparks) {
         const f = (sp.f0 + SPARK_C * p) % 1;
@@ -861,9 +837,20 @@ function cutterAmbient(k: CardLive): RareAmbient {
         if (t >= 1) continue;
         const life = Math.min(1, t / 0.1) * (1 - t) * lit;
         if (life < 0.03) continue;
-        const at = (tt: number): Pt => [NICK[0] + Math.cos(sp.ang) * sp.sp * tt, NICK[1] + Math.sin(sp.ang) * sp.sp * tt + 30 * tt * tt];
+        // (slowing as they skid across the table: straight down on it, no fall)
+        const at = (tt: number): Pt => {
+          const d = sp.sp * (1 - (1 - tt) ** 2) * 0.6;
+          return [NICK[0] + Math.cos(sp.ang) * d, NICK[1] + Math.sin(sp.ang) * d];
+        };
         const [x0, y0] = at(Math.max(0, t - 0.14));
         const [x1, y1] = at(t);
+        if (sp.crumb) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          crumb(ctx, x1, y1, 1.6, sp.ang + t * 9, life);
+          ctx.restore();
+          continue;
+        }
         for (const [w, c, al] of [[4, '#ff7a20', 0.45], [1.9, '#ffd070', 1], [1, '#fff8e0', 1]] as const) {
           ctx.strokeStyle = rgba(c, al * life);
           ctx.lineWidth = w;
@@ -908,12 +895,10 @@ registerCardScene(
     loop: 5,
     at: 1.2,
     dur: 2.2,
-    sprites: { clara: 1, cutter: 1, nick: 1 },
+    sprites: { cutter: 1, nick: 1 },
     setup(k) {
-      const cl = k.sprite('clara');
       const ct = k.sprite('cutter');
       const nk = k.sprite('nick');
-      cl.pivot = [FOOT.x + 60, FOOT.y];
       ct.pivot = [WHEEL[0], WHEEL[1]];
       let u0 = -1;
       let hx = 0;
@@ -922,22 +907,40 @@ registerCardScene(
         beat(u) {
           u0 = u;
           if (u < IN) {
-            // away off her toes towards the thrower, fading
+            // away off the crust along its wake, out past the card's right edge, spinning
             const t = u / IN;
-            const [x, y] = on(AWAY_PTS, t * AWAY_REACH);
-            ct.x = x - AWAY_PTS[0][0];
-            ct.y = y - AWAY_PTS[0][1];
-            ct.rotation = t * 6;
-            ct.alpha = 1 - t;
-          } else if (u < HIT) {
-            // round the loop's far end and back along the top, spinning, faster as it comes
-            const t = (u - IN) / (HIT - IN);
-            const e = t * t * (3 - 2 * t) * 0.15 + t * 0.85;
-            const [x, y, a] = along(0.04 + e * 0.96);
+            let [x, y, a] = on(AWAY_PTS, Math.min(1, t * 1.25));
+            if (t > 0.8) {
+              const k = (t - 0.8) / 0.2;
+              x += Math.cos(a) * AWAY_ON * k;
+              y += Math.sin(a) * AWAY_ON * k;
+            }
             ct.x = x - END[0];
             ct.y = y - END[1];
-            ct.rotation = a - END[2] + (1 - t) * 12;
-            ct.alpha = Math.min(1, (u - IN) / 0.06);
+            // (turning from its resting heading onto the wake's, spinning up)
+            ct.rotation = (a - END[2]) * Math.min(1, t * 4) + spin(u);
+            ct.alpha = 1;
+            hx = x;
+            hy = y;
+          } else if (u < TURN) {
+            // thrown again: in from the right edge, out low across the table along the loop to its far end
+            const t = (u - IN) / (TURN - IN);
+            const [x, y, a] = on(OUT_PTS, t);
+            ct.x = x - END[0];
+            ct.y = y - END[1];
+            ct.rotation = a - END[2] + spin(u);
+            ct.alpha = 1;
+            hx = x;
+            hy = y;
+          } else if (u < HIT) {
+            // round the loop's far end and back along the top, spinning, faster as it comes
+            const t = (u - TURN) / (HIT - TURN);
+            const e = t * t * (3 - 2 * t) * 0.15 + t * 0.85;
+            const [x, y, a] = along(e);
+            ct.x = x - END[0];
+            ct.y = y - END[1];
+            ct.rotation = a - END[2] + spin(u);
+            ct.alpha = 1;
             hx = x;
             hy = y;
           } else {
@@ -947,11 +950,9 @@ registerCardScene(
           }
           // the still's flash and sparks go out as the cutter leaves and are back at the nick
           nk.alpha = u < HIT ? Math.max(0, 1 - u / 0.08) : 1;
-          // her toes jolt at the nick
+          // the cutter bucks as its wheel bites the crust
           const j = u >= HIT ? spring((u - HIT) / (1 - HIT), 3, 0.05) : 0;
-          cl.x = 10 * j;
-          cl.y = -4 * j;
-          cl.rotation = 0.07 * j;
+          if (u >= HIT) ct.rotation = -0.12 * j;
         },
         rest() {
           u0 = -1;
@@ -960,11 +961,13 @@ registerCardScene(
           const u = u0;
           if (u < 0) return;
           // the cutter's hot head as it carves round again
-          if (u > IN && u < HIT) {
-            glowFast(ctx, hx, hy, 34, '#ffa040', 0.6);
-            glowFast(ctx, hx, hy, 12, '#fff4d0', 0.9);
+          if (u < HIT) {
+            // (swelling up as it leaves the bite's glow)
+            const g = Math.min(1, u / 0.05);
+            glowFast(ctx, hx, hy, 34, '#ffa040', 0.6 * g);
+            glowFast(ctx, hx, hy, 12, '#fff4d0', 0.9 * g);
           }
-          // the nick: a flash, a twinkle
+          // the bite: a flash, a twinkle
           const f = flash(Math.max(0, u - HIT), 0.3);
           if (f > 0) {
             glowFast(ctx, NICK[0], NICK[1], 70, '#ffc050', 0.6 * f);
