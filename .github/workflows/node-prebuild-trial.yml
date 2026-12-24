@@ -6,8 +6,12 @@ name: Node prebuild trial
 # compared unit by unit: times, pixels against the packs' near-lossless bound, the fonts Node matched and the emoji
 # sprite icons both ways. No deploy, no secrets, nothing written to the repo: the results go up as an artifact.
 
+# (workflow_dispatch alone can't be run: the file isn't on the default branch, and it mustn't be put there. So a push to
+# this branch only runs it)
 on:
   workflow_dispatch:
+  push:
+    branches: [exp/prebuild-node3]
 
 permissions:
   contents: read
