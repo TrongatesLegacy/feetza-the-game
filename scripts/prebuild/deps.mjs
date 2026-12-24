@@ -33,9 +33,10 @@ const ts = createRequire(import.meta.url)('typescript');
 export const RULE = 2;
 /** Files every unit depends on as they are, whose imports aren't followed: the prebuild's own page (what it
  * harvests, and how; what it calls shows up in T). */
-export const BASE_FILES = ['src/devPrebuild.ts'];
-/** Modules whose imports aren't followed from T (they're the harness: whatever they call that matters runs). */
-const NO_FOLLOW = new Set(['src/devPrebuild.ts', 'src/main.ts']);
+export const BASE_FILES = ['src/devPrebuild.ts', 'src/game/prebuildUnit.ts'];
+/** Modules whose imports aren't followed from T (they're the harness: whatever they call that matters runs).
+ * (src/game/prebuildUnit.ts: the page's unit painting, shared with the experiment that paints in Node.) */
+const NO_FOLLOW = new Set(['src/devPrebuild.ts', 'src/game/prebuildUnit.ts', 'src/main.ts']);
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 

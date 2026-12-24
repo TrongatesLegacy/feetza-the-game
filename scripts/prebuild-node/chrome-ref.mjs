@@ -7,10 +7,14 @@
 //   FEETZA_VITE_PORTS=5800-5899 FEETZA_CDP_PORTS=9850-9950 node scripts/prebuild-node/chrome-ref.mjs --out DIR \
 //     --units pizzas:6,feet:shared2,live:shared2,bg:rooftop --cards chili,calzonebomb
 //   (--cards: a unit of its own for each card, as the cards' buckets paint them; PREBUILD_SWGL=1: Chrome as on CI)
+//   --units-file F: the units of an earlier run instead (its units.json); --prof: every canvas call timed (prof.mjs,
+//   DIR/<unit>/prof.json); --ablate shadow|filter: with --prof, for timing only
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { startChrome, startVite } from '../prebuild/harness.mjs';
+import { installCanvasProf } from './prof.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : d);
@@ -57,21 +61,36 @@ try {
   await tab.go(`${url}?dev&noArtCache&prebuild=plan`);
   await state(tab, ['starting']);
   const all = await tab.eval('return __prebuild.units');
-  const units = want.map((id) => all.find((u) => u.id === id) ?? (() => { throw new Error(`no unit ${id}`); })());
+  // (--list: every unit of the plan, to pick from)
+  if (argv.includes('--list')) writeFileSync(join(OUT, 'all-units.json'), JSON.stringify(all, null, 1));
+  const units = arg('units-file') ? JSON.parse(readFileSync(resolve(arg('units-file')), 'utf8')) : want.map((id) => all.find((u) => u.id === id) ?? (() => { throw new Error(`no unit ${id}`); })());
   for (const id of cards) units.push({ id: `cards:${id}`, kind: 'cards', pack: 'cards', members: [id] });
   writeFileSync(join(OUT, 'units.json'), JSON.stringify(units, null, 1));
   for (const u of units) {
     dir = join(OUT, u.id.replace(/[^a-z0-9]+/gi, '-'));
     mkdirSync(dir, { recursive: true });
     const t0 = Date.now();
+    // (--coverage count|binary: precise coverage on, as the prebuild has it (count: its callCount mode) — it slows JS)
+    const covMode = arg('coverage', '');
+    if (covMode) {
+      await tab.send('Profiler.enable');
+      await tab.send('Profiler.startPreciseCoverage', { callCount: covMode === 'count', detailed: false });
+    }
     await tab.go(`${url}?dev&noArtCache&prebuild=unit`);
     await state(tab, ['starting'], 120_000);
+    if (covMode) await tab.send('Profiler.takePreciseCoverage');
     const tReady = Date.now();
+    if (argv.includes('--prof')) await tab.eval(`window.__prof = (${installCanvasProf.toString()})([CanvasRenderingContext2D.prototype, OffscreenCanvasRenderingContext2D.prototype, Path2D.prototype], ${JSON.stringify({ ablate: arg('ablate', ''), detail: argv.includes('--detail'), eager: argv.includes('--eager') })}); const cb = OffscreenCanvas.prototype.convertToBlob; OffscreenCanvas.prototype.convertToBlob = async function (o) { const t = performance.now(); try { return await cb.call(this, o); } finally { __prof.time('encode png', performance.now() - t, this.width * this.height); } }`);
     await tab.eval(`window.__prebuildGo = ${JSON.stringify(u)}`);
     await state(tab, ['ready', 'running']);
     const r = await tab.eval('return window.__prebuild.result');
+    if (covMode) {
+      await tab.send('Profiler.takePreciseCoverage');
+      await tab.send('Profiler.stopPreciseCoverage');
+    }
     const wallMs = Date.now() - t0;
     writeFileSync(join(dir, 'result.json'), JSON.stringify({ unit: u, ...r, bootMs: tReady - t0, wallMs }));
+    if (argv.includes('--prof')) writeFileSync(join(dir, 'prof.json'), JSON.stringify(await tab.eval('return __prof.report()'), null, 1));
     console.log(`[chrome] ${u.id}: ${Object.keys(r.entries).length} entries, ${r.atlases.length} atlases, paint ${r.ms} ms (page boot ${tReady - t0} ms, ${wallMs} ms in all)`);
   }
 } finally {
