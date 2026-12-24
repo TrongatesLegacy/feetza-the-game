@@ -5,7 +5,7 @@
 // where toes part, no seams where parts overlap, and no outline drawn over the top where the leg covers it.
 
 import { type Ctx, mix, rgba, shade } from '../util';
-import { type Box, type FormOpts, type PathFn, LIGHT, STYLE, pxPerUnit, trace } from './kit';
+import { type Box, type FormOpts, type PathFn, LIGHT, STYLE, pxPerUnit, shadowFrame, trace } from './kit';
 
 function layerLike(ctx: Ctx): [HTMLCanvasElement, Ctx] {
   const c = document.createElement('canvas');
@@ -174,7 +174,7 @@ export function lobe(g: Ctx, path: PathFn, clip: Box, fadeFrom: number, fadeTo: 
   x.shadowOffsetX = lx * size * 0.6 * k;
   x.shadowOffsetY = ly * size * 0.6 * k;
   trace(x, path);
-  x.rect(-3000, -3000, 6000, 6000);
+  shadowFrame(x, size * k, lx * size * 0.6 * k, ly * size * 0.6 * k);
   x.fillStyle = '#000';
   x.fill('evenodd');
   x.shadowColor = rgba(LIGHT.key, lightA);
@@ -182,7 +182,7 @@ export function lobe(g: Ctx, path: PathFn, clip: Box, fadeFrom: number, fadeTo: 
   x.shadowOffsetY = -ly * size * 0.35 * k;
   x.shadowBlur = size * 1.2 * k;
   trace(x, path);
-  x.rect(-3000, -3000, 6000, 6000);
+  shadowFrame(x, size * 1.2 * k, -lx * size * 0.35 * k, -ly * size * 0.35 * k);
   x.fill('evenodd');
   x.restore();
   // keep it in its column and fade it out towards the root

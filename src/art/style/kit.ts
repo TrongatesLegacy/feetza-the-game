@@ -137,6 +137,32 @@ export function outline(ctx: Ctx, path: PathFn, col: string, w = STYLE.outline):
 }
 
 /**
+ * Add to the current path the frame an inner shadow is cast from: traced after a shape and filled even-odd with it,
+ * everything round the shape. It only has to reach as far as the shadow can see from inside the clip, which lies in
+ * the canvas: the canvas, grown by the shadow's offset and its blur's reach (σ = blur / 2, reaching 3σ; 2·blur
+ * here, to spare), as a rect in the current transform's units. The ±3000-unit rect it replaces painted the same
+ * (to a level or two), 5–10× slower on the backdrops that use it most (Chrome's CPU canvas: medusa 43 s, now 4).
+ * (In device pixels instead, the same box rasterised some feet's edges differently: keep it in the transform's
+ * units.)
+ * `blur`, `ox`, `oy`: the shadowBlur and offsets set, in device pixels.
+ */
+export function shadowFrame(ctx: Ctx, blur: number, ox: number, oy: number): void {
+  const m = ctx.getTransform();
+  const rx = Math.ceil(2 * blur + Math.abs(ox)) + 2;
+  const ry = Math.ceil(2 * blur + Math.abs(oy)) + 2;
+  const inv = m.inverse();
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [X, Y] of [[-rx, -ry], [ctx.canvas.width + rx, -ry], [-rx, ctx.canvas.height + ry], [ctx.canvas.width + rx, ctx.canvas.height + ry]]) {
+    const q = inv.transformPoint({ x: X, y: Y });
+    x0 = Math.min(x0, q.x);
+    y0 = Math.min(y0, q.y);
+    x1 = Math.max(x1, q.x);
+    y1 = Math.max(y1, q.y);
+  }
+  ctx.rect(x0, y0, x1 - x0, y1 - y0);
+}
+
+/**
  * Inner shadow (or glow) along a silhouette's inside edge: the area outside the path casts a blurred shadow
  * offset by (dx, dy) design units. A shadow offset towards the light shades the far edges (form shading);
  * a light colour offset away from the light makes a bevel highlight on the near edges.
@@ -152,9 +178,9 @@ export function innerEdge(ctx: Ctx, path: PathFn, col: string, blur: number, dx:
   ctx.shadowBlur = blur * k;
   ctx.shadowOffsetX = dx * k;
   ctx.shadowOffsetY = dy * k;
-  // the path plus a huge rect round it: filled even-odd, that is everything outside the path
+  // the path plus a rect round it: filled even-odd, that is everything outside the path
   trace(ctx, path);
-  ctx.rect(-3000, -3000, 6000, 6000);
+  shadowFrame(ctx, blur * k, dx * k, dy * k);
   ctx.fillStyle = '#000';
   ctx.fill('evenodd');
   ctx.restore();
