@@ -297,7 +297,8 @@ function store(ctx: Ctx, r: () => number, s: Store): void {
   opening(s.z0 + len * 0.1, s.z0 + len * 0.32, 0.55, 1.3, false);
   opening(s.z0 + len * 0.68, s.z0 + len * 0.9, 0.55, 1.3, false);
   // the upper storey's windows, in the sun (or the shade)
-  if (s.h > 2.5) {
+  // (a signed store whose board comes down over them has none: the board fills the upper storey's front)
+  if (s.h > 2.5 && !(s.sign && boardBand(s)[0] < 2.52)) {
     for (const f of [0.18, 0.62]) opening(s.z0 + len * f, s.z0 + len * (f + 0.2), 2.05, 2.5, false);
   }
   ctx.restore();
@@ -308,21 +309,8 @@ function store(ctx: Ctx, r: () => number, s: Store): void {
   quad(s.z0, s.z1, s.h - 0.17, s.h - 0.12);
   ctx.fillStyle = rgba(lit ? '#ffe0b0' : '#a08868', lit ? 0.45 : 0.25);
   ctx.fill();
-  // the sign on the false front, over the porch
-  if (s.sign) {
-    // (a little back from its middle, so a near store's sign stays on the card)
-    const zm = s.z0 + (s.z1 - s.z0) * 0.62;
-    const [sx, sy] = P(zm, s.h > 2.5 ? s.h - 0.22 : PORCH + 0.35);
-    const sc = (K / zm) * 0.006;
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.scale(sc * 0.42, sc);
-    ctx.fillStyle = lit ? '#f0e0c0' : '#c8b498';
-    ctx.font = 'bold 60px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(s.sign, 0, 20);
-    ctx.restore();
-  }
+  // the sign: a painted board on the false front under the cornice, in the facade's own plane
+  if (s.sign) signboard(ctx, s, lit);
   // the porch roof's edge and its posts, standing at the boardwalk's edge
   const zp = (z: number, y = PORCH): [number, number] => [gx(X - s.side * BOARD, z), gy(z) - (y * K) / z];
   ctx.fillStyle = lit ? '#6a4228' : '#3a2418';
@@ -382,6 +370,136 @@ function store(ctx: Ctx, r: () => number, s: Store): void {
     ctx.fill();
   }
   void r;
+}
+/** A signed store's board, from y0 to y1 up its false front (under the cornice's lip). */
+const boardBand = (s: Store): [number, number] => [s.h - 0.58, s.h - 0.2];
+/** Each sign's board and its lettering. */
+const BOARDS: Record<string, { board: string; ink: string; letter: string; edge?: number }> = {
+  SALOON: { board: '#5a1c14', ink: '#1a0a06', letter: '#f2e2bc' },
+  BANK: { board: '#3a2616', ink: '#160c06', letter: '#f2cc6a' },
+  // (dark letters on a pale board: a fine edge, or the ink swallows them far off)
+  HOTEL: { board: '#eadcb8', ink: '#1a0806', letter: '#6e1c10', edge: 0.05 },
+  JAIL: { board: '#24201c', ink: '#0c0a08', letter: '#e8e0cc' },
+  GENERAL: { board: '#2e3e2c', ink: '#0e140c', letter: '#f2e4bc' },
+};
+// The signs lie flat on their storefronts (Tron, 2026-12-24, on t2: "the building names are incorrectly angled with the
+// buildings"). A storefront's face is the plane X = ±EDGE: on it a point at depth z, height y is at screen x = VPX + XK/z
+// (x depends on z alone, so the face's verticals stay vertical) and y = HOR + K(1 - y)/z, a straight line in x for a
+// given y: the board's top and bottom, its lettering's cap line and baseline, all run to the vanishing point, and the
+// letters narrow and shorten with depth. So the board and its lettering are painted flat on a small scratch canvas (in
+// the board's own units, the letters their true shape) and laid on the face a device pixel's column at a time: each
+// column is one depth, where the mapping is only a vertical scale, so a column of the scratch canvas drawn into it is
+// the exact projection (a proper projective map, not a skew). The board's edge is inked over it in the face's lines.
+function signboard(ctx: Ctx, s: Store, lit: boolean): void {
+  const X = s.side * EDGE;
+  const len = s.z1 - s.z0;
+  const [y0, y1] = boardBand(s);
+  const pal = BOARDS[s.sign] ?? BOARDS.GENERAL;
+  const tone = (c: string) => (lit ? c : mix(c, '#2a1a20', 0.42));
+  // (where the face leaves the card, the board starts a little inside it: x at 12 from the edge; the nearest stores,
+  // SALOON and JAIL, run off the card before it, so theirs isn't drawn)
+  const zEdge = (Math.abs(X) * K) / (s.side > 0 ? W - 12 - VPX : VPX - 12);
+  const za0 = Math.max(s.z0 + len * 0.1, zEdge);
+  const zb0 = s.z1 - len * 0.1;
+  if (zb0 - za0 < 0.4) return;
+  // the board's flat painting: its size in face units, the letters fitted to it
+  const bh = y1 - y0;
+  const em = bh * 0.62;
+  const m = ctx.getTransform();
+  const dpr = Math.max(1, Math.hypot(m.a, m.b));
+  // (the letters at their true width; the board as long as they need, up to the face's room, condensed past that)
+  const [mcv, mc] = makeCanvas(1, 1);
+  mc.font = `bold 100px Georgia, serif`;
+  const tw = (mc.measureText(s.sign).width / 100) * em * 1.12;
+  const bl = Math.min(zb0 - za0, tw + bh * 0.9);
+  const zm = za0 + (zb0 - za0) * 0.5;
+  const za = zm - bl / 2;
+  const zb = zm + bl / 2;
+  // (sharp at the near end: as many scratch pixels to a face unit as the near end has screen pixels, and half again)
+  const ppu = (K / za) * dpr * 1.5;
+  const [src, sc] = makeCanvas(bl * ppu, bh * ppu);
+  const sw = src.width;
+  const sh = src.height;
+  const u = sh / bh;
+  sc.fillStyle = tone(pal.board);
+  sc.fillRect(0, 0, sw, sh);
+  // (two plank joints along it, the paint worn paler at the top, darker at the foot)
+  const wear = sc.createLinearGradient(0, 0, 0, sh);
+  wear.addColorStop(0, rgba('#fff4dc', lit ? 0.14 : 0.06));
+  wear.addColorStop(0.5, rgba('#fff4dc', 0));
+  wear.addColorStop(1, rgba('#1a0c06', 0.22));
+  sc.fillStyle = wear;
+  sc.fillRect(0, 0, sw, sh);
+  sc.strokeStyle = rgba('#1a0c06', 0.3);
+  sc.lineWidth = Math.max(1, 0.012 * u);
+  for (const f of [0.34, 0.68]) {
+    sc.beginPath();
+    sc.moveTo(0, sh * f);
+    sc.lineTo(sw, sh * f);
+    sc.stroke();
+  }
+  // (an inked frame, a fine pinstripe of the lettering's colour inside it)
+  sc.strokeStyle = tone(pal.ink);
+  sc.lineWidth = 0.05 * u;
+  sc.strokeRect(0.025 * u, 0.025 * u, sw - 0.05 * u, sh - 0.05 * u);
+  sc.strokeStyle = rgba(tone(pal.letter), 0.7);
+  sc.lineWidth = 0.014 * u;
+  sc.strokeRect(0.07 * u, 0.07 * u, sw - 0.14 * u, sh - 0.14 * u);
+  // the lettering: inked, its strokes outlined, filled in the sign's colour
+  const fpx = em * u;
+  sc.font = `bold ${fpx}px Georgia, serif`;
+  sc.textAlign = 'center';
+  sc.textBaseline = 'alphabetic';
+  const met = sc.measureText(s.sign);
+  const room = sw - 0.36 * u;
+  const squeeze = Math.min(1, room / (met.width * 1.06));
+  const cap = met.actualBoundingBoxAscent;
+  sc.save();
+  sc.translate(sw / 2, sh / 2 + cap / 2);
+  sc.scale(squeeze, 1);
+  sc.lineJoin = 'round';
+  sc.strokeStyle = tone(pal.ink);
+  sc.lineWidth = fpx * (pal.edge ?? 0.15);
+  sc.strokeText(s.sign, 0, 0);
+  sc.fillStyle = tone(pal.letter);
+  sc.fillText(s.sign, 0, 0);
+  sc.restore();
+  // laid on the face, column by column (a device pixel wide; each a hair over its neighbour so no seam shows)
+  const xAt = (z: number) => VPX + (X * K) / z;
+  const zAt = (x: number) => (X * K) / (x - VPX);
+  // (the scratch canvas runs left to right on the card: near to far on the left side, far to near on the right)
+  const uAt = (z: number) => (s.side < 0 ? (z - za) / bl : (zb - z) / bl) * sw;
+  const x0 = Math.min(xAt(za), xAt(zb));
+  const x1 = Math.max(xAt(za), xAt(zb));
+  const step = 1 / dpr;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  for (let xl = x0; xl < x1; xl += step) {
+    const xr = Math.min(x1, xl + step);
+    const ua = Math.max(0, Math.min(sw, uAt(zAt(xl))));
+    const ub = Math.max(0, Math.min(sw, uAt(zAt(xr))));
+    const zc = zAt((xl + xr) / 2);
+    const top = gy(zc) - (y1 * K) / zc;
+    const bot = gy(zc) - (y0 * K) / zc;
+    ctx.drawImage(src, Math.min(ua, ub), 0, Math.max(0.01, Math.abs(ub - ua)), sh, xl, top, xr - xl + step * 0.4, bot - top);
+  }
+  // (its edge inked in the face's own lines: top and bottom run to the vanishing point, its ends stand upright)
+  const P = (z: number, y: number): [number, number] => [xAt(z), gy(z) - (y * K) / z];
+  ctx.beginPath();
+  ctx.moveTo(...P(za, y0));
+  ctx.lineTo(...P(zb, y0));
+  ctx.lineTo(...P(zb, y1));
+  ctx.lineTo(...P(za, y1));
+  ctx.closePath();
+  ctx.strokeStyle = tone(pal.ink);
+  ctx.lineWidth = Math.max(1.2, 4 / za);
+  ctx.lineJoin = 'miter';
+  ctx.stroke();
+  ctx.restore();
+  // (the scratch canvases let go at once: nothing kept)
+  src.width = src.height = 0;
+  mcv.width = mcv.height = 0;
 }
 const ctxPath = (s: Store, P: (z: number, y: number) => [number, number]) => {
   const p = new Path2D();
