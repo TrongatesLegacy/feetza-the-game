@@ -768,21 +768,26 @@ function paintHead(ctx: Ctx, mood: 0 | 1 | 2): void {
   // the gape inked across it; open (a honk), the two mandibles part from the gape's corner at the face, the sky
   // showing between them and the tongue lying in the lower one.
   const o = open;
+  // (the bill sits high on the face, as a goose's does: its top runs on from the forehead at the eye's height, the gape's
+  // corner a little ahead of and below the eye; drawn BY units up from where it was, its base running back into the
+  // face, where the feathers' edge hides it)
+  ctx.save();
+  ctx.translate(0, BY);
   const upperTop = (c: Ctx) => {
-    c.moveTo(-15, -13);
+    c.moveTo(-11, -13);
     c.quadraticCurveTo(-31, -14 - o * 5, -44, -5 - o * 9);
     c.quadraticCurveTo(-47.5, -2 - o * 9, -43, -1 - o * 8);
   };
   const lowerBottom = (c: Ctx) => {
     c.lineTo(-39, 2.5 + o * 7);
-    c.quadraticCurveTo(-28, 5 + o * 4, -16, 4.5);
+    c.quadraticCurveTo(-28, 5 + o * 4, -11, 4.5);
   };
   if (!open) {
     const bill = (c: Ctx) => {
       upperTop(c);
       c.quadraticCurveTo(-42, 1.5, -39, 2.2);
       lowerBottom(c);
-      c.lineTo(-15, -13);
+      c.lineTo(-11, -13);
       c.closePath();
     };
     solid(ctx, bill, { x: -48, y: -16, w: 34, h: 22 }, 'plastic', '#ff9a34', { line: 1.6 });
@@ -790,22 +795,22 @@ function paintHead(ctx: Ctx, mood: 0 | 1 | 2): void {
       // the lower mandible a shade deeper, under the gape
       ctx.fillStyle = rgba('#c05a14', 0.35);
       ctx.beginPath();
-      ctx.moveTo(-16, -0.5);
+      ctx.moveTo(-11, -0.5);
       ctx.quadraticCurveTo(-30, -0.5, -44, -0.5);
       ctx.lineTo(-44, 8);
-      ctx.lineTo(-16, 8);
+      ctx.lineTo(-11, 8);
       ctx.closePath();
       ctx.fill();
     });
   } else {
     const upper = (c: Ctx) => {
       upperTop(c);
-      c.quadraticCurveTo(-30, -4, -16, -0.5);
-      c.lineTo(-15, -13);
+      c.quadraticCurveTo(-30, -4, -11, -0.5);
+      c.lineTo(-11, -13);
       c.closePath();
     };
     const lower = (c: Ctx) => {
-      c.moveTo(-16, -0.5);
+      c.moveTo(-11, -0.5);
       c.quadraticCurveTo(-30, 1, -41, 6.5);
       c.quadraticCurveTo(-42, 8.5, -39, 9.5);
       lowerBottom(c);
@@ -838,8 +843,8 @@ function paintHead(ctx: Ctx, mood: 0 | 1 | 2): void {
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-41, -0.6);
-    ctx.quadraticCurveTo(-28, -0.8, -17, -0.2);
-    ctx.quadraticCurveTo(-15.5, 0.5, -15, 2);
+    ctx.quadraticCurveTo(-28, -0.8, -14, -0.4);
+    ctx.quadraticCurveTo(-12.5, 0, -12, 1.2);
     ctx.stroke();
   }
   // the nail at the tip and the nostril
@@ -850,15 +855,88 @@ function paintHead(ctx: Ctx, mood: 0 | 1 | 2): void {
   ctx.beginPath();
   ctx.ellipse(-25, -8.5 - o * 2.5, 2.4, 1, -0.15 - o * 0.2, 0, TAU);
   ctx.fill();
+  ctx.restore();
+  // where the bill meets the face: the feathers' one curved edge, down from the forehead round the upper bill's base to
+  // the gape's corner, then forward under the lower bill as the chin; the face's white laid over the bill's base behind
+  // it (fading into the face, which is the neck's one outline under it), a little shade on the bill along the edge
+  const fl: [number, number][] = [
+    [-16.9, BY - 13.4],
+    [-14.6, BY - 9.5],
+    [-13, BY - 5],
+    [-12.3, BY - 0.4],
+    // (on down past the gape's corner, behind the lower bill's base: it's tucked into the face under the upper one's)
+    [-12.4, BY + 5.5],
+  ];
+  const face = ctx.createLinearGradient(-13, 0, -6, 0);
+  face.addColorStop(0, '#f7f1e6');
+  face.addColorStop(0.7, '#f6f2ec');
+  face.addColorStop(1, rgba('#f6f2ec', 0));
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.moveTo(fl[0][0], fl[0][1] - 1.5);
+  ctx.bezierCurveTo(fl[1][0], fl[1][1], fl[2][0], fl[2][1], fl[3][0], fl[3][1]);
+  ctx.lineTo(fl[4][0], fl[4][1]);
+  ctx.lineTo(-5, BY + 6);
+  ctx.lineTo(-5, BY - 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba('#8a4416', 0.6);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(fl[0][0] - 0.8, fl[0][1] + 0.4);
+  ctx.bezierCurveTo(fl[1][0] - 0.8, fl[1][1], fl[2][0] - 0.8, fl[2][1], fl[3][0] - 0.8, fl[3][1]);
+  ctx.stroke();
+  // the chin: the throat's feathers running forward under the lower bill, its underside flowing on into the head's
+  // outline (no step); its top the lower bill's underside, which it tucks in under
+  const under = (sx: number): [number, number] => {
+    // (the lower bill's underside: lowerBottom's curve, in the head's frame)
+    const ax = -39;
+    const ay = 2.5 + o * 7 + BY;
+    const cx = -28;
+    const cy = 5 + o * 4 + BY;
+    const bx = -11;
+    const by = 4.5 + BY;
+    const m = 1 - sx;
+    return [m * m * ax + 2 * m * sx * cx + sx * sx * bx, m * m * ay + 2 * m * sx * cy + sx * sx * by];
+  };
+  const S0 = 0.6;
+  const tip = under(S0);
+  const chin = new Path2D();
+  chin.moveTo(-11.4, 12);
+  chin.quadraticCurveTo(-14, tip[1] + 5, tip[0], tip[1] + 0.6);
+  for (let i = 1; i <= 8; i++) chin.lineTo(...under(S0 + ((1 - S0) * i) / 8));
+  chin.lineTo(-8, BY + 4);
+  chin.lineTo(-8, 12);
+  chin.closePath();
+  ctx.fillStyle = '#f3ede4';
+  ctx.fill(chin);
+  ctx.strokeStyle = '#4a4458';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-11.4, 12);
+  ctx.quadraticCurveTo(-14, tip[1] + 5, tip[0], tip[1] + 0.6);
+  ctx.stroke();
+  // (the lower bill's shade on the chin under it)
+  ctx.strokeStyle = rgba('#8a88b0', 0.4);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let i = 0; i <= 8; i++) {
+    const [x, y] = under(S0 + ((1 - S0) * i) / 8);
+    if (i) ctx.lineTo(x, y + 1.2);
+    else ctx.moveTo(x, y + 1.2);
+  }
+  ctx.stroke();
   // the eye
   if (mood === 2) {
     ctx.strokeStyle = '#1a1418';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-7, -26);
-    ctx.lineTo(-1, -22);
-    ctx.lineTo(-7, -18);
+    // (squeezed shut: a chevron pointing forward, towards the bill, as a shut eye on a left-facing head does)
+    ctx.moveTo(-1, -26);
+    ctx.lineTo(-7, -22);
+    ctx.lineTo(-1, -18);
     ctx.stroke();
   } else {
     const er = mood === 1 ? 5 : 4.2;
@@ -953,6 +1031,8 @@ interface Parts {
 }
 /** Where each sprite's origin sits in its canvas. */
 const HEAD_O = { x: 52, y: 42, w: 74, h: 56 };
+/** How far up the bill sits from where it was first drawn (head units): its top on from the forehead at the eye. */
+const BY = -8;
 /** (the nest's canvas runs 64 units up from its centre: the heap of coins at its front left, and the coins tumbling at
  *  its crest, stand up to about 58; Tron's note, 2026-12-22: at 34 the canvas's top edge cut the heap flat) */
 const NEST_O = { x: NEST.rx + 12, y: 64, w: NEST.rx * 2 + 24, h: 64 + NEST.ry + 22 };
@@ -1049,7 +1129,7 @@ function goosePose(t: number): GoosePose {
   let ha = look * 0.08;
   let rise = 0;
   // (her breathing: a slow swell of her body all through the loop, so she's never quite still)
-  let sy = 1 + 0.012 * Math.sin(phase(t, 3, w(0.5) * TAU));
+  let sy = 1 + 0.02 * Math.sin(phase(t, 3, w(0.5) * TAU));
   let tilt = 0;
   let mood: 0 | 1 | 2 = 0;
   // the honks: up and forward, beak wide
@@ -1180,7 +1260,7 @@ function goose(ctx: Ctx, P: Parts, t: number): { hx: number; hy: number } {
     const y = m * m * m * p0[1] + 3 * m * m * t1 * p1[1] + 3 * m * t1 * t1 * p2[1] + t1 * t1 * t1 * p3[1];
     // (thickest at the breast, thinnest a little under the head, widening again into the throat and the back of the
     // skull)
-    pts.push([x, y, 10.5 * HS + (28 - 10.5 * HS) * (1 - t1) ** 1.6 + 3.5 * HS * ease(sat((t1 - 0.6) / 0.4))]);
+    pts.push([x, y, 8.5 * HS + (27 - 8.5 * HS) * (1 - t1) ** 1.4 + 5.5 * HS * ease(sat((t1 - 0.62) / 0.38))]);
   }
   // up the head: from the throat (local y 8) to the skull's middle (y -22), swelling from the neck's width to the
   // skull's (the cheeks fullest a little under the eye)
