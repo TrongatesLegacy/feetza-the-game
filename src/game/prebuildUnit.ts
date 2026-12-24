@@ -239,8 +239,8 @@ export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitH
   if (u.kind !== 'bg') {
     const n0 = randomCount();
     for (let i = 0; i < 10; i++) await frame();
-    // real-time: a short idle wait, not gameplay
-    await new Promise((res) => setTimeout(res, 100));
+    // visual-only: the prebuild page idles 100 ms (as the page's own sleep did), no gameplay
+    await new Promise<void>((res) => setTimeout(() => res(), 100));
     if (randomCount() !== n0) throw new Error(`the page drew randomness while idle (${randomCount() - n0} draws in ten frames): the members' paints can't be told apart from it`);
   }
   const out = { atlases: [] as UnitAtlas[], entries: {} as Record<string, PackEntry> };

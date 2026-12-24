@@ -7,7 +7,7 @@
 //
 //   node scripts/prebuild-node/compare.mjs --chrome DIR --node DIR --out DIR [--tag T]
 
-import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -18,6 +18,36 @@ const arg = (k, d) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1
 const [CH, ND, OUT] = ['chrome', 'node', 'out'].map((k) => resolve(arg(k)));
 /** --tag T: names the outputs (diff-T-<unit>.png, compare-T.json), to keep several comparisons apart. */
 const TAG = arg('tag', '') ? `${arg('tag')}-` : '';
+/** The packs' near-lossless bound (cwebp -near_lossless 40: at most 4 levels a channel, about 50 dB). An image past
+ *  either gets a diff image of its own in DIR/out-of-bound/ (at most OOB_MAX a unit). */
+const BOUND_MAX = 4;
+const BOUND_DB = 50;
+const OOB_MAX = 24;
+mkdirSync(join(OUT, 'out-of-bound'), { recursive: true });
+/** The sprites unit's 'sprites' entry (the title's sprites, the wave events and the traits' emoji icons), Chrome
+ *  above Node, labelled: DIR/sprites-sheet.png. */
+async function spriteSheet(names, A, B, file) {
+  const cell = 96;
+  const cols = 12;
+  const rows = Math.ceil(A.length / cols);
+  const out = createCanvas(cols * (cell + 6), rows * (cell * 2 + 18));
+  const x = out.getContext('2d');
+  x.fillStyle = '#3a3a3a';
+  x.fillRect(0, 0, out.width, out.height);
+  A.forEach((a, i) => {
+    const b = B[i];
+    const [cx, cy] = [(i % cols) * (cell + 6), Math.floor(i / cols) * (cell * 2 + 18)];
+    for (const [j, im] of [a, b].entries()) {
+      if (!im) continue;
+      const s = Math.min(cell / im.w, cell / im.h, 2);
+      x.drawImage(im.c, cx + (cell - im.w * s) / 2, cy + j * cell + (cell - im.h * s) / 2, im.w * s, im.h * s);
+    }
+    x.fillStyle = '#fff';
+    x.font = '10px sans-serif';
+    x.fillText(String(names[i] ?? i).slice(0, 16), cx + 2, cy + cell * 2 + 12);
+  });
+  writeFileSync(file, out.encodeSync('png'));
+}
 
 async function atlases(dir, r) {
   return Promise.all(r.atlases.map(async (a) => loadImage(readFileSync(join(dir, `${a.ref}.png`)))));
@@ -93,7 +123,7 @@ for (const name of readdirSync(CH).filter((n) => existsSync(join(CH, n, 'result.
   const rc = JSON.parse(readFileSync(join(CH, name, 'result.json'), 'utf8'));
   const rn = JSON.parse(readFileSync(join(ND, name, 'result.json'), 'utf8'));
   const [ic, inn] = [await atlases(join(CH, name), rc), await atlases(join(ND, name), rn)];
-  const st = { unit: name, kind: rc.unit.kind, chromeMs: rc.ms, nodeMs: rn.ms, chromeWall: rc.wallMs, nodeWall: rn.wallMs, keys: 0, missing: [], extra: [], images: 0, sizeMismatch: [], px: 0, d2: 0, d8: 0, d32: 0, max: 0, se: 0, worst: null };
+  const st = { unit: name, kind: rc.unit.kind, chromeMs: rc.ms, nodeMs: rn.ms, chromeWall: rc.wallMs, nodeWall: rn.wallMs, keys: 0, missing: [], extra: [], images: 0, sizeMismatch: [], px: 0, d2: 0, d8: 0, d32: 0, max: 0, se: 0, worst: null, overMax: 0, underDb: 0, oob: [] };
   for (const [key, e] of Object.entries(rc.entries)) {
     const en = rn.entries[key];
     if (!en) {
@@ -137,10 +167,21 @@ for (const name of readdirSync(CH).filter((n) => existsSync(join(CH, n, 'result.
       st.se += fse;
       st.max = Math.max(st.max, fmax);
       const psnr = fse ? 10 * Math.log10((255 * 255) / (fse / (a.w * a.h * 4))) : 99;
+      if (fmax > BOUND_MAX) st.overMax++;
+      if (psnr < BOUND_DB) st.underDb++;
+      if ((fmax > 32 || psnr < BOUND_DB) && st.oob.length < OOB_MAX) {
+        const nm = Array.isArray(e.d?.sprites) ? [...e.d.sprites, ...(e.d.events ?? [])][fi] : Array.isArray(e.d?.props) ? e.d.props[fi] : null;
+        st.oob.push({ key: `${key}#${fi}`, name: nm ?? undefined, psnr: +psnr.toFixed(1), max: fmax });
+        diffImage(a, b, join(OUT, 'out-of-bound', `${TAG}${name}-${`${key}-${fi}${nm ? `-${nm}` : ''}`.replace(/[^a-z0-9_-]+/gi, '-')}.png`));
+      }
       if (!st.worst || psnr < st.worst.psnr) st.worst = { key: `${key}#${fi}`, psnr: +psnr.toFixed(1), max: fmax, a, b };
     }
   }
   for (const k of Object.keys(rn.entries)) if (!rc.entries[k]) st.extra.push(k);
+  if (rc.entries.sprites && rn.entries.sprites) {
+    const e = rc.entries.sprites;
+    await spriteSheet([...(e.d?.sprites ?? []), ...(e.d?.events ?? [])], e.f.map((f) => cut(ic, f)), rn.entries.sprites.f.map((f) => cut(inn, f)), join(OUT, `${TAG}sprites-sheet.png`));
+  }
   if (st.worst) {
     diffImage(st.worst.a, st.worst.b, join(OUT, `diff-${TAG}${name}.png`));
     delete st.worst.a;
@@ -151,6 +192,17 @@ for (const name of readdirSync(CH).filter((n) => existsSync(join(CH, n, 'result.
   rows.push(st);
 }
 writeFileSync(join(OUT, `compare-${TAG}json`.replace(/-json$/, '.json')), JSON.stringify(rows, null, 1));
+// (a table for the report: times both ways, the bound)
+const md = ['| unit | kind | images | max | PSNR dB | images > 4 levels | images < 50 dB | worst | Chrome paint ms | Node paint ms | ratio | Chrome wall ms | Node wall ms |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+for (const r of rows) {
+  if (r.note) md.push(`| ${r.unit} | | | | | | | ${r.note} | | | | | |`);
+  else md.push(`| ${r.unit} | ${r.kind} | ${r.images} | ${r.max} | ${r.psnr} | ${r.overMax} | ${r.underDb} | ${r.worst?.key} (${r.worst?.psnr} dB, max ${r.worst?.max}) | ${r.chromeMs} | ${r.nodeMs} | ${(r.nodeMs / r.chromeMs).toFixed(2)}× | ${r.chromeWall} | ${r.nodeWall} |`);
+}
+const ok = rows.filter((r) => !r.note);
+const sum = (k) => ok.reduce((a, r) => a + (r[k] ?? 0), 0);
+md.push(`| **all** | | ${sum('images')} | | | ${sum('overMax')} | ${sum('underDb')} | | ${sum('chromeMs')} | ${sum('nodeMs')} | ${(sum('nodeMs') / sum('chromeMs')).toFixed(2)}× | ${sum('chromeWall')} | ${sum('nodeWall')} |`);
+for (const r of ok) if (r.oob.length || r.missing.length || r.extra.length || r.sizeMismatch.length) md.push('', `**${r.unit}**: ${[r.oob.length ? `out of bound: ${r.oob.map((o) => `${o.key}${o.name ? ` (${o.name})` : ''} ${o.psnr} dB max ${o.max}`).join(', ')}` : '', r.missing.length ? `missing in Node: ${r.missing.join(', ')}` : '', r.extra.length ? `only in Node: ${r.extra.join(', ')}` : '', r.sizeMismatch.length ? `sizes differ: ${r.sizeMismatch.join('; ')}` : ''].filter(Boolean).join('; ')}`);
+writeFileSync(join(OUT, `${TAG}table.md`), md.join('\n') + '\n');
 const pct = (n, px) => `${((100 * n) / Math.max(1, px)).toFixed(2)}%`;
 console.log('unit                 imgs  px(M)  >2       >8       >32      max  PSNR   worst (PSNR)                     chrome ms  node ms');
 for (const r of rows) {

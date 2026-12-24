@@ -70,15 +70,17 @@ try {
     dir = join(OUT, u.id.replace(/[^a-z0-9]+/gi, '-'));
     mkdirSync(dir, { recursive: true });
     const t0 = Date.now();
-    // (--coverage count|binary: precise coverage on, as the prebuild has it (count: its callCount mode) — it slows JS)
+    // (--coverage count|binary|prebuild: precise coverage on — it slows JS. prebuild: as scripts/prebuild/run.mjs has
+    // it now, counting while the page loads, then binary from the take after the load, while it paints)
     const covMode = arg('coverage', '');
     if (covMode) {
       await tab.send('Profiler.enable');
-      await tab.send('Profiler.startPreciseCoverage', { callCount: covMode === 'count', detailed: false });
+      await tab.send('Profiler.startPreciseCoverage', { callCount: covMode !== 'binary', detailed: false });
     }
     await tab.go(`${url}?dev&noArtCache&prebuild=unit`);
     await state(tab, ['starting'], 120_000);
     if (covMode) await tab.send('Profiler.takePreciseCoverage');
+    if (covMode === 'prebuild') await tab.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
     const tReady = Date.now();
     if (argv.includes('--prof')) await tab.eval(`window.__prof = (${installCanvasProf.toString()})([CanvasRenderingContext2D.prototype, OffscreenCanvasRenderingContext2D.prototype, Path2D.prototype], ${JSON.stringify({ ablate: arg('ablate', ''), detail: argv.includes('--detail'), eager: argv.includes('--eager') })}); const cb = OffscreenCanvas.prototype.convertToBlob; OffscreenCanvas.prototype.convertToBlob = async function (o) { const t = performance.now(); try { return await cb.call(this, o); } finally { __prof.time('encode png', performance.now() - t, this.width * this.height); } }`);
     await tab.eval(`window.__prebuildGo = ${JSON.stringify(u)}`);

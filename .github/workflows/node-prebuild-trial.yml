@@ -1,0 +1,84 @@
+name: Node prebuild trial
+
+# Experiment (branch exp/prebuild-node3, never on main): the prebuild's units painted twice on GitHub's ubuntu runner,
+# by CI-mode Chrome exactly as packs.yml paints them (the prebuild page, SwiftShader and the CPU 2D canvas, the
+# prebuild's coverage) and by round 2's Node painter (@napi-rs/canvas behind scripts/prebuild-node/shim.mjs), then
+# compared unit by unit: times, pixels against the packs' near-lossless bound, the fonts Node matched and the emoji
+# sprite icons both ways. No deploy, no secrets, nothing written to the repo: the results go up as an artifact.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        # (bash -eo pipefail: a failing paint fails its step, though its log is tee'd)
+        shell: bash
+    env:
+      UNITS: pizzas:6,feet:shared2,live:shared2,bg:rooftop,bg:kraken,bg:oldtown,bg:space,bg:zeus,feet:act5,live:act5,pizzas:0,thumbs:foot:0,cards:3,sprites
+      CARDS: chili,calzonebomb
+    steps:
+      # (packs.yml's setup: the same Node, npm ci and cwebp)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - name: The runner
+        run: |
+          mkdir -p results
+          {
+            echo "## runner"; uname -a; nproc; lscpu | grep -E 'Model name|^CPU\(s\)'; free -m
+            echo "## node"; node --version
+            echo "## chrome"; (google-chrome --version || true); which google-chrome || true
+            echo "## fontconfig matches (what Chrome draws a family it hasn't with)"
+            for f in 'Georgia' 'Impact' 'Arial Black' 'Arial' 'Times New Roman' 'Courier New' 'Comic Sans MS' 'system-ui' 'sans-serif' 'serif' 'monospace' 'cursive' 'emoji' 'Noto Color Emoji'; do
+              printf '%-18s %s\n' "$f" "$(fc-match -f '%{family} | %{style} | %{file}' "$f")"
+            done
+            echo "## colour emoji fonts"; fc-list | grep -i -E 'emoji|color' || echo none
+            echo "## all font families"; fc-list : family | sort -u
+          } > results/runner.txt 2>&1
+          cat results/runner.txt
+      # Chrome, as packs.yml paints (CI=true on the runner: harness.mjs's SwiftShader and CPU-canvas flags), the
+      # prebuild's coverage on (counting while the page loads, binary while it paints); one page at a time
+      - name: Paint in Chrome
+        run: node scripts/prebuild-node/chrome-ref.mjs --out ref/chrome --list --coverage prebuild --units "$UNITS" --cards "$CARDS" 2>&1 | tee results/chrome.log
+      # the Node painter on the same units (units.json: the members Chrome painted), coverage on (binary)
+      - name: Paint in Node 22
+        run: node scripts/prebuild-node/run.mjs --units ref/chrome/units.json --out ref/node22 2>&1 | tee results/node22.log
+      - name: Compare (Node 22)
+        run: node scripts/prebuild-node/compare.mjs --chrome ref/chrome --node ref/node22 --out results --tag node22 2>&1 | tee results/compare-node22.log
+      # (round 2 timed on Node 26: V8 14.6 ran the ray-marched cards ~15% faster than Node 24's)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Paint in Node 26
+        continue-on-error: true
+        run: |
+          node --version
+          node scripts/prebuild-node/run.mjs --units ref/chrome/units.json --out ref/node26 2>&1 | tee results/node26.log
+      - name: Compare (Node 26)
+        continue-on-error: true
+        run: node scripts/prebuild-node/compare.mjs --chrome ref/chrome --node ref/node26 --out results --tag node26 2>&1 | tee results/compare-node26.log
+      - name: Fonts Node matched
+        if: always()
+        run: |
+          node -e "const fs=require('fs');for(const v of ['node22','node26']){const d='ref/'+v;if(!fs.existsSync(d))continue;for(const u of fs.readdirSync(d)){const f=d+'/'+u+'/result.json';if(!fs.existsSync(f))continue;const r=JSON.parse(fs.readFileSync(f));console.log(v, JSON.stringify(r.shim?.fonts ?? null, null, 1));break}}" | tee results/node-fonts.txt
+          # (the results.json of every unit, without the atlases)
+          mkdir -p results/results-json
+          for d in ref/*/; do for u in "$d"*/; do [ -f "$u/result.json" ] && cp "$u/result.json" "results/results-json/$(basename "$d")-$(basename "$u").json"; done; done
+          cp ref/chrome/units.json results/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: node-prebuild-trial
+          path: results
+          retention-days: 14

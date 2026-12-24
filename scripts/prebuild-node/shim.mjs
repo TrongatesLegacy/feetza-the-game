@@ -92,7 +92,10 @@ export function installShim() {
       const fams = ['Georgia', 'Impact', 'Arial Black', 'Arial', 'Times New Roman', 'Courier New', 'Comic Sans MS', 'system-ui', 'sans-serif', 'serif', 'monospace', 'cursive'];
       for (const fam of fams) {
         const r = spawnSync('fc-match', ['-f', '%{file}', fam], { encoding: 'utf8' });
-        if (r.status === 0 && r.stdout) napi.GlobalFonts.registerFromPath(r.stdout.trim(), fam);
+        // (each match kept for the run's log: shimStats.fonts)
+        const file = r.status === 0 && r.stdout ? r.stdout.trim() : null;
+        const ok = !!file && !!napi.GlobalFonts.registerFromPath(file, fam);
+        (shimStats.fonts ??= {})[fam] = file ? `${file}${ok ? '' : ' (not registered)'}` : `no match (${r.error?.message ?? r.stderr})`;
       }
     }
   } else {
