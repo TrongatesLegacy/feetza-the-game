@@ -26,7 +26,7 @@ import { PlaceLive, bandStuds, downTo, placeBaseAsync, placeBaseReady, placeMini
 import type { PlaceEmit } from './peelPlaceDefs';
 import type { LocationId } from './backdrops';
 import { INK } from './feetCommon';
-import { ellipse, makeCanvas, rgba, shade, type Ctx } from './util';
+import { ellipse, hashStr, makeCanvas, rgba, rng, shade, type Ctx } from './util';
 import { STAGES } from '../data/stages';
 import { crand } from '../systems/cosmeticRandom';
 import { save } from '../systems/save';
@@ -496,12 +496,12 @@ const stillMinis = new Map<string, MedalMini | null>();
 // ════════════════════════════ the living medallion ════════════════════════════
 
 export class MedalLive implements MedalState {
-  t = crand() * 20;
+  t: number;
   sm = 9;
   still = false;
   menu = true;
   readonly mem: Record<string, number> = {};
-  readonly r = crand;
+  readonly r: () => number;
   readonly dots = new Dots();
   readonly bare: boolean;
   /** Where what flies off goes (peel units); set by the crafted peel. */
@@ -517,7 +517,7 @@ export class MedalLive implements MedalState {
   private places: PlaceLive[] = [];
   private turn = 0;
   private sweepT = -1;
-  private sweepNext = 2 + crand() * 2;
+  private sweepNext: number;
   private studT = 0;
   private stompT = 9;
   private numY = 0;
@@ -527,12 +527,20 @@ export class MedalLive implements MedalState {
   private boss: Stomp = null;
   private bossWanted = false;
 
-  constructor(readonly mini: MedalMini) {
+  /** `rand`: where its random draws come from (the cosmetic generator; the still passes a stream seeded by its look,
+   *  so an event's still paints the same every time, as the prebuild packs it). */
+  constructor(
+    readonly mini: MedalMini,
+    rand: () => number = crand,
+  ) {
+    this.r = rand;
+    this.t = rand() * 20;
+    this.sweepNext = 2 + rand() * 2;
     this.bare = mini.bare;
     if (mini.act) {
-      this.places = mini.act.places.map((m) => new PlaceLive(m));
+      this.places = mini.act.places.map((m) => new PlaceLive(m, rand));
       // (from the place its still shows, so a tile doesn't jump when it comes alive)
-      this.turn = (STILL_PLACE[mini.act.n] ? 8 : 0) + crand() * 3;
+      this.turn = (STILL_PLACE[mini.act.n] ? 8 : 0) + rand() * 3;
       if (mini.look.studs) this.studs = studSpots(mini.look.shape);
     }
     mini.scene?.init?.(this);
@@ -1069,7 +1077,7 @@ export function paintMedalHead(ctx: Ctx, look: PeelLook): void {
     const B = EVENT_BOX;
     const [c, cx] = makeCanvas(Math.ceil(B.w * RR), Math.ceil(B.h * RR));
     cx.setTransform(RR, 0, 0, RR, -B.x * RR, -B.y * RR);
-    const live = new MedalLive({ ...mini, look });
+    const live = new MedalLive({ ...mini, look }, rng(hashStr(`medal:still:${look.seed}`)));
     live.rest();
     live.draw(cx);
     ctx.drawImage(c, B.x, B.y, B.w, B.h);
