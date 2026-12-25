@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { crc32, deflateSync } from 'node:zlib';
 import { installBoundedBlur } from './bounded.mjs';
 import { installFonts } from './fonts.mjs';
+import { installDom } from './dom.mjs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const require = createRequire(join(ROOT, 'package.json'));
@@ -192,7 +193,20 @@ export function installShim() {
   };
   // fetch of the game's own files (relative URLs, as the page has them: art/textures/…): from public/
   const realFetch = g.fetch;
-  g.fetch = async (url, init) => {
+  // (each fetch of the page's own files leaves a resource timing entry, as the browser's do: the page's code observes
+  // them (src/game/assets.ts notes when it last fetched), so the same code runs here while a unit paints, and the
+  // deps' coverage sees it as Chrome's does)
+  const timed = (s, res) => {
+    const t = performance.now();
+    try {
+      performance.markResourceTiming?.({ startTime: t, endTime: t, finalServiceWorkerStartTime: 0, redirectStartTime: 0, redirectEndTime: 0, postRedirectStartTime: 0, finalConnectionTimingInfo: null, finalNetworkRequestStartTime: 0, finalNetworkResponseStartTime: 0, encodedBodySize: 0, decodedBodySize: 0 }, new URL(s, g.location.href).href, 'fetch', g, '', {}, res.status, '');
+    } catch {
+      /* (a Node without it: no entry) */
+    }
+    return res;
+  };
+  g.fetch = async (url, init) => (/^[a-z]+:/i.test(String(url)) ? realFetch(url, init) : timed(String(url), await localFetch(url, init)));
+  const localFetch = async (url, init) => {
     const s = String(url);
     if (/^[a-z]+:/i.test(s)) return realFetch(url, init);
     // (the prebuild page posts its atlases here: handed to the runner's hook)
@@ -226,6 +240,9 @@ export function installShim() {
     visibilityState: 'visible',
     hidden: false,
   };
+  // (an inert DOM over it, for the page's other modules: src/main.ts's imports and GameScene, as Chrome's page loads
+  // them; PREBUILD_NODE_HOST=0 loads only the painters, as rounds 1–3 did)
+  if (process.env.PREBUILD_NODE_HOST !== '0') installDom(g, g.document);
   g.window = g;
   g.self = g;
   g.addEventListener = noop;

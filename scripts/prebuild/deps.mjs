@@ -216,6 +216,16 @@ function atLoad(L, to, names) {
   return names.some((n) => l.ran.has(n.imported) || !l.all.has(n.imported));
 }
 
+/** What of a module ran while the page loaded, from the load's coverage (V8's functions of the script, its top level
+ * first): `any` of its functions (its top level left out: every module's ran as it loaded), their names, and the
+ * names of all it has (L's entry, for unitDeps). The top level is told by its place, its empty name and its start at
+ * 0, not by the start alone: a function can start at 0 too (a module served with no imports and its comments
+ * stripped: esbuild writes `export function f` as `function f` with the export at the end). */
+export function loadState(fns) {
+  const ran = fns.filter((x, i) => x.ranges[0].count > 0 && !(i === 0 && x.functionName === '' && x.ranges[0].startOffset === 0));
+  return { any: ran.length > 0, ran: new Set(ran.map((x) => x.functionName)), all: new Set(fns.map((x) => x.functionName)) };
+}
+
 /**
  * The files a unit depends on: `seeds` (T, the registrants and the data files it read) and what they import, by
  * the rule above. `T` is a set of src/ paths; `L` maps src/ paths to { any, ran, all }: did any of its functions run while the page

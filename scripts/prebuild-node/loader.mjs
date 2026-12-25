@@ -12,7 +12,7 @@
 //   import { installLoader } from './loader.mjs';  installLoader();  await import(pathToFileURL('…/entry.ts'))
 
 import { createHash } from 'node:crypto';
-import { existsSync, globSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -53,8 +53,16 @@ export function expandGlobs(file, src, url = false) {
 }
 
 const ENV = JSON.stringify({ DEV: true, PROD: false, MODE: 'development', SSR: false, BASE_URL: '/' });
+/** The game's sounds, as vite.config.ts's audioManifest gives them (src/systems/audio.ts runs its groups' tests on the
+ *  list as it loads: with an empty one they never ran, and an import of them didn't count at load, as it does on the
+ *  page). */
+const audioManifest = () => {
+  const dir = join(ROOT, 'public/audio');
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.mp3')).map((f) => f.replace(/\.mp3$/, '')) : [];
+  return `export default ${JSON.stringify(files.sort())};`;
+};
 const VIRTUAL = {
-  'virtual:audio-manifest': 'export default [];',
+  'virtual:audio-manifest': audioManifest(),
   'virtual:audio-packs': 'export default new Proxy({}, { get: () => ({ parts: [] }) });',
 };
 const ASSET = /\.(png|jpe?g|webp|mp3|ogg|css|woff2?|svg)(\?.*)?$/;
@@ -94,7 +102,10 @@ export function installLoader() {
         else {
           const src = raw.includes('import.meta.glob') ? expandGlobs(file, raw, true) : raw;
           code = transformSync(src, { loader: 'ts', format: 'esm', target: 'node22', tsconfigRaw, define: { 'import.meta.env': ENV }, sourcefile: file }).code;
-          writeFileSync(hit, code);
+          // (written whole, then renamed: processes painting at once share the cache, and one mustn't read
+          // another's half-written file)
+          writeFileSync(`${hit}.${process.pid}`, code);
+          renameSync(`${hit}.${process.pid}`, hit);
         }
         served.set(url, code);
         return { format: 'module', shortCircuit: true, source: code };

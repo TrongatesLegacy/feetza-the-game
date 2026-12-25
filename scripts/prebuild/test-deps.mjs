@@ -5,17 +5,18 @@
 // nothing at all. Each check edits the file's contents in memory and recomputes every unit's version, exactly as
 // vite.config.ts and the prebuild do (scripts/prebuild/deps.mjs).
 //
-//   npm run prebuild:test
+//   npm run prebuild:test               (--build FILE: another build file, e.g. the Node painter's or a scratch run's)
 
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ROOT } from './harness.mjs';
-import { baseHash, fileReader, functionExports, unitVersion, usedIdentifiers } from './deps.mjs';
+import { baseHash, fileReader, functionExports, loadState, unitVersion, usedIdentifiers } from './deps.mjs';
 
 const ts = createRequire(import.meta.url)('typescript');
 
-const b = JSON.parse(readFileSync(join(ROOT, 'public/packs/build.json'), 'utf8'));
+const bi = process.argv.indexOf('--build');
+const b = JSON.parse(readFileSync(bi > 0 ? resolve(process.argv[bi + 1]) : join(ROOT, 'public/packs/build.json'), 'utf8'));
 const base = baseHash(ROOT);
 const read = fileReader(ROOT);
 const units = Object.entries(b.units);
@@ -133,6 +134,14 @@ const usedIn = (code, atLoad, inUnit) => {
   const code = "import { A } from './a.ts';\nimport { B } from './b.ts';\nconst K = B + 1;\nexport function paint() { return K; }\nexport function other() { return A; }\n";
   const u = usedIn(code, {}, { paint: 1 });
   ok(u && u.has('B') && !u.has('A'), 'only what ran (and the declarations it uses) counts');
+}
+{
+  // a function that ran at load counts even when it starts at offset 0 (esbuild's output of a module with no imports:
+  // `export function f` becomes `function f`, the export at the end); the module's own top level doesn't
+  const code = 'function inOrder(a) { return a; }\nexport const LIST = inOrder([1]);\nexport { inOrder };\n';
+  const l = loadState(coverageOf(code, { inOrder: 1 }));
+  const top = loadState(coverageOf(code, {}));
+  ok(l.any && l.ran.has('inOrder') && !top.any, 'load coverage: a function at offset 0 that ran at load counts, the top level never does');
 }
 {
   // class statics are data; a nested helper named like an export doesn't make the export a function

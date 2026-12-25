@@ -65,7 +65,7 @@ import { availableParallelism } from 'node:os';
 import { copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT, findChrome, sleep, startChrome, startVite } from './harness.mjs';
-import { Graph, RULE, baseHash, fileReader, regSig, snapshotHash, snapshotSrc, unitDeps, unitVersion, usedIdentifiers } from './deps.mjs';
+import { Graph, RULE, baseHash, fileReader, loadState, regSig, snapshotHash, snapshotSrc, unitDeps, unitVersion, usedIdentifiers } from './deps.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (name, def) => {
@@ -677,8 +677,7 @@ try {
       const loadL = new Map();
       for (const [cu, fns] of loadFns) {
         const m = cu.match(/^https?:\/\/[^/]+\/(src\/[^?#]+)/);
-        const ranFns = fns.filter((x) => x.ranges[0].count > 0 && x.ranges[0].startOffset > 0);
-        loadL.set(decodeURIComponent(m[1]), { any: ranFns.length > 0, ran: new Set(ranFns.map((x) => x.functionName)), all: new Set(fns.map((x) => x.functionName)) });
+        loadL.set(decodeURIComponent(m[1]), loadState(fns));
       }
       await tab.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
       await tab.eval(`window.__prebuildGo = ${JSON.stringify(u)}`);

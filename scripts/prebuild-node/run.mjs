@@ -85,14 +85,18 @@ async function bundle() {
 }
 
 /** Precise coverage on this process (node:inspector), taken as the prebuild takes Chrome's: after the page loaded
- *  (`noTop`: its modules' top level ran then), and after the paint, with what the code that ran can refer to. */
+ *  (`noTop`: its modules' top level ran then), and after the paint, with what the code that ran can refer to. As
+ *  scripts/prebuild/run.mjs has it: counting while the page loads, binary from the load's take (binary coverage
+ *  reports a function once only, so one that ran at load and again in the paint would be missing from the paint's
+ *  take if the load had been binary too). PREBUILD_NODE_CALLCOUNT=1: counting throughout. */
 async function startCoverage(served) {
   const { Session } = await import('node:inspector/promises');
   const s = new Session();
   s.connect();
   await s.post('Profiler.enable');
-  await s.post('Profiler.startPreciseCoverage', { callCount: process.env.PREBUILD_NODE_CALLCOUNT === '1', detailed: false });
-  const { Graph, unitDeps, usedIdentifiers } = await import('../prebuild/deps.mjs');
+  const COUNT = process.env.PREBUILD_NODE_CALLCOUNT === '1';
+  await s.post('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
+  const { Graph, loadState, unitDeps, usedIdentifiers } = await import('../prebuild/deps.mjs');
   const SRC = pathToFileURL(join(ROOT, 'src')).href + '/';
   const take = async (noTop, used, loadFns) => {
     const r = await s.post('Profiler.takePreciseCoverage');
@@ -114,12 +118,15 @@ async function startCoverage(served) {
     return { T: out, fns };
   };
   return {
-    take: (noTop) => take(noTop),
+    async takeLoad() {
+      const r = await take(true);
+      if (!COUNT) await s.post('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
+      return r;
+    },
     async deps(load, r) {
       const loadL = new Map();
       for (const [cu, fns] of load.fns) {
-        const ran = fns.filter((x) => x.ranges[0].count > 0 && x.ranges[0].startOffset > 0);
-        loadL.set(`src/${decodeURIComponent(cu.slice(SRC.length))}`, { any: ran.length > 0, ran: new Set(ran.map((x) => x.functionName)), all: new Set(fns.map((x) => x.functionName)) });
+        loadL.set(`src/${decodeURIComponent(cu.slice(SRC.length))}`, loadState(fns));
       }
       const used = new Map();
       const { T } = await take(false, used, load.fns);
@@ -130,6 +137,9 @@ async function startCoverage(served) {
       // (why each file counts, as PREBUILD_DEBUG keeps it for the Chrome prebuild)
       deps.via = Object.fromEntries(via);
       deps.T = [...T].sort();
+      // (every src/ module loaded when the page was ready, to hold against what Chrome's page loads)
+      deps.L = [...loadL].filter(([, l]) => l.ran.size).map(([f, l]) => `${f}: ${[...l.ran].join(' ')}`).sort();
+      deps.loaded = [...load.fns.keys()].map((cu) => `src/${decodeURIComponent(cu.slice(SRC.length))}`).sort();
       return deps;
     },
   };
@@ -168,12 +178,16 @@ async function child(u) {
   }
   const loadMs = Math.round(performance.now() - t0);
   const bootMs = await m.boot();
-  const loadCov = cov && (await cov.take(true));
+  const loadCov = cov && (await cov.takeLoad());
   const r = await m.paintUnit(u);
+  // (what the paint left queued runs before the coverage is taken, as on the page: Chrome's runner sees the unit done
+  // only at its next look, up to 100 ms later, and the page's callbacks (a resource timing observer's, after the last
+  // atlas posted) have run by then)
+  await new Promise((res) => setTimeout(res, 100));
   if (cov) {
     const tc = performance.now();
     r.deps = await cov.deps(loadCov, r);
-    r.depsWhy = { via: r.deps.via, T: r.deps.T };
+    r.depsWhy = { via: r.deps.via, T: r.deps.T, L: r.deps.L, loaded: r.deps.loaded };
     r.depsMs = Math.round(performance.now() - tc);
   }
   const wallMs = Math.round(performance.now() - t0);
