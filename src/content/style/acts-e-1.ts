@@ -1574,16 +1574,22 @@ const SNAKE: P2[] = (() => {
   }
   return pts;
 })();
-const SNAKE_W = (s: number) => 50 - s * 14;
-export const SNAKE_HEAD = { x: SNAKE[SNAKE.length - 1][0] - 4, y: 238 };
+/** Its half-width along the spine: thick at the leg, narrowing into a neck a little slimmer than its jowls. */
+const SNAKE_W = (s: number) => {
+  const n = Math.min(1, Math.max(0, (s - 0.84) / 0.16));
+  return (50 - s * 14) * (1 - 0.42 * n * n * (3 - 2 * n));
+};
+/** The head: the last bend runs off to the left, so the head carries on that way, its snout to the left and the neck
+ * growing out of the back of its skull (on the right). */
+export const SNAKE_HEAD = { x: SNAKE[SNAKE.length - 1][0] - 24, y: 222 };
 
 const snakeHead: PathFn = (c) => {
   const { x, y } = SNAKE_HEAD;
   c.beginPath();
-  c.moveTo(x - 26, y - 22);
-  c.bezierCurveTo(x - 36, y - 2, x - 26, y + 22, x - 2, y + 28);
-  c.bezierCurveTo(x + 20, y + 30, x + 36, y + 14, x + 34, y - 6);
-  c.bezierCurveTo(x + 30, y - 22, x + 10, y - 30, x - 26, y - 22);
+  c.moveTo(x + 32, y - 24);
+  c.bezierCurveTo(x + 42, y - 2, x + 36, y + 24, x + 2, y + 28);
+  c.bezierCurveTo(x - 20, y + 30, x - 36, y + 14, x - 34, y - 6);
+  c.bezierCurveTo(x - 30, y - 22, x - 10, y - 30, x + 32, y - 24);
   c.closePath();
 };
 
@@ -1597,12 +1603,12 @@ function snakeTongue(g: Ctx, out: number): void {
   g.lineWidth = 4.4;
   const path = () => {
     g.beginPath();
-    g.moveTo(x + 18, y + 20);
-    g.quadraticCurveTo(x + 22 + L * 0.3, y + 24 + L * 0.5, x + 22 + L * 0.55, y + 22 + L * 0.85);
-    g.moveTo(x + 22 + L * 0.55, y + 22 + L * 0.85);
-    g.lineTo(x + 14 + L * 0.6, y + 26 + L * 1.05);
-    g.moveTo(x + 22 + L * 0.55, y + 22 + L * 0.85);
-    g.lineTo(x + 32 + L * 0.55, y + 22 + L * 1.02);
+    g.moveTo(x - 18, y + 20);
+    g.quadraticCurveTo(x - 22 - L * 0.3, y + 24 + L * 0.5, x - 22 - L * 0.55, y + 22 + L * 0.85);
+    g.moveTo(x - 22 - L * 0.55, y + 22 + L * 0.85);
+    g.lineTo(x - 14 - L * 0.6, y + 26 + L * 1.05);
+    g.moveTo(x - 22 - L * 0.55, y + 22 + L * 0.85);
+    g.lineTo(x - 32 - L * 0.55, y + 22 + L * 1.02);
   };
   path();
   g.stroke();
@@ -1693,27 +1699,32 @@ function drawSnake(ctx: Ctx, art: FootArt, _p: Pose, o: Opts): void {
     g.restore();
   }
   // the head: a wedge, a heavy brow over a slit-pupil eye, nostrils, the mouth line
+  // (no contact shade of the head on the neck: it grows out of it, it isn't laid on it)
   const { x, y } = SNAKE_HEAD;
-  contact(g, (c) => {
-    snakeHead(c);
-    c.fill();
-  }, 0.6, 3, 4);
   clipTo(g, snakeHead, () => {
     g.fillStyle = rad(g, x - 10, y - 12, 3, x, y, 40, [
       [0, shade(green, 0.3)],
       [0.55, green],
       [1, shade(green, -0.5)],
     ]);
-    g.fillRect(x - 40, y - 34, 80, 70);
-    texture(g, 'scales', { x: x - 40, y: y - 34, w: 80, h: 70 }, 0.4, 0.7);
-    fillPath(g, ell(x + 6, y + 20, 26, 8, 0.25), rgba(belly, 0.7));
+    // solid to the back of the skull, then fading into the neck it grows from (the body shows through, shaded as the
+    // tube it is), so head and neck read as one form with no rim across the join
+    g.fillRect(x - 40, y - 34, 44, 70);
+    for (let i = 0; i < 16; i++) {
+      const f = (i + 0.5) / 16;
+      g.globalAlpha = 1 - f * f * (3 - 2 * f);
+      g.fillRect(x + 4 + i * 2, y - 34, 2, 70);
+    }
+    g.globalAlpha = 1;
+    texture(g, 'scales', { x: x - 40, y: y - 34, w: 44, h: 70 }, 0.4, 0.7);
+    fillPath(g, ell(x - 6, y + 20, 26, 8, -0.25), rgba(belly, 0.7));
   });
   crease(g, (c) => {
-    c.moveTo(x - 20, y + 10);
-    c.quadraticCurveTo(x + 6, y + 22, x + 28, y + 12);
+    c.moveTo(x + 20, y + 10);
+    c.quadraticCurveTo(x - 6, y + 22, x - 28, y + 12);
   }, 1.8, '#0a1a08', 0.7, 0.3);
-  for (const [nx, ny] of [[x + 22, y - 4], [x + 28, y]] as const) fillPath(g, ell(nx, ny, 1.8, 1.3), '#0a1408');
-  const ex = x - 2;
+  for (const [nx, ny] of [[x - 22, y - 4], [x - 28, y]] as const) fillPath(g, ell(nx, ny, 1.8, 1.3), '#0a1408');
+  const ex = x + 2;
   const ey = y - 8;
   raised(g, ell(ex, ey, 9, 7.5), rad(g, ex - 2, ey - 2, 1, ex, ey, 9, [
     [0, '#fff8a0'],
@@ -1723,8 +1734,8 @@ function drawSnake(ctx: Ctx, art: FootArt, _p: Pose, o: Opts): void {
   fillPath(g, ell(ex, ey, 1.6, 6.2), '#0a0604');
   spec(g, ex - 3, ey - 3, 3, 2, 0.95, -0.5);
   crease(g, (c) => {
-    c.moveTo(ex - 12, ey - 6);
-    c.quadraticCurveTo(ex, ey - 14, ex + 12, ey - 8);
+    c.moveTo(ex + 12, ey - 6);
+    c.quadraticCurveTo(ex, ey - 14, ex - 12, ey - 8);
   }, 2.6, '#0a1a08', 0.6, 0.3);
   sil.edge(rgba('#06141a', 0.4), 14, LX * 8, LY * 8);
   sil.edge(rgba(LIGHT.rim, 0.55), 2.5, LX * 3, LY * 3);
@@ -1737,7 +1748,7 @@ registerStyle('gorgonsnake', {
   halfWidth: 96,
   leg: { kind: 'skin', hw: 48, join: 'blend', fade: 22 },
   parts: {
-    tongue: { box: { x: SNAKE_HEAD.x + 8, y: SNAKE_HEAD.y + 10, w: 50, h: 50 }, frames: 2, draw: (g, _art, i) => snakeTongue(g, i) },
+    tongue: { box: { x: SNAKE_HEAD.x - 58, y: SNAKE_HEAD.y + 10, w: 50, h: 50 }, frames: 2, draw: (g, _art, i) => snakeTongue(g, i) },
   },
   draw: drawSnake,
 });

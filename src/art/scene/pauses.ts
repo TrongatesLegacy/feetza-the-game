@@ -10,7 +10,6 @@
 // it's here: rareLive puts it at rest between its beats, frozen there by design, so that's known without measuring.
 
 export const PAUSE_ALLOWED: Readonly<Record<string, number>> = {
-  freerefill: 3.4, // rare
 };
 
 // The cards whose loops snap (the snap check, 2026-12-23: the loop audit, src/devCardLoop.ts, looks at every frame of a
