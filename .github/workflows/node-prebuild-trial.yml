@@ -12,7 +12,8 @@ name: Node prebuild trial
 # 2. shard 1/2 and 2/2: the stale units shared out and painted in Node, as packs.yml's shard jobs;
 # 3. deploy: the shards merged (--merge), Current? (Node's --dry says stale=0), then against it: the same build
 #    unsharded in Node (the very same packs), and in Chrome (the same deps and manifest, pixels within the bound);
-#    --check with each painter on the merged packs; --current with each painter on the seed (the same units kept).
+#    --check with each painter on the merged packs and on what the other painted; a unit of every kind painted,
+#    verified and checked in Node in packs of its own; --current with each painter on the seed (the same units kept).
 
 # (workflow_dispatch alone can't be run: the file isn't on the default branch, and it mustn't be put there. So a push to
 # this branch only runs it)
@@ -157,6 +158,7 @@ jobs:
           node scripts/prebuild/run.mjs --dry | tee results/current-chrome.log
           grep -q '^\[prebuild\] plan: stale=0 ' results/current-chrome.log
       - name: The same build unsharded, in Node (the very same packs)
+        id: unsharded
         # (each proof runs, whatever the one before it found: the step's own result says)
         continue-on-error: true
         env:
@@ -165,6 +167,7 @@ jobs:
           node scripts/prebuild/run.mjs --painter node --out trial/unsharded | tee results/unsharded.log
           node scripts/prebuild-node/compare-builds.mjs public/packs trial/unsharded --same-pixels | tee results/sharded-vs-unsharded.txt
       - name: The same build in Chrome
+        id: chrome
         # (each proof runs, whatever the one before it found: the step's own result says)
         continue-on-error: true
         env:
@@ -173,17 +176,38 @@ jobs:
           node scripts/prebuild/run.mjs --out trial/chrome | tee results/chrome.log
           node scripts/prebuild-node/compare-builds.mjs trial/chrome public/packs | tee results/chrome-vs-node.txt
           node scripts/prebuild-node/compare.mjs --chrome trial/chrome --node public/packs --out results/pixels --units bg:rink,bg:rinkqueen,bg:slopes,thumbs:place:0,thumbs:act:0 | tee results/pixels.txt
-      - name: Check, both painters (the merged packs)
-        # (each proof runs, whatever the one before it found: the step's own result says)
+      # (--check holds packs to the painter that runs it, within the near-lossless bound: Node's own on what Node
+      # painted, Chrome's own on what Chrome painted, and each across, for the record)
+      - name: Check, Node on the units it painted
+        id: check_node
+        continue-on-error: true
+        run: |
+          node scripts/prebuild/run.mjs --painter node --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-node-painted.log
+      - name: Check and verify, Node on every kind (packs of its own)
+        id: check_kinds
         continue-on-error: true
         env:
           PREBUILD_REQUIRED: '1'
+          KINDS: pizzas:0,feet:shared2,sprites,cards:3,live:shared2,bg:space,thumbs:foot:0
         run: |
-          node scripts/prebuild/run.mjs --painter node --check | tee results/check-node.log
-          node scripts/prebuild/run.mjs --painter node --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-node-painted.log
-          node scripts/prebuild/run.mjs --check | tee results/check-chrome.log
-          node scripts/prebuild/run.mjs --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-chrome-painted.log
+          node scripts/prebuild/run.mjs --painter node --only "$KINDS" --out trial/kinds | tee results/kinds.log
+          node scripts/prebuild/run.mjs --painter node --verify --only "$KINDS" --out trial/kinds | tee results/kinds-verify.log
+          node scripts/prebuild/run.mjs --painter node --check --sample 60 --out trial/kinds | tee results/kinds-check.log
+      - name: Check, Chrome on the merged packs
+        id: check_chrome
+        continue-on-error: true
+        run: node scripts/prebuild/run.mjs --check | tee results/check-chrome.log
+      - name: Check, Chrome on the units Node painted
+        id: check_cross
+        continue-on-error: true
+        run: |
+          node scripts/prebuild/run.mjs --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-chrome-on-node.log
+      - name: Check, Node on the merged packs
+        id: check_node_all
+        continue-on-error: true
+        run: node scripts/prebuild/run.mjs --painter node --check | tee results/check-node-all.log
       - name: Current, both painters (the seed)
+        id: current
         # (each proof runs, whatever the one before it found: the step's own result says)
         continue-on-error: true
         run: |
@@ -195,6 +219,16 @@ jobs:
       - name: The build files
         if: always()
         run: |
+          {
+            echo "unsharded: ${{ steps.unsharded.outcome }}"
+            echo "chrome: ${{ steps.chrome.outcome }}"
+            echo "check_node (Node on what it painted): ${{ steps.check_node.outcome }}"
+            echo "check_kinds (Node: paint, verify, check every kind): ${{ steps.check_kinds.outcome }}"
+            echo "check_chrome (Chrome on the merged packs): ${{ steps.check_chrome.outcome }}"
+            echo "check_cross (Chrome on what Node painted): ${{ steps.check_cross.outcome }}"
+            echo "check_node_all (Node on the merged packs): ${{ steps.check_node_all.outcome }}"
+            echo "current: ${{ steps.current.outcome }}"
+          } | tee results/outcomes.txt
           mkdir -p results/builds
           for d in public/packs trial/unsharded trial/chrome; do [ -f $d/build.json ] && cp $d/build.json results/builds/$(echo $d | tr / -).json; done
           for d in shards/*/; do [ -f $d/shard.json ] && cp $d/shard.json results/builds/$(basename $d).json; done; true
