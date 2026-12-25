@@ -20,7 +20,8 @@ const QUIET = argv.includes('--quiet');
 const only = argv.includes('--units') ? new Set(argv[argv.indexOf('--units') + 1].split(',')) : null;
 const read = (d, f) => JSON.parse(readFileSync(join(d, f), 'utf8'));
 const [ba, bb, ma, mb] = [read(A, 'build.json'), read(B, 'build.json'), read(A, 'manifest.json'), read(B, 'manifest.json')];
-const J = (x) => JSON.stringify(x);
+/** JSON with every object's keys sorted: the order a painter met them in (registrations, entries) means nothing. */
+const J = (x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
 
 const hard = [];
 const soft = [];
@@ -38,7 +39,7 @@ for (const id of ids) {
   const h = [];
   const s = [];
   for (const k of ['v', 'sig', 'pack', 'deps', 'hashes', 'regs', 'keys', 'random']) if (J(x[k]) !== J(y[k])) h.push(k === 'deps' ? `deps (A only: ${x.deps.filter((f) => !y.deps.includes(f)).join(' ') || '-'}; B only: ${y.deps.filter((f) => !x.deps.includes(f)).join(' ') || '-'})` : k);
-  if (J(Object.keys(x.entries)) !== J(Object.keys(y.entries))) h.push('entry keys');
+  if (J(Object.keys(x.entries).sort()) !== J(Object.keys(y.entries).sort())) h.push('entry keys');
   else {
     const fr = Object.keys(x.entries).filter((k) => J(x.entries[k].f) !== J(y.entries[k].f));
     const da = Object.keys(x.entries).filter((k) => J({ ...x.entries[k].d, x: undefined }) !== J({ ...y.entries[k].d, x: undefined }));

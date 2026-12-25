@@ -70,7 +70,9 @@ jobs:
           node scripts/prebuild/run.mjs --dry --plan-out results/plan-chrome.json | tee results/plan-chrome.log
           node -e "
             const [a, b] = ['node', 'chrome'].map((p) => require('./results/plan-' + p + '.json'));
-            const same = JSON.stringify(a) === JSON.stringify(b);
+            // (the registrations in any order: the page lists them as its modules registered them)
+            const sorted = (r) => JSON.stringify(Object.entries(r).sort(([x], [y]) => (x < y ? -1 : 1)));
+            const same = JSON.stringify(a.units) === JSON.stringify(b.units) && sorted(a.registrants) === sorted(b.registrants);
             console.log('plan pages:', a.units.length, 'units,', Object.keys(a.registrants).length, 'registrations;', same ? 'the same' : 'DIFFERENT');
             process.exit(same ? 0 : 1);"
           diff <(grep '^\[prebuild\] plan: ' results/plan-node.log) <(grep '^\[prebuild\] plan: ' results/plan-chrome.log)
