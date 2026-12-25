@@ -1,4 +1,4 @@
-// Experiment (roadmap items 4 and 5): the prebuild page's unit painting in Node, on the shim's canvas
+// The Node painter's page (scripts/prebuild-node/run.mjs loads it): the prebuild page's unit painting in Node, on the shim's canvas
 // (scripts/prebuild-node/shim.mjs). The painting itself is the page's own, shared: src/game/prebuildUnit.ts
 // paintUnit, the same function src/devPrebuild.ts calls in Chrome. What differs is the host: here a Phaser game with no
 // renderer (HEADLESS) gives the scene (the page's is WebGL; the painters only add, look up and read back canvases, and
@@ -10,7 +10,7 @@
 // src/main.ts itself so the two can't drift. So the painters run in the page's load-time state (hooks the UI
 // registers, tables its modules build), and the deps' coverage of the load (scripts/prebuild/deps.mjs: a function
 // that ran at load makes an import of it count) is the page's. The UI's elements are the shim's inert DOM
-// (scripts/prebuild-node/dom.mjs). PREBUILD_NODE_HOST=0: only the painters' modules, as rounds 1–3 had it.
+// (scripts/prebuild-node/dom.mjs).
 
 import Phaser from 'phaser';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,6 @@ import type { Unit } from '../../src/game/prebuildUnit';
 
 const SRC = new URL('../../src/', import.meta.url);
 const MAIN = new URL('main.ts', SRC);
-const HOST = process.env.PREBUILD_NODE_HOST !== '0';
 
 /** What src/main.ts loads on the prebuild page: its static imports in order, and its prebuild branch's dynamic ones
  *  (and whether that branch calls loadAllScenes). Throws if the branch isn't where it was: entry.ts must follow it. */
@@ -72,18 +71,12 @@ let scene: Phaser.Scene | null = null;
 async function loadPage(): Promise<void> {
   const { installCosmeticKeys, installCosmeticShake } = await import('../../src/systems/cosmeticText');
   const { loadAllScenes } = await import('../../src/game/sceneLoad');
-  if (HOST) {
-    const page = pageModules();
-    // (one by one, in order: each import's graph runs before the next's, as the module's own imports do)
-    for (const s of page.statics) await load(s);
-    installCosmeticKeys();
-    installCosmeticShake();
-    await Promise.all([...page.dynamics.map(load), page.scenes ? loadAllScenes() : null]);
-  } else {
-    installCosmeticKeys();
-    installCosmeticShake();
-    await Promise.all([import('../../src/content/cards'), loadAllScenes()]);
-  }
+  const page = pageModules();
+  // (one by one, in order: each import's graph runs before the next's, as the module's own imports do)
+  for (const s of page.statics) await load(s);
+  installCosmeticKeys();
+  installCosmeticShake();
+  await Promise.all([...page.dynamics.map(load), page.scenes ? loadAllScenes() : null]);
 }
 
 /** The page's own run of its other modes (?prebuild=plan, ?prebuild=check: the shim's location says which), as

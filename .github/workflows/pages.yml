@@ -10,7 +10,7 @@ name: Deploy to GitHub Pages
 #    the prebuild). Live right away.
 # 2. packs (packs.yml): paints the art packs again where the art changed, then deploys again with them. It starts from
 #    the last deploy's packs (actions/cache) and repaints only the units whose source changed, shared over up to 8
-#    runners when there are many (the runners paint in software GL, far slower than a GPU). Its deploy is skipped if
+#    runners when there are many (painted in Node on the CPU: the runners have no GPU). Its deploy is skipped if
 #    a newer commit has landed on main meanwhile (its own run will do it).
 
 on:
@@ -36,15 +36,18 @@ jobs:
       - run: npm ci
       # the last deploy's packs, read only (the packs job saves them): every unit still current for this source is
       # served as it is, so a push that touches no art never drops the packs; the rest are painted by the game until
-      # the packs job deploys them. --current paints nothing, it runs the plan page in the runner's Chrome
-      # (registrations can change outside a unit's files); with no packs, no Chrome or any failure (or after five
-      # minutes) it deletes them and the build serves none, so the quick deploy never waits on it
+      # the packs job deploys them. --current paints nothing, it runs the plan page in a Node process (the packs'
+      # painter, PREBUILD_PAINTER as packs.yml's: chrome runs it in the runner's Chrome) (registrations can change
+      # outside a unit's files); with no packs or any failure (or after five minutes) it deletes them and the build
+      # serves none, so the quick deploy never waits on it
       - uses: actions/cache/restore@v4
         with:
           path: public/packs
           key: packs-${{ github.sha }}
           restore-keys: packs-
       - run: timeout 300 node scripts/prebuild/run.mjs --current || rm -rf public/packs
+        env:
+          PREBUILD_PAINTER: node
       # (no art prebuild: npm run build would run it first)
       - run: npx tsc --noEmit && npx vite build
       - name: Carry over PR previews

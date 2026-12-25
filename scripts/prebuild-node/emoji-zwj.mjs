@@ -1,4 +1,4 @@
-// Experiment (the Node prebuild, stage A): emoji ZWJ sequences napi can't join, drawn as the colour emoji font's own
+// The Node painter's emoji ZWJ sequences napi can't join, drawn as the colour emoji font's own
 // ligature glyph.
 //
 // napi (Skia's paragraph layer, 1.2.1) joins most ZWJ sequences (👨‍👩‍👧), but not one whose first emoji is a text-default

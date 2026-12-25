@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Experiment (the Node prebuild trial on an ubuntu runner): which font Chrome draws each family the art names with,
+// The Node painter's font map (fontmap-linux.json) and its check: which font Chrome draws each family the art names with,
 // and whether Node's canvas draws the art's font strings the same.
 //
 //   node scripts/prebuild-node/font-probe.mjs --chrome --out DIR   Chrome (CI mode): DIR/fontmap.json (each family →

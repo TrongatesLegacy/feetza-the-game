@@ -119,7 +119,7 @@ export async function nodePainter({ root, out, onLog }) {
       });
       const deps = r.deps;
       const why = r.depsWhy;
-      for (const k of ['deps', 'depsWhy', 'depsMs', 'unit', 'loadMs', 'bootMs', 'wallMs', 'backend', 'shim', 'skipped', 'failed']) delete r[k];
+      for (const k of ['deps', 'depsWhy', 'skipped', 'failed']) delete r[k];
       rmSync(ud, { recursive: true, force: true });
       return { r: { ...r, atlases }, deps, why };
     },

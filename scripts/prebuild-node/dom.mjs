@@ -1,4 +1,4 @@
-// Experiment (Node prebuild, stage B): an inert DOM, just enough for the modules the prebuild page loads besides the
+// The Node painter's inert DOM, just enough for the modules the prebuild page loads besides the
 // painters to load in Node: src/main.ts's own imports (src/ui/ui.ts builds the HUD's elements as it loads) and
 // src/scenes/GameScene.ts. Chrome's page loads them, so what their top levels do (a hook registered, a table built,
 // functions of the painters' modules run) is part of the state the painters run in, and part of the coverage the

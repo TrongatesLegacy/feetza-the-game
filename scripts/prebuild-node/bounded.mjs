@@ -1,4 +1,4 @@
-// Experiment (roadmap item 5): napi's blurs, bounded. @napi-rs/canvas draws a shape with a `filter: blur()`, or with a
+// The Node painter's blurs, bounded. @napi-rs/canvas draws a shape with a `filter: blur()`, or with a
 // shadow and a pattern fill, or an image with a shadow, through a layer the size of the whole canvas and blurs all of
 // it: about 40 ms a call on a 1920×1080 backdrop however small the shape (Chrome about 10, skia-canvas a fraction of
 // one). The backdrops make hundreds of such calls (rooftop: 142 blurred fills and 300-odd shadowed pattern fills).

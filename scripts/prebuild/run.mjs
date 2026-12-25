@@ -36,17 +36,24 @@
 //            --require (fail instead of skipping when there's no Chrome), --plan-out FILE (the plan page's units and
 //            registrations, as JSON), --painter chrome|node (or PREBUILD_PAINTER; default chrome)
 //
-// The painter: Chrome (the default) or Node with no browser (--painter node: scripts/prebuild-node/painter.mjs; each
-// page is a Node process of its own on @napi-rs/canvas, running the page's own code: no Vite, no Chrome). Every mode
-// works with either, with the same outputs: the manifest, build file, deps, randomness check and encoding.
+// The painter: Chrome (the default here) or Node with no browser (--painter node, or PREBUILD_PAINTER=node:
+// scripts/prebuild-node/painter.mjs; each page is a Node process of its own on @napi-rs/canvas, running the page's own
+// code: no Vite, no Chrome). Every mode works with either, with the same outputs: the manifest, build file, deps,
+// randomness check and encoding. CI paints with Node (packs.yml and pages.yml set PREBUILD_PAINTER=node: faster on the
+// runners, which have no GPU); local builds, and the main checkout's packs (refresh-main.sh), with Chrome. The two
+// painters' pixels differ by about the near-lossless bound (Skia's rounding), and Node's text is Chrome's only on
+// Linux, with the faces of scripts/prebuild-node/fontmap-linux.json (font-probe.mjs --chrome on the runner image).
+// Fallback: CI paints with Chrome again with PREBUILD_PAINTER: chrome in packs.yml's and pages.yml's env. Each unit
+// records its painter (build.json), and one painted by the other is stale: a switch paints every unit again once, so
+// the packs are always one painter's (--check holds packs to the painter that runs it).
 //
-// It starts its own Vite dev server and one headless Chrome (muted, a throwaway profile). A plan page lists the units
-// (src/devPrebuild.ts) and who registers what; every unit whose version (scripts/prebuild/deps.mjs) or members
-// changed is painted on a fresh page of its own, several pages at once, while the DevTools protocol's coverage
-// notes which modules ran (its dependencies). Each atlas is posted here as a PNG; one whose pixels are the same as
-// last time keeps its WebP (and its name, so players' caches keep it), the rest are encoded with cwebp (kept as PNG
-// when cwebp isn't installed) and named by a hash of their contents. Units that didn't change keep their atlases
-// as they are. The new set is staged and swapped in whole: a failed or interrupted run leaves the old packs.
+// Chrome's runs start their own Vite dev server and one headless Chrome (muted, a throwaway profile). A plan page lists
+// the units (src/devPrebuild.ts) and who registers what; every unit whose version (scripts/prebuild/deps.mjs) or
+// members changed is painted on a fresh page of its own, several pages at once, while the DevTools protocol's coverage
+// notes which modules ran (its dependencies). Each atlas is posted here as a PNG; one whose pixels are the same as last
+// time keeps its WebP (and its name, so players' caches keep it), the rest are encoded with cwebp (kept as PNG when
+// cwebp isn't installed) and named by a hash of their contents. Units that didn't change keep their atlases as they
+// are. The new set is staged and swapped in whole: a failed or interrupted run leaves the old packs.
 //
 // Rules for new art and new registries:
 // - Packed: fixed art only, as near-lossless WebP (--nl; the opaque backdrop layers lossy, --q), each image without
@@ -648,6 +655,9 @@ try {
     else if (force) w = verify ? 'verify' : 'forced';
     // (--current paints nothing: how an atlas was encoded doesn't make it stale)
     else if (old.enc !== ENC && !current) w = 'encoder changed';
+    // (a unit painted by the other painter: its pixels are that painter's, so a switch paints every unit again, and
+    // --check holds the packs to one painter; --current doesn't mind: they're good art either way)
+    else if ((o.painter ?? 'chrome') !== PAINTER && !current) w = `painter changed (${o.painter ?? 'chrome'})`;
     else if (o.sig !== sigOf(u)) w = 'members changed';
     else if (o.v !== unitVersion(base, o.deps, read)) w = `source changed (${o.deps.filter((f) => !o.hashes || o.hashes[f] !== (snap.get(f) ?? null)).slice(0, 3).join(', ') || 'base'})`;
     else if (JSON.stringify(regSig(Object.keys(o.regs), registrants)) !== JSON.stringify(o.regs)) w = 'registrations changed';
@@ -797,6 +807,7 @@ try {
       v: unitVersion(base, d.deps, read),
       sig: sigOf(d.u),
       pack: d.u.pack,
+      painter: PAINTER,
       deps: d.deps,
       hashes: Object.fromEntries(d.deps.map((f) => [f, snap.get(f) ?? null])),
       regs: d.r.regs,

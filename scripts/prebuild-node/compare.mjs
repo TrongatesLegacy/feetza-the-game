@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Experiment (roadmap item 4): Node's paints (run.mjs) against Chrome's (chrome-ref.mjs), image by image. Each entry's
-// frames are cut from both sets of atlases and put back in their margins (as src/game/packs.ts crop does), then
-// compared as the prebuild's check compares them: each channel's difference times the larger alpha (colour as shown).
-// Per unit: pixels compared, how many differ by more than 2, 8 and 32 in 255, the largest difference, the PSNR, and
-// the worst image; a diff image of the worst one (Chrome | Node | difference ×8) goes in DIR/diff-<unit>.png.
+// Two sets of packs (scripts/prebuild/run.mjs --out, either painter: a build.json in each) held against each other,
+// image by image: Chrome's and Node's, or any two. Each entry's frames are cut from both sets' atlases (PNG, or WebP as
+// encoded) and put back in their margins (as src/game/packs.ts crop does), then compared as the prebuild's check
+// compares them: each channel's difference times the larger alpha (colour as shown). Per unit: pixels compared, how
+// many differ by more than 2, 8 and 32 in 255, the largest difference, the PSNR, the worst image, and every image under
+// 50 dB (the near-lossless bound) or over 32 levels; diff images (A | B | difference ×8, red over 32 levels) of the
+// worst one (DIR/diff-<unit>.png) and of those (DIR/out-of-bound/); a table (DIR/table.md, compare.json).
+// Cwebp off (it isn't installed) keeps a build's atlases as PNG, so two painters compare without the encoding's noise.
 //
 //   node scripts/prebuild-node/compare.mjs --chrome DIR --node DIR --out DIR [--tag T] [--units a,b]
-//
-// Either DIR may also be a set of packs (a build.json in it: scripts/prebuild/run.mjs --out, Chrome's or Node's
-// painter): its units are compared as painted, cut from their atlases (PNG, or WebP as encoded).
 
-import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -23,8 +23,8 @@ const [CH, ND, OUT] = ['chrome', 'node', 'out'].map((k) => resolve(arg(k)));
 const TAG = arg('tag', '') ? `${arg('tag')}-` : '';
 /** --units a,b: only these units of a set of packs. */
 const ONLY = arg('units', '') ? new Set(arg('units').split(',')) : null;
-/** The packs' near-lossless bound (cwebp -near_lossless 40: at most 4 levels a channel, about 50 dB). An image past
- *  either gets a diff image of its own in DIR/out-of-bound/ (at most OOB_MAX a unit). */
+/** The packs' near-lossless bound (cwebp -near_lossless 40: at most 4 levels a channel, about 50 dB). An image under
+ *  50 dB or over 32 levels is listed, with a diff image of its own in DIR/out-of-bound/ (at most OOB_MAX a unit). */
 const BOUND_MAX = 4;
 const BOUND_DB = 50;
 const OOB_MAX = 24;
@@ -55,14 +55,11 @@ async function spriteSheet(names, A, B, file) {
 }
 
 async function atlases(dir, r) {
-  return Promise.all(r.atlases.map(async (a) => loadImage(readFileSync(join(dir, a.file ?? `${a.ref}.png`)))));
+  return Promise.all(r.atlases.map(async (a) => loadImage(readFileSync(join(dir, a.file)))));
 }
-/** A directory's units: a reference's (DIR/<unit>/result.json and its PNGs), or a set of packs' (DIR/build.json: each
- *  unit's entries and atlases as recorded). [name, its dir, its result] */
+/** A set of packs' units, as recorded (DIR/build.json: each unit's entries and atlases). [name, its dir, its result] */
 function unitsOf(dir) {
-  const bf = join(dir, 'build.json');
-  if (!existsSync(bf)) return new Map(readdirSync(dir).filter((n) => existsSync(join(dir, n, 'result.json'))).map((n) => [n, [join(dir, n), JSON.parse(readFileSync(join(dir, n, 'result.json'), 'utf8'))]]));
-  const b = JSON.parse(readFileSync(bf, 'utf8'));
+  const b = JSON.parse(readFileSync(join(dir, 'build.json'), 'utf8'));
   return new Map(Object.entries(b.units).filter(([id]) => !ONLY || ONLY.has(id)).map(([id, u]) => [id.replace(/[^a-z0-9]+/gi, '-'), [dir, { unit: { id, kind: id.split(':')[0] }, ms: u.ms, wallMs: u.pageMs, entries: u.entries, atlases: u.atlases }]]));
 }
 /** A frame cut from its atlas, put back in its margins: RGBA bytes, w, h. */
@@ -182,10 +179,10 @@ for (const name of [...UC.keys()].sort()) {
       const psnr = fse ? 10 * Math.log10((255 * 255) / (fse / (a.w * a.h * 4))) : 99;
       if (fmax > BOUND_MAX) st.overMax++;
       if (psnr < BOUND_DB) st.underDb++;
-      if ((fmax > 32 || psnr < BOUND_DB) && st.oob.length < OOB_MAX) {
+      if (fmax > 32 || psnr < BOUND_DB) {
         const nm = Array.isArray(e.d?.sprites) ? [...e.d.sprites, ...(e.d.events ?? [])][fi] : Array.isArray(e.d?.props) ? e.d.props[fi] : null;
         st.oob.push({ key: `${key}#${fi}`, name: nm ?? undefined, psnr: +psnr.toFixed(1), max: fmax });
-        diffImage(a, b, join(OUT, 'out-of-bound', `${TAG}${name}-${`${key}-${fi}${nm ? `-${nm}` : ''}`.replace(/[^a-z0-9_-]+/gi, '-')}.png`));
+        if (st.oob.length <= OOB_MAX) diffImage(a, b, join(OUT, 'out-of-bound', `${TAG}${name}-${`${key}-${fi}${nm ? `-${nm}` : ''}`.replace(/[^a-z0-9_-]+/gi, '-')}.png`));
       }
       if (!st.worst || psnr < st.worst.psnr) st.worst = { key: `${key}#${fi}`, psnr: +psnr.toFixed(1), max: fmax, a, b };
     }

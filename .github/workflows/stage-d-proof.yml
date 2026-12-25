@@ -1,0 +1,286 @@
+name: Node prebuild, full repaint proof
+
+# Temporary (stage D, branch exp/prebuild-node3 only; removed before the branch's final commit). Every unit painted in
+# Node as packs.yml paints it, from the deployed packs (main's packs cache, read only), and held against them. No
+# deploy, no secrets, no cache saved, nothing written to the repo: the results go up as artifacts.
+# - node: packs.yml's plan, shards and merge with the Node painter (the real build, timed);
+# - chrome-png and node-png: the same shards painted by each painter with no cwebp (PNG atlases: the painters' own
+#   pixels, no encoding's noise; Chrome's must have the deployed packs' PNG hashes, which proves them the deployed art);
+# - jobs: the same shard painted with 3 and 4 processes at once, twice each, on one runner;
+# - compare: the three merged, compared (compare-builds.mjs, compare.mjs), and Node's --check on its packs;
+# - verify: Node's --verify over every unit of its packs, in 6 parts.
+
+on:
+  push:
+    branches: [exp/prebuild-node3]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PREBUILD_REQUIRED: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      key: ${{ steps.packs.outputs.cache-matched-key }}
+      shards: ${{ steps.plan.outputs.shards }}
+      list: ${{ steps.plan.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - uses: actions/cache/restore@v4
+        id: packs
+        with:
+          path: public/packs
+          key: packs-${{ github.sha }}
+          restore-keys: packs-
+          fail-on-cache-miss: true
+      - name: Plan
+        id: plan
+        env:
+          PREBUILD_PAINTER: node
+        run: |
+          set -o pipefail
+          node scripts/prebuild/run.mjs --dry | tee plan.log
+          line=$(grep -m1 '^\[prebuild\] plan: ' plan.log)
+          shards=$(sed -E 's/.* shards=([0-9]+).*/\1/' <<< "$line")
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "list=[$(seq -s, 1 "$shards")]" >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        flavour: [node, chrome-png, node-png]
+        shard: ${{ fromJSON(needs.plan.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ${{ matrix.flavour == 'node' && 'webp' || '' }} fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - run: if command -v cwebp; then [ "${{ matrix.flavour }}" = node ]; else [ "${{ matrix.flavour }}" != node ]; fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Paint
+        env:
+          PREBUILD_PAINTER: ${{ startsWith(matrix.flavour, 'chrome') && 'chrome' || 'node' }}
+        run: |
+          set -o pipefail
+          mkdir -p log
+          node scripts/prebuild/run.mjs --shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards }} --shard-out shard-out | tee log/shard.log
+          cp log/shard.log shard-out/shard.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.flavour }}-shard-${{ matrix.shard }}
+          path: shard-out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  jobs:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Shard 2 with 3 and 4 processes, twice each
+        env:
+          PREBUILD_PAINTER: node
+        run: |
+          set -o pipefail
+          mkdir -p results
+          for j in 3 4 3 4; do
+            t=$(date +%s)
+            node scripts/prebuild/run.mjs --shard 2/${{ needs.plan.outputs.shards }} --shard-out out-$j --jobs $j > results/jobs-$j-$t.log
+            echo "jobs=$j: $(( $(date +%s) - t )) s; $(grep '\] shard 2/' results/jobs-$j-$t.log | tail -1)" | tee -a results/jobs.txt
+            rm -rf out-$j
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jobs
+          path: results
+          retention-days: 7
+
+  compare:
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - name: The deployed packs, set apart (hard-linked copies; the merges only rename and unlink)
+        run: |
+          mkdir -p trial results
+          cp -a public/packs deployed
+          for f in node chrome-png node-png; do cp -al deployed trial/$f; done
+      - uses: actions/download-artifact@v4
+        with:
+          path: shards
+      - name: Merge each
+        run: |
+          set -o pipefail
+          for f in node chrome-png node-png; do
+            node scripts/prebuild/run.mjs --merge shards/$f-shard-* --out trial/$f | tee results/merge-$f.log
+          done
+          for d in shards/*-shard-*/; do cp $d/shard.log results/$(basename $d).log || true; done
+      - name: Current? (Node's plan on its packs)
+        env:
+          PREBUILD_PAINTER: node
+        run: |
+          set -o pipefail
+          node scripts/prebuild/run.mjs --dry --out trial/node | tee results/current.log
+          grep -q '^\[prebuild\] plan: stale=0 ' results/current.log
+      - name: Chrome's PNGs are the deployed art (each atlas's PNG hash)
+        id: cpng
+        continue-on-error: true
+        run: |
+          node -e "
+            const [a, b] = ['deployed', 'trial/chrome-png'].map((d) => require('./' + d + '/build.json'));
+            const ids = Object.keys(a.units);
+            const off = ids.filter((id) => JSON.stringify(a.units[id].atlases.map((x) => x.png)) !== JSON.stringify(b.units[id]?.atlases.map((x) => x.png)));
+            console.log(ids.length + ' units; ' + (ids.length - off.length) + ' with the deployed PNG hashes' + (off.length ? '; apart: ' + off.join(', ') : ''));
+            process.exit(off.length ? 1 : 0);" | tee results/chrome-png-vs-deployed.txt
+      - name: Builds compared
+        id: builds
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/prebuild-node/compare-builds.mjs deployed trial/node --other-source | tee results/builds-deployed-vs-node.txt
+          node scripts/prebuild-node/compare-builds.mjs trial/chrome-png trial/node-png | tee results/builds-chrome-png-vs-node-png.txt || true
+          node scripts/prebuild-node/compare-builds.mjs trial/node-png trial/node | tee results/builds-node-png-vs-node.txt || true
+      - name: Pixels compared
+        id: pixels
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/prebuild-node/compare.mjs --chrome trial/chrome-png --node trial/node-png --out results/pixels-png --tag png > results/pixels-png.txt
+          node scripts/prebuild-node/compare.mjs --chrome deployed --node trial/node --out results/pixels-shipped --tag shipped > results/pixels-shipped.txt
+          tail -3 results/pixels-png/png-table.md results/pixels-shipped/shipped-table.md
+      - name: Check, Node on its packs
+        id: check
+        continue-on-error: true
+        env:
+          PREBUILD_PAINTER: node
+        run: |
+          set -o pipefail
+          node scripts/prebuild/run.mjs --check --sample 120 --out trial/node | tee results/check-node.log
+      - name: Check, Chrome on the deployed packs (the baseline)
+        id: check_chrome
+        continue-on-error: true
+        env:
+          PREBUILD_PAINTER: chrome
+        run: |
+          set -o pipefail
+          node scripts/prebuild/run.mjs --check --sample 120 --out deployed | tee results/check-chrome.log
+      - name: Outcomes
+        if: always()
+        run: |
+          {
+            echo "chrome-png = deployed: ${{ steps.cpng.outcome }}"
+            echo "builds: ${{ steps.builds.outcome }}"
+            echo "pixels: ${{ steps.pixels.outcome }}"
+            echo "check (Node on its packs): ${{ steps.check.outcome }}"
+            echo "check (Chrome on the deployed): ${{ steps.check_chrome.outcome }}"
+          } | tee results/outcomes.txt
+          mkdir -p results/builds
+          for d in deployed trial/node trial/chrome-png trial/node-png; do cp $d/build.json results/builds/$(echo $d | tr / -).json; cp $d/manifest.json results/builds/$(echo $d | tr / -)-manifest.json; done
+          du -sh deployed trial/* | tee results/sizes.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: results
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-packs
+          path: trial/node
+          compression-level: 0
+          retention-days: 3
+
+  verify:
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - uses: actions/download-artifact@v4
+        with:
+          name: node-packs
+          path: public/packs
+      - name: Verify part ${{ matrix.part }}/6
+        env:
+          PREBUILD_PAINTER: node
+        run: |
+          set -o pipefail
+          ids=$(node -e "
+            const b = require('./public/packs/build.json');
+            const parts = Array.from({ length: 6 }, () => ({ ids: [], ms: 0 }));
+            for (const [id, u] of Object.entries(b.units).sort((x, y) => y[1].pageMs - x[1].pageMs)) {
+              const p = parts.reduce((m, q) => (q.ms < m.ms ? q : m));
+              p.ids.push(id);
+              p.ms += u.pageMs;
+            }
+            console.log(parts[${{ matrix.part }} - 1].ids.join(','));")
+          echo "$ids"
+          mkdir -p results
+          node scripts/prebuild/run.mjs --verify --only "$ids" | tee results/verify-${{ matrix.part }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-${{ matrix.part }}
+          path: results
+          retention-days: 7

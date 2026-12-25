@@ -1,4 +1,4 @@
-// Experiment (the Node prebuild, stage A): the painters' font strings drawn with the faces Chrome draws them with, on
+// The Node painter's fonts: the painters' font strings drawn with the faces Chrome draws them with, on
 // Linux (the CI runner).
 //
 // Chrome on Linux takes a family it hasn't only when fontconfig's substitute is the family itself or metric-compatible
@@ -74,6 +74,8 @@ export function installFonts(napi, stats) {
       continue;
     }
     const f = filesOf(face);
+    // (a face Chrome draws with that isn't here would leave its text to the next family: not Chrome's pixels)
+    if (!f.files.length && process.env.PREBUILD_NODE_FONTMAP) throw new Error(`the font map draws ${fam} with ${face}, which isn't installed (${f.label}): install it (packs.yml: fonts-liberation, fonts-dejavu-core, fonts-noto-color-emoji), or make the map again (font-probe.mjs --chrome)`);
     alias.set(fam.toLowerCase(), f.files.length ? f.files : null);
     fonts[fam] = f.label;
   }
