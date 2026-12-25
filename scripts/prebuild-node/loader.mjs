@@ -7,7 +7,8 @@
 //    slower on it than in Chrome).
 // Each file is transformed by esbuild (TypeScript out, Vite's import.meta.glob expanded, import.meta.env defined), kept
 // in .prebuild/node-exp/ts by its content's hash. Phaser is its built file on the shim's window; Vite's virtual
-// modules are the stand-ins run.mjs gave them.
+// modules are what the dev server serves when the painter (painter.mjs) hands them over (PREBUILD_NODE_VIRTUAL), else
+// stand-ins.
 //
 //   import { installLoader } from './loader.mjs';  installLoader();  await import(pathToFileURL('…/entry.ts'))
 
@@ -61,9 +62,13 @@ const audioManifest = () => {
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.mp3')).map((f) => f.replace(/\.mp3$/, '')) : [];
   return `export default ${JSON.stringify(files.sort())};`;
 };
+/** Vite's virtual modules. PREBUILD_NODE_VIRTUAL (a JSON file, id → module code: scripts/prebuild-node/painter.mjs
+ *  writes it from vite.config.ts's own plugins, and the pack versions from the packs being built) gives them as the
+ *  dev server serves them; without it, the stand-ins the experiment had (the versions are only cache keys). */
 const VIRTUAL = {
   'virtual:audio-manifest': audioManifest(),
   'virtual:audio-packs': 'export default new Proxy({}, { get: () => ({ parts: [] }) });',
+  ...(process.env.PREBUILD_NODE_VIRTUAL ? JSON.parse(readFileSync(process.env.PREBUILD_NODE_VIRTUAL, 'utf8')) : {}),
 };
 const ASSET = /\.(png|jpe?g|webp|mp3|ogg|css|woff2?|svg)(\?.*)?$/;
 

@@ -1,10 +1,18 @@
 name: Node prebuild trial
 
-# Experiment (branch exp/prebuild-node3, never on main): the prebuild's units painted twice on GitHub's ubuntu runner,
-# by CI-mode Chrome exactly as packs.yml paints them (the prebuild page, SwiftShader and the CPU 2D canvas, the
-# prebuild's coverage) and by round 2's Node painter (@napi-rs/canvas behind scripts/prebuild-node/shim.mjs), then
-# compared unit by unit: times, pixels against the packs' near-lossless bound, the fonts Node matched and the emoji
-# sprite icons both ways. No deploy, no secrets, nothing written to the repo: the results go up as an artifact.
+# Experiment (branch exp/prebuild-node3, never on main). Stage C: scripts/prebuild/run.mjs's own modes with
+# `--painter node` (no browser), run on GitHub's ubuntu runner as packs.yml runs them, and held against the same modes
+# painted by CI-mode Chrome. No deploy, no secrets, no cache saved, nothing written to the repo: the results go up as
+# an artifact. (Stages A and B's trial, the reference painter against Node unit by unit, is this file's history.)
+#
+# What it builds: the last deploy's packs (main's packs cache, read only), made current for this branch's source
+# (rebase-packs.mjs: the branch moved the paint code, which changes every unit's base and nothing it paints), then one
+# scene file's colour changed, which stales 5 units (bg:rink, bg:rinkqueen, bg:slopes, thumbs:place:0, thumbs:act:0).
+# 1. plan: run.mjs --dry with each painter (the plan line, the units and registrations compared);
+# 2. shard 1/2 and 2/2: the stale units shared out and painted in Node, as packs.yml's shard jobs;
+# 3. deploy: the shards merged (--merge), Current? (Node's --dry says stale=0), then against it: the same build
+#    unsharded in Node (the very same packs), and in Chrome (the same deps and manifest, pixels within the bound);
+#    --check with each painter on the merged packs; --current with each painter on the seed (the same units kept).
 
 # (workflow_dispatch alone can't be run: the file isn't on the default branch, and it mustn't be put there. So a push to
 # this branch only runs it)
@@ -16,19 +24,23 @@ on:
 permissions:
   contents: read
 
+env:
+  EDIT_FILE: src/content/art/scene-rink.ts
+  EDIT_FROM: "const BLOCK = '#3a2a5e';"
+  EDIT_TO: "const BLOCK = '#ff00ff';"
+
+defaults:
+  run:
+    # (bash -eo pipefail: a failing step fails though its log is tee'd)
+    shell: bash
+
 jobs:
-  trial:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        # (bash -eo pipefail: a failing paint fails its step, though its log is tee'd)
-        shell: bash
-    env:
-      UNITS: pizzas:6,feet:shared2,live:shared2,bg:rooftop,bg:kraken,bg:oldtown,bg:space,bg:zeus,feet:act5,live:act5,pizzas:0,thumbs:foot:0,cards:3,sprites
-      CARDS: chili,calzonebomb
+    timeout-minutes: 30
+    outputs:
+      key: ${{ steps.packs.outputs.cache-matched-key }}
     steps:
-      # (packs.yml's setup: the same Node, npm ci and cwebp)
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -36,67 +48,149 @@ jobs:
           cache: npm
       - run: npm ci
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
-      - name: The runner
+      - uses: actions/cache/restore@v4
+        id: packs
+        with:
+          path: public/packs
+          key: packs-${{ github.sha }}
+          restore-keys: packs-
+          fail-on-cache-miss: true
+      - name: Seed (the packs made current, then the edit)
+        run: |
+          node scripts/prebuild-node/rebase-packs.mjs public/packs
+          grep -qF "$EDIT_FROM" "$EDIT_FILE"
+          sed -i "s/$EDIT_FROM/$EDIT_TO/" "$EDIT_FILE"
+          git diff --stat
+      - name: Plan, both painters
+        env:
+          PREBUILD_REQUIRED: '1'
         run: |
           mkdir -p results
-          {
-            echo "## runner"; uname -a; nproc; lscpu | grep -E 'Model name|^CPU\(s\)'; free -m
-            echo "## node"; node --version
-            echo "## chrome"; (google-chrome --version || true); which google-chrome || true
-            echo "## fontconfig matches (what Chrome draws a family it hasn't with)"
-            for f in 'Georgia' 'Impact' 'Arial Black' 'Arial' 'Times New Roman' 'Courier New' 'Comic Sans MS' 'system-ui' 'sans-serif' 'serif' 'monospace' 'cursive' 'emoji' 'Noto Color Emoji'; do
-              printf '%-18s %s\n' "$f" "$(fc-match -f '%{family} | %{style} | %{file}' "$f")"
-            done
-            echo "## colour emoji fonts"; fc-list | grep -i -E 'emoji|color' || echo none
-            echo "## all font families"; fc-list : family | sort -u
-          } > results/runner.txt 2>&1
-          cat results/runner.txt
-      # Chrome, as packs.yml paints (CI=true on the runner: harness.mjs's SwiftShader and CPU-canvas flags), the
-      # prebuild's coverage on (counting while the page loads, binary while it paints); one page at a time
-      - name: Paint in Chrome
-        run: node scripts/prebuild-node/chrome-ref.mjs --out ref/chrome --list --coverage prebuild --units "$UNITS" --cards "$CARDS" 2>&1 | tee results/chrome.log
-      # which face Chrome draws each family the art names with (font-probe.mjs: fontmap.json, the Node painter's map
-      # below), and the art's font strings drawn both ways: with fontconfig's match for each family (run 2's shim) and
-      # with Chrome's map
-      - name: Fonts, Chrome against Node
-        run: |
-          mkdir -p results/fonts
-          node scripts/prebuild-node/font-probe.mjs --chrome --out results/fonts 2>&1 | tee results/fonts/chrome.log
-          mkdir -p results/fonts-fc && cp -r results/fonts/chrome-text results/fonts/chrome-faces.json results/fonts-fc/
-          node scripts/prebuild-node/font-probe.mjs --node --out results/fonts-fc > /dev/null
-          PREBUILD_NODE_FONTMAP=results/fonts/fontmap.json node scripts/prebuild-node/font-probe.mjs --node --out results/fonts
-      # the Node painter on the same units (units.json: the members Chrome painted), coverage on (binary)
-      - name: Paint in Node 22
-        env:
-          PREBUILD_NODE_FONTMAP: results/fonts/fontmap.json
-        run: node scripts/prebuild-node/run.mjs --units ref/chrome/units.json --out ref/node22 2>&1 | tee results/node22.log
-      - name: Compare (Node 22)
-        run: node scripts/prebuild-node/compare.mjs --chrome ref/chrome --node ref/node22 --out results --tag node22 2>&1 | tee results/compare-node22.log
-      # (round 2 timed on Node 26: V8 14.6 ran the ray-marched cards ~15% faster than Node 24's)
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      - name: Paint in Node 26
-        continue-on-error: true
-        env:
-          PREBUILD_NODE_FONTMAP: results/fonts/fontmap.json
-        run: |
-          node --version
-          node scripts/prebuild-node/run.mjs --units ref/chrome/units.json --out ref/node26 2>&1 | tee results/node26.log
-      - name: Compare (Node 26)
-        continue-on-error: true
-        run: node scripts/prebuild-node/compare.mjs --chrome ref/chrome --node ref/node26 --out results --tag node26 2>&1 | tee results/compare-node26.log
-      - name: Fonts Node matched
-        if: always()
-        run: |
-          node -e "const fs=require('fs');for(const v of ['node22','node26']){const d='ref/'+v;if(!fs.existsSync(d))continue;for(const u of fs.readdirSync(d)){const f=d+'/'+u+'/result.json';if(!fs.existsSync(f))continue;const r=JSON.parse(fs.readFileSync(f));console.log(v, JSON.stringify(r.shim?.fonts ?? null, null, 1));break}}" | tee results/node-fonts.txt
-          # (the results.json of every unit, without the atlases)
-          mkdir -p results/results-json
-          for d in ref/*/; do for u in "$d"*/; do [ -f "$u/result.json" ] && cp "$u/result.json" "results/results-json/$(basename "$d")-$(basename "$u").json"; done; done
-          cp ref/chrome/units.json results/ || true
+          node scripts/prebuild/run.mjs --painter node --dry --plan-out results/plan-node.json | tee results/plan-node.log
+          node scripts/prebuild/run.mjs --dry --plan-out results/plan-chrome.json | tee results/plan-chrome.log
+          node -e "
+            const [a, b] = ['node', 'chrome'].map((p) => require('./results/plan-' + p + '.json'));
+            const same = JSON.stringify(a) === JSON.stringify(b);
+            console.log('plan pages:', a.units.length, 'units,', Object.keys(a.registrants).length, 'registrations;', same ? 'the same' : 'DIFFERENT');
+            process.exit(same ? 0 : 1);"
+          diff <(grep '^\[prebuild\] plan: ' results/plan-node.log) <(grep '^\[prebuild\] plan: ' results/plan-chrome.log)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: node-prebuild-trial
+          name: trial-plan
+          path: results
+          retention-days: 14
+
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Seed
+        run: |
+          node scripts/prebuild-node/rebase-packs.mjs public/packs
+          sed -i "s/$EDIT_FROM/$EDIT_TO/" "$EDIT_FILE"
+      - run: node scripts/prebuild/run.mjs --painter node --shard ${{ matrix.shard }}/2 --shard-out shard-out
+        env:
+          PREBUILD_REQUIRED: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-shard-${{ matrix.shard }}
+          path: shard-out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  deploy:
+    needs: [plan, shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/packs
+          key: ${{ needs.plan.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Seed (and copies of it, linked: the runs below only rename and unlink)
+        run: |
+          node scripts/prebuild-node/rebase-packs.mjs public/packs
+          sed -i "s/$EDIT_FROM/$EDIT_TO/" "$EDIT_FILE"
+          mkdir -p results trial
+          for d in unsharded chrome cur-node cur-chrome; do cp -al public/packs trial/$d; done
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trial-shard-*
+          path: shards
+      - name: Merge
+        run: node scripts/prebuild/run.mjs --merge shards/* | tee results/merge.log
+      - name: Current?
+        env:
+          PREBUILD_REQUIRED: '1'
+        run: |
+          node scripts/prebuild/run.mjs --painter node --dry | tee results/current-node.log
+          grep -q '^\[prebuild\] plan: stale=0 ' results/current-node.log
+          node scripts/prebuild/run.mjs --dry | tee results/current-chrome.log
+          grep -q '^\[prebuild\] plan: stale=0 ' results/current-chrome.log
+      - name: The same build unsharded, in Node (the very same packs)
+        env:
+          PREBUILD_REQUIRED: '1'
+        run: |
+          node scripts/prebuild/run.mjs --painter node --out trial/unsharded | tee results/unsharded.log
+          node scripts/prebuild-node/compare-builds.mjs public/packs trial/unsharded --same-pixels | tee results/sharded-vs-unsharded.txt
+      - name: The same build in Chrome
+        env:
+          PREBUILD_REQUIRED: '1'
+        run: |
+          node scripts/prebuild/run.mjs --out trial/chrome | tee results/chrome.log
+          node scripts/prebuild-node/compare-builds.mjs trial/chrome public/packs | tee results/chrome-vs-node.txt
+          node scripts/prebuild-node/compare.mjs --chrome trial/chrome --node public/packs --out results/pixels --units bg:rink,bg:rinkqueen,bg:slopes,thumbs:place:0,thumbs:act:0 | tee results/pixels.txt
+      - name: Check, both painters (the merged packs)
+        env:
+          PREBUILD_REQUIRED: '1'
+        run: |
+          node scripts/prebuild/run.mjs --painter node --check | tee results/check-node.log
+          node scripts/prebuild/run.mjs --painter node --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-node-painted.log
+          node scripts/prebuild/run.mjs --check | tee results/check-chrome.log
+          node scripts/prebuild/run.mjs --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-chrome-painted.log
+      - name: Current, both painters (the seed)
+        run: |
+          node scripts/prebuild/run.mjs --painter node --current --out trial/cur-node | tee results/current-mode-node.log
+          node scripts/prebuild/run.mjs --current --out trial/cur-chrome | tee results/current-mode-chrome.log
+          cmp trial/cur-node/manifest.json trial/cur-chrome/manifest.json
+          cmp trial/cur-node/build.json trial/cur-chrome/build.json
+          echo "the same units kept: $(node -e "console.log(Object.keys(require('./trial/cur-node/manifest.json').units).length)")"
+      - name: The build files
+        if: always()
+        run: |
+          mkdir -p results/builds
+          for d in public/packs trial/unsharded trial/chrome; do [ -f $d/build.json ] && cp $d/build.json results/builds/$(echo $d | tr / -).json; done
+          for d in shards/*/; do [ -f $d/shard.json ] && cp $d/shard.json results/builds/$(basename $d).json; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-deploy
           path: results
           retention-days: 14

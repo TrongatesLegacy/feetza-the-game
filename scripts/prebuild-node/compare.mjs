@@ -5,7 +5,10 @@
 // Per unit: pixels compared, how many differ by more than 2, 8 and 32 in 255, the largest difference, the PSNR, and
 // the worst image; a diff image of the worst one (Chrome | Node | difference ×8) goes in DIR/diff-<unit>.png.
 //
-//   node scripts/prebuild-node/compare.mjs --chrome DIR --node DIR --out DIR [--tag T]
+//   node scripts/prebuild-node/compare.mjs --chrome DIR --node DIR --out DIR [--tag T] [--units a,b]
+//
+// Either DIR may also be a set of packs (a build.json in it: scripts/prebuild/run.mjs --out, Chrome's or Node's
+// painter): its units are compared as painted, cut from their atlases (PNG, or WebP as encoded).
 
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,6 +21,8 @@ const arg = (k, d) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1
 const [CH, ND, OUT] = ['chrome', 'node', 'out'].map((k) => resolve(arg(k)));
 /** --tag T: names the outputs (diff-T-<unit>.png, compare-T.json), to keep several comparisons apart. */
 const TAG = arg('tag', '') ? `${arg('tag')}-` : '';
+/** --units a,b: only these units of a set of packs. */
+const ONLY = arg('units', '') ? new Set(arg('units').split(',')) : null;
 /** The packs' near-lossless bound (cwebp -near_lossless 40: at most 4 levels a channel, about 50 dB). An image past
  *  either gets a diff image of its own in DIR/out-of-bound/ (at most OOB_MAX a unit). */
 const BOUND_MAX = 4;
@@ -50,7 +55,15 @@ async function spriteSheet(names, A, B, file) {
 }
 
 async function atlases(dir, r) {
-  return Promise.all(r.atlases.map(async (a) => loadImage(readFileSync(join(dir, `${a.ref}.png`)))));
+  return Promise.all(r.atlases.map(async (a) => loadImage(readFileSync(join(dir, a.file ?? `${a.ref}.png`)))));
+}
+/** A directory's units: a reference's (DIR/<unit>/result.json and its PNGs), or a set of packs' (DIR/build.json: each
+ *  unit's entries and atlases as recorded). [name, its dir, its result] */
+function unitsOf(dir) {
+  const bf = join(dir, 'build.json');
+  if (!existsSync(bf)) return new Map(readdirSync(dir).filter((n) => existsSync(join(dir, n, 'result.json'))).map((n) => [n, [join(dir, n), JSON.parse(readFileSync(join(dir, n, 'result.json'), 'utf8'))]]));
+  const b = JSON.parse(readFileSync(bf, 'utf8'));
+  return new Map(Object.entries(b.units).filter(([id]) => !ONLY || ONLY.has(id)).map(([id, u]) => [id.replace(/[^a-z0-9]+/gi, '-'), [dir, { unit: { id, kind: id.split(':')[0] }, ms: u.ms, wallMs: u.pageMs, entries: u.entries, atlases: u.atlases }]]));
 }
 /** A frame cut from its atlas, put back in its margins: RGBA bytes, w, h. */
 function cut(imgs, f) {
@@ -115,14 +128,14 @@ function diffImage(a, b, file) {
 }
 
 const rows = [];
-for (const name of readdirSync(CH).filter((n) => existsSync(join(CH, n, 'result.json'))).sort()) {
-  if (!existsSync(join(ND, name, 'result.json'))) {
+const [UC, UN] = [unitsOf(CH), unitsOf(ND)];
+for (const name of [...UC.keys()].sort()) {
+  if (!UN.has(name)) {
     rows.push({ unit: name, note: 'not painted in Node' });
     continue;
   }
-  const rc = JSON.parse(readFileSync(join(CH, name, 'result.json'), 'utf8'));
-  const rn = JSON.parse(readFileSync(join(ND, name, 'result.json'), 'utf8'));
-  const [ic, inn] = [await atlases(join(CH, name), rc), await atlases(join(ND, name), rn)];
+  const [[dc, rc], [dn, rn]] = [UC.get(name), UN.get(name)];
+  const [ic, inn] = [await atlases(dc, rc), await atlases(dn, rn)];
   const st = { unit: name, kind: rc.unit.kind, chromeMs: rc.ms, nodeMs: rn.ms, chromeWall: rc.wallMs, nodeWall: rn.wallMs, keys: 0, missing: [], extra: [], images: 0, sizeMismatch: [], px: 0, d2: 0, d8: 0, d32: 0, max: 0, se: 0, worst: null, overMax: 0, underDb: 0, oob: [] };
   for (const [key, e] of Object.entries(rc.entries)) {
     const en = rn.entries[key];

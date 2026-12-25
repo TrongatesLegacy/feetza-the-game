@@ -7,6 +7,7 @@
 //
 //   node scripts/prebuild-node/run.mjs --units units.json --out DIR      (units.json: [{ id, kind, pack, members }])
 //   node scripts/prebuild-node/run.mjs --child '<unit json>' --out DIR   (one unit; what the runner spawns)
+//   node scripts/prebuild-node/run.mjs --page '?dev&prebuild=plan' --state FILE   (the page's plan or check mode)
 
 import { spawnSync } from 'node:child_process';
 import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -198,7 +199,21 @@ async function child(u) {
   process.exit(0);
 }
 
+/** The page's other modes (src/devPrebuild.ts's plan and check, `search` its query), run in this process: its state
+ *  (window.__prebuild) written to `file`. What scripts/prebuild/run.mjs --painter node runs for its plan and check. */
+async function page(search, file) {
+  const { installShim } = await import('./shim.mjs');
+  installShim({ search, packs: process.env.PREBUILD_NODE_PACKS ? resolve(process.env.PREBUILD_NODE_PACKS) : null });
+  const { installLoader } = await import('./loader.mjs');
+  installLoader();
+  const m = await import(pathToFileURL(join(ROOT, 'scripts/prebuild-node/entry.ts')).href);
+  const st = await m.runPage();
+  writeFileSync(file, JSON.stringify(st));
+  process.exit(0);
+}
+
 if (argv.includes('--child')) await child(JSON.parse(arg('child')));
+else if (argv.includes('--page')) await page(arg('page'), resolve(arg('state')));
 else {
   const units = JSON.parse(readFileSync(resolve(arg('units')), 'utf8'));
   if (BUNDLED && !argv.includes('--no-bundle')) console.log(`[node] bundled in ${await bundle()} ms`);

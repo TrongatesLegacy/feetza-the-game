@@ -63,17 +63,26 @@ function pngOf(img) {
 const CanvasProto = Object.getPrototypeOf(createCanvas(1, 1));
 const CanvasClass = CanvasProto.constructor;
 
-/** An ImageBitmap stand-in: a canvas (drawImage takes it; .close() is a no-op). */
-function bitmapOf(src, sx, sy, sw, sh) {
+/** An ImageBitmap stand-in: a canvas (drawImage takes it; .close() is a no-op). A crop reaching outside its source is
+ *  transparent there, as the browser's createImageBitmap has it (src/game/packs.ts crop puts a trimmed frame back in
+ *  its margins so): only the part inside the source is drawn, 1:1. */
+function bitmapOf(src, sx = 0, sy = 0, sw, sh) {
   const w = sw ?? src.width;
   const h = sh ?? src.height;
   const c = createCanvas(Math.max(1, w), Math.max(1, h));
-  c.getContext('2d').drawImage(src, sx ?? 0, sy ?? 0, w, h, 0, 0, w, h);
+  const [x0, y0] = [Math.max(0, sx), Math.max(0, sy)];
+  const [x1, y1] = [Math.min(src.width, sx + w), Math.min(src.height, sy + h)];
+  if (x1 > x0 && y1 > y0) c.getContext('2d').drawImage(src, x0, y0, x1 - x0, y1 - y0, x0 - sx, y0 - sy, x1 - x0, y1 - y0);
   c.close = () => {};
   return c;
 }
 
-export function installShim() {
+/**
+ * The page's globals. `search`: the page's query (location.search; the unit page's by default: ?prebuild=plan and
+ * ?prebuild=check run src/devPrebuild.ts's other modes). `packs`: where `packs/…` is fetched from (the check reads the
+ * packs it compares; default public/packs, as the dev server serves them).
+ */
+export function installShim({ search = '?dev&noArtCache&prebuild=unit', packs = null } = {}) {
   const g = globalThis;
   // text drawn by the OS's own renderer, as Chrome draws it (CoreText on macOS, Fontations on Linux), unless
   // PREBUILD_NODE_TEXT=portable (napi's default: FreeType, the same pixels on every OS, not Chrome's)
@@ -164,6 +173,8 @@ export function installShim() {
   // (Chrome's canvases have a style; Phaser and a few painters touch it)
   if (!('style' in CanvasProto)) Object.defineProperty(CanvasProto, 'style', { get() { return (this.__style ??= {}); } });
   for (const k of ['addEventListener', 'removeEventListener', 'focus', 'blur', 'setAttribute']) CanvasProto[k] ??= () => {};
+  // (an ImageBitmap is a canvas here, and the check closes what it reads: src/devPrebuild.ts)
+  CanvasProto.close ??= () => {};
   CanvasProto.getBoundingClientRect ??= function () {
     return { left: 0, top: 0, x: 0, y: 0, width: this.width, height: this.height, right: this.width, bottom: this.height };
   };
@@ -211,7 +222,8 @@ export function installShim() {
     if (/^[a-z]+:/i.test(s)) return realFetch(url, init);
     // (the prebuild page posts its atlases here: handed to the runner's hook)
     if (s.startsWith('/__prebuild/atlas')) return new Response(JSON.stringify(await g.__prebuildPost(new URL(s, 'http://x').searchParams.get('name'), Buffer.from(await init.body.arrayBuffer()))), { status: 200 });
-    const path = join(ROOT, 'public', s.replace(/^\.?\//, '').replace(/[?#].*$/, ''));
+    const rel = s.replace(/^\.?\//, '').replace(/[?#].*$/, '');
+    const path = packs && rel.startsWith('packs/') ? join(packs, rel.slice(6)) : join(ROOT, 'public', rel);
     try {
       return new Response(readFileSync(path), { status: 200 });
     } catch {
@@ -251,7 +263,7 @@ export function installShim() {
   g.innerWidth = 1920;
   g.innerHeight = 1080;
   g.screen = { width: 1920, height: 1080, orientation: {} };
-  g.location = { search: '?dev&noArtCache&prebuild=unit', href: 'http://localhost/?dev&noArtCache&prebuild=unit', pathname: '/', hostname: 'localhost', origin: 'http://localhost' };
+  g.location = { search, href: `http://localhost/${search}`, pathname: '/', hostname: 'localhost', origin: 'http://localhost' };
   try {
     Object.defineProperty(g, 'navigator', { value: { userAgent: 'Node', maxTouchPoints: 0, hardwareConcurrency: 4, language: 'en' }, configurable: true, writable: true });
   } catch {

@@ -45,12 +45,15 @@ let mods: Mods | null = null;
 
 /** A Phaser game with no renderer: its scene for the painters. (A texture's GPU upload, which HEADLESS has no
  *  renderer for, is skipped: CanvasTexture.refresh reaches it when a live layer redraws a canvas texture.) */
-async function headlessScene(): Promise<Phaser.Scene> {
+function headless(): void {
   const TS = Phaser.Textures.TextureSource.prototype as unknown as { update: () => void; renderer: unknown };
   const up = TS.update;
   TS.update = function (this: { renderer: unknown }) {
     if (this.renderer) up.call(this);
   };
+}
+async function headlessScene(): Promise<Phaser.Scene> {
+  headless();
   const game = await new Promise<Phaser.Game>((res, rej) => {
     const g = new Phaser.Game({ type: Phaser.HEADLESS, width: 1920, height: 1080, audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, scene: [], banner: false });
     g.events.once(Phaser.Core.Events.READY, () => res(g));
@@ -65,9 +68,8 @@ async function headlessScene(): Promise<Phaser.Scene> {
 
 let scene: Phaser.Scene | null = null;
 
-/** What the page does before it says 'ready': the modules it loads (above), the game. */
-export async function boot(): Promise<number> {
-  const t0 = performance.now();
+/** The modules the page loads (above), and its installs. */
+async function loadPage(): Promise<void> {
   const { installCosmeticKeys, installCosmeticShake } = await import('../../src/systems/cosmeticText');
   const { loadAllScenes } = await import('../../src/game/sceneLoad');
   if (HOST) {
@@ -82,6 +84,30 @@ export async function boot(): Promise<number> {
     installCosmeticShake();
     await Promise.all([import('../../src/content/cards'), loadAllScenes()]);
   }
+}
+
+/** The page's own run of its other modes (?prebuild=plan, ?prebuild=check: the shim's location says which), as
+ *  src/main.ts starts it once its modules are in: src/devPrebuild.ts runPrebuild, whose state (window.__prebuild) is
+ *  returned. Its game is a Phaser game with no renderer, as the unit's (the page asks for WebGL). */
+export async function runPage(): Promise<Record<string, unknown>> {
+  await loadPage();
+  headless();
+  const P = Phaser as unknown as { Game: typeof Phaser.Game };
+  const G = P.Game;
+  P.Game = class extends G {
+    constructor(c: Phaser.Types.Core.GameConfig) {
+      super({ ...c, type: Phaser.HEADLESS, parent: undefined, input: { keyboard: false, mouse: false, touch: false, gamepad: false } });
+    }
+  } as typeof Phaser.Game;
+  const { runPrebuild } = await import('../../src/devPrebuild');
+  await runPrebuild();
+  return (globalThis as unknown as { __prebuild: Record<string, unknown> }).__prebuild;
+}
+
+/** What the page does before it says 'ready': the modules it loads (above), the game. */
+export async function boot(): Promise<number> {
+  const t0 = performance.now();
+  await loadPage();
   const [{ setGame }, { countRandom }, { rng }, { paintUnit }] = await Promise.all([import('../../src/game/assets'), import('../../src/game/packs'), import('../../src/core/rng'), import('../../src/game/prebuildUnit')]);
   mods = { setGame, countRandom, rng, paint: paintUnit };
   // (as the page's unit mode, before its game boots: art painted with any randomness is left out of the packs)
