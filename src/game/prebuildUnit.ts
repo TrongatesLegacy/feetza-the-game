@@ -1,5 +1,5 @@
-// The prebuild's unit painting, shared by its page (src/devPrebuild.ts, in Chrome) and by the experiment that paints
-// in Node with no browser (scripts/prebuild-node/entry.ts, roadmap items 4 and 5): what a unit paints, how it's
+// The prebuild's unit painting, shared by its page (src/devPrebuild.ts, in Chrome, the fallback painter) and by the
+// Node painter CI uses, with no browser (scripts/prebuild-node/entry.ts): what a unit paints, how it's
 // recorded and how it's packed into atlases, which are posted to /__prebuild/atlas as PNGs. The page hands it its
 // Phaser scene and its frame and log; Node a headless Phaser scene and its own. Nothing here knows which it's on.
 

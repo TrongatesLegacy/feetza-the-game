@@ -94,12 +94,15 @@ export function installLoader() {
       if (url.startsWith('file:') && url.endsWith('.ts')) {
         const file = fileURLToPath(url);
         const raw = readFileSync(file, 'utf8');
-        const h = createHash('sha1').update(file).update('\0').update(raw).digest('hex');
+        // (a file with import.meta.glob expands to what its folders hold: their listing is part of the key, so a new
+        // foot or topping file isn't served from a stale expansion)
+        const globs = raw.includes('import.meta.glob') ? expandGlobs(file, raw, true) : null;
+        const h = createHash('sha1').update(file).update('\0').update(globs ?? raw).digest('hex');
         const hit = join(CACHE, `${h}.js`);
         let code;
         if (existsSync(hit)) code = readFileSync(hit, 'utf8');
         else {
-          const src = raw.includes('import.meta.glob') ? expandGlobs(file, raw, true) : raw;
+          const src = globs ?? raw;
           code = transformSync(src, { loader: 'ts', format: 'esm', target: 'node22', tsconfigRaw, define: { 'import.meta.env': ENV }, sourcefile: file }).code;
           // (written whole, then renamed: processes painting at once share the cache, and one mustn't read
           // another's half-written file)

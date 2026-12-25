@@ -135,6 +135,18 @@ if (PAINTER !== 'chrome' && PAINTER !== 'node') {
   process.exit(1);
 }
 const NODE = PAINTER === 'node';
+/** The painter as each unit records it. Node's carries a hash of its own code (the shim, its fonts and font map, the
+ *  loader and entry, @napi-rs/canvas's version), so a change to the Node painter paints every unit again, as a change
+ *  to the art code would; Chrome's is the plain name (its pixels follow Chrome, not this repo). */
+const PAINTER_TAG = (() => {
+  if (!NODE) return 'chrome';
+  const dir = join(ROOT, 'scripts/prebuild-node');
+  const own = readdirSync(dir).filter((f) => /\.(mjs|ts|json)$/.test(f) && !/^(compare|compare-builds|font-probe)\.mjs$/.test(f)).sort();
+  const h = createHash('sha1');
+  for (const f of own) h.update(f).update('\0').update(readFileSync(join(dir, f))).update('\0');
+  h.update(JSON.parse(readFileSync(join(ROOT, 'node_modules/@napi-rs/canvas/package.json'), 'utf8')).version);
+  return `node:${h.digest('hex').slice(0, 12)}`;
+})();
 /** Pages painting at once. On CI, one Node process a core (measured on the 4-vCPU runner: 4 at once about 5% faster
  * than 3), or one page fewer than the cores for Chrome. */
 const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? (NODE ? cores : Math.max(1, cores - 1)) : Math.min(4, Math.max(1, Math.floor(cores / 2)))));
@@ -662,7 +674,7 @@ try {
     else if (old.enc !== ENC && !current) w = 'encoder changed';
     // (a unit painted by the other painter: its pixels are that painter's, so a switch paints every unit again, and
     // --check holds the packs to one painter; --current doesn't mind: they're good art either way)
-    else if ((o.painter ?? 'chrome') !== PAINTER && !current) w = `painter changed (${o.painter ?? 'chrome'})`;
+    else if ((o.painter ?? 'chrome') !== PAINTER_TAG && !current) w = `painter changed (${o.painter ?? 'chrome'})`;
     else if (o.sig !== sigOf(u)) w = 'members changed';
     else if (o.v !== unitVersion(base, o.deps, read)) w = `source changed (${o.deps.filter((f) => !o.hashes || o.hashes[f] !== (snap.get(f) ?? null)).slice(0, 3).join(', ') || 'base'})`;
     else if (JSON.stringify(regSig(Object.keys(o.regs), registrants)) !== JSON.stringify(o.regs)) w = 'registrations changed';
@@ -812,7 +824,7 @@ try {
       v: unitVersion(base, d.deps, read),
       sig: sigOf(d.u),
       pack: d.u.pack,
-      painter: PAINTER,
+      painter: PAINTER_TAG,
       deps: d.deps,
       hashes: Object.fromEntries(d.deps.map((f) => [f, snap.get(f) ?? null])),
       regs: d.r.regs,

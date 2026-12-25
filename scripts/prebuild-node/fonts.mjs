@@ -119,7 +119,11 @@ export function installFonts(napi, stats) {
       } else {
         out.push(tok);
         if (OWN.has(key)) found = true;
-        else unknown.add(tok);
+        else if (!unknown.has(tok)) {
+          unknown.add(tok);
+          // (a family the font map doesn't know falls to fontconfig, which may not draw what Chrome would: say so)
+          console.error(`[prebuild-node] font family not in the font map: ${tok} (run scripts/prebuild-node/font-probe.mjs)`);
+        }
       }
     }
     if (!found && none?.length) out.push(pick(none, weight, italic));
