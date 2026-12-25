@@ -6,7 +6,10 @@
 //   npm run prebuild -- --force      (paint every unit again)
 //   npm run prebuild -- --dry        (only say which units would be painted, and why)
 //   npm run prebuild -- --verify     (paint every unit again and compare with the packs: any unit whose pixels
-//                                     changed though its version didn't is a dependency the versions miss; fails)
+//                                     changed though its version didn't is a dependency the versions miss; fails.
+//                                     Exact pixels: verify on a machine like the one that painted them. Skia, in
+//                                     either painter, draws a few units a level apart with AVX-512 and without: CI's
+//                                     runners mix both, e.g. AMD EPYC 7763 has no AVX-512)
 //   npm run prebuild -- --check      (compare a sample of packed art with the painters, pixel by pixel)
 //   node scripts/prebuild/run.mjs --current   (paint nothing: keep only the units still current for this source, so
 //                                     a build serves them and the game paints the rest; the quick deploy runs it on
