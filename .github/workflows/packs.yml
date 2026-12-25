@@ -4,8 +4,13 @@ name: Art packs
 # deploy, inside its pages-packs concurrency group: a pack build in progress finishes and saves its cache, the newest
 # push waits for it and builds incrementally on it).
 #
-# Painting is slow on a runner (no GPU: Chrome paints in software GL), so a big repaint is shared over several
-# runners:
+# The painter is Node (PREBUILD_PAINTER below: scripts/prebuild-node/, @napi-rs/canvas running the page's own code, no
+# Vite or Chrome; about 0.7× Chrome's software-GL time on these runners). Its text is drawn with the faces Chrome draws
+# with on this image (scripts/prebuild-node/fontmap-linux.json: Liberation, DejaVu, Noto Color Emoji, installed below
+# with cwebp). Fallback: PREBUILD_PAINTER: chrome paints with the image's Chrome as before (each unit records its
+# painter, so the switch repaints every unit once; nothing else changes).
+#
+# Painting is slow on a runner (no GPU), so a big repaint is shared over several runners:
 # 1. plan: restores the last deploy's packs and lists the stale units (run.mjs --dry's `plan:` line), with how many
 #    runners to share them over (one for a small change, up to 8 for a full repaint; by the units' recorded times).
 # 2. shard (only when that's more than one): each runner restores the same packs, paints its share (--shard i/n, the
@@ -20,6 +25,10 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # who paints: node, or chrome (the fallback: scripts/prebuild/run.mjs's header)
+  PREBUILD_PAINTER: node
 
 jobs:
   plan:
@@ -37,8 +46,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # (the plan compares each unit's encoder too: it needs the same cwebp as the painting runners)
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      # (the plan compares each unit's encoder too: it needs the same cwebp as the painting runners; and the fonts the
+      # Node painter's map names, which its page loads)
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
       # the last deploy's packs (with build.json: each unit's version, files and times): the shards and the deploy
       # restore exactly this entry, so they all start from the same packs
       - uses: actions/cache/restore@v4
@@ -80,7 +90,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
       - uses: actions/cache/restore@v4
         if: needs.plan.outputs.key != ''
         with:
@@ -115,7 +125,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
       - uses: actions/cache/restore@v4
         if: needs.plan.outputs.key != ''
         with:

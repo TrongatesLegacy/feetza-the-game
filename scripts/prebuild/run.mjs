@@ -6,7 +6,10 @@
 //   npm run prebuild -- --force      (paint every unit again)
 //   npm run prebuild -- --dry        (only say which units would be painted, and why)
 //   npm run prebuild -- --verify     (paint every unit again and compare with the packs: any unit whose pixels
-//                                     changed though its version didn't is a dependency the versions miss; fails)
+//                                     changed though its version didn't is a dependency the versions miss; fails.
+//                                     Exact pixels: verify on a machine like the one that painted them. Skia, in
+//                                     either painter, draws a few units a level apart with AVX-512 and without: CI's
+//                                     runners mix both, e.g. AMD EPYC 7763 has no AVX-512)
 //   npm run prebuild -- --check      (compare a sample of packed art with the painters, pixel by pixel)
 //   node scripts/prebuild/run.mjs --current   (paint nothing: keep only the units still current for this source, so
 //                                     a build serves them and the game paints the rest; the quick deploy runs it on
@@ -27,21 +30,33 @@
 //   --dry also prints a line for CI: `[prebuild] plan: stale=S units=U cost=C shards=N` (C: the stale units' recorded
 //   seconds of page and cwebp time; N: how many runners to share them over, 1 for a small change, up to
 //   --max-shards, default 8)
-//   options: --jobs N (pages painting at once; default: CI 3, else half the cores, at most 4), --encode-jobs N (cwebp
-//            processes at once; default: CI as many as --jobs, else 1), --only a,b (unit ids
-//            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --keys a,b (check: only keys starting with one of
-//            these, e.g. live:), --out DIR, --cdp-port N, --vite-port N,
-//            --cache-dir DIR, --z 0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers),
-//            --nl 0-100 (near-lossless level of everything else; 100: exactly lossless),
-//            --require (fail instead of skipping when there's no Chrome)
+//   options: --jobs N (pages painting at once; default: CI as many as the cores with Node, one fewer with Chrome; else
+//            half the cores, at most 4), --encode-jobs N (cwebp processes at once; default: CI as many as --jobs, else
+//            1), --only a,b (unit ids or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --keys a,b (check: only
+//            keys starting with one of these, e.g. live:), --out DIR, --cdp-port N, --vite-port N, --cache-dir DIR, --z
+//            0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers), --nl 0-100 (near-lossless level
+//            of everything else; 100: exactly lossless), --require (fail instead of skipping when there's no Chrome),
+//            --plan-out FILE (the plan page's units and registrations, as JSON), --painter chrome|node (or
+//            PREBUILD_PAINTER; default chrome)
 //
-// It starts its own Vite dev server and one headless Chrome (muted, a throwaway profile). A plan page lists the units
-// (src/devPrebuild.ts) and who registers what; every unit whose version (scripts/prebuild/deps.mjs) or members
-// changed is painted on a fresh page of its own, several pages at once, while the DevTools protocol's coverage
-// notes which modules ran (its dependencies). Each atlas is posted here as a PNG; one whose pixels are the same as
-// last time keeps its WebP (and its name, so players' caches keep it), the rest are encoded with cwebp (kept as PNG
-// when cwebp isn't installed) and named by a hash of their contents. Units that didn't change keep their atlases
-// as they are. The new set is staged and swapped in whole: a failed or interrupted run leaves the old packs.
+// The painter: Chrome (the default here) or Node with no browser (--painter node, or PREBUILD_PAINTER=node:
+// scripts/prebuild-node/painter.mjs; each page is a Node process of its own on @napi-rs/canvas, running the page's own
+// code: no Vite, no Chrome). Every mode works with either, with the same outputs: the manifest, build file, deps,
+// randomness check and encoding. CI paints with Node (packs.yml and pages.yml set PREBUILD_PAINTER=node: faster on the
+// runners, which have no GPU); local builds, and the main checkout's packs (refresh-main.sh), with Chrome. The two
+// painters' pixels differ by about the near-lossless bound (Skia's rounding), and Node's text is Chrome's only on
+// Linux, with the faces of scripts/prebuild-node/fontmap-linux.json (font-probe.mjs --chrome on the runner image).
+// Fallback: CI paints with Chrome again with PREBUILD_PAINTER: chrome in packs.yml's and pages.yml's env. Each unit
+// records its painter (build.json), and one painted by the other is stale: a switch paints every unit again once, so
+// the packs are always one painter's (--check holds packs to the painter that runs it).
+//
+// Chrome's runs start their own Vite dev server and one headless Chrome (muted, a throwaway profile). A plan page lists
+// the units (src/devPrebuild.ts) and who registers what; every unit whose version (scripts/prebuild/deps.mjs) or
+// members changed is painted on a fresh page of its own, several pages at once, while the DevTools protocol's coverage
+// notes which modules ran (its dependencies). Each atlas is posted here as a PNG; one whose pixels are the same as last
+// time keeps its WebP (and its name, so players' caches keep it), the rest are encoded with cwebp (kept as PNG when
+// cwebp isn't installed) and named by a hash of their contents. Units that didn't change keep their atlases as they
+// are. The new set is staged and swapped in whole: a failed or interrupted run leaves the old packs.
 //
 // Rules for new art and new registries:
 // - Packed: fixed art only, as near-lossless WebP (--nl; the opaque backdrop layers lossy, --q), each image without
@@ -65,7 +80,7 @@ import { availableParallelism } from 'node:os';
 import { copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT, findChrome, sleep, startChrome, startVite } from './harness.mjs';
-import { Graph, RULE, baseHash, fileReader, regSig, snapshotHash, snapshotSrc, unitDeps, unitVersion, usedIdentifiers } from './deps.mjs';
+import { Graph, RULE, baseHash, fileReader, loadState, regSig, snapshotHash, snapshotSrc, unitDeps, unitVersion, usedIdentifiers } from './deps.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (name, def) => {
@@ -89,9 +104,6 @@ const Q = Number(arg('q', 90));
 const NL = Math.max(0, Math.min(100, Number(arg('nl', 40))));
 const sample = Number(arg('sample', 40));
 const cores = availableParallelism();
-const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? Math.max(1, cores - 1) : Math.min(4, Math.max(1, Math.floor(cores / 2)))));
-/** cwebp processes at once (default: as many as pages on CI, else 1: a machine in use stays usable). */
-const ENC_JOBS = Math.max(1, Number(arg('encode-jobs', 0)) || (process.env.CI ? JOBS : 1));
 const only = arg('only', '') ? String(arg('only')).split(',') : null;
 /** Build-file format (bump when its layout or the manifest's changes). */
 const FORMAT = 3;
@@ -116,6 +128,18 @@ const mergeDirs = (() => {
   return out;
 })();
 const MAX_SHARDS = Math.max(1, Number(arg('max-shards', 8)) || 8);
+/** Who paints: Chrome's pages, or Node processes running the same page code (scripts/prebuild-node/painter.mjs). */
+const PAINTER = String(arg('painter', process.env.PREBUILD_PAINTER || 'chrome'));
+if (PAINTER !== 'chrome' && PAINTER !== 'node') {
+  console.error(`[prebuild] --painter ${PAINTER}: chrome or node`);
+  process.exit(1);
+}
+const NODE = PAINTER === 'node';
+/** Pages painting at once. On CI, one Node process a core (measured on the 4-vCPU runner: 4 at once about 5% faster
+ * than 3), or one page fewer than the cores for Chrome. */
+const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? (NODE ? cores : Math.max(1, cores - 1)) : Math.min(4, Math.max(1, Math.floor(cores / 2)))));
+/** cwebp processes at once (default: as many as pages on CI, else 1: a machine in use stays usable). */
+const ENC_JOBS = Math.max(1, Number(arg('encode-jobs', 0)) || (process.env.CI ? JOBS : 1));
 if ((shard || mergeDirs) && (only || check || verify || current)) {
   console.error('[prebuild] --shard and --merge go with a whole build: not with --only, --check, --verify or --current');
   process.exit(1);
@@ -127,8 +151,8 @@ function dropPacks() {
   console.log('[prebuild] current: no packs served (the game paints the art)');
 }
 
-const chrome = mergeDirs ? null : findChrome();
-if (!chrome && !mergeDirs) {
+const chrome = mergeDirs || NODE ? null : findChrome();
+if (!chrome && !mergeDirs && !NODE) {
   const msg = '[prebuild] no Chrome found (set CHROME=/path/to/chrome): the art is not pre-built, the game paints it as before';
   if (require_) {
     console.error(msg);
@@ -442,11 +466,23 @@ function endpoints() {
 }
 const pngs = new Map();
 
-const { vite, url } = await startVite({ port: arg('vite-port') ? Number(arg('vite-port')) : undefined, cacheDir: arg('cache-dir') ? resolve(String(arg('cache-dir'))) : undefined, plugins: check ? [] : [endpoints()] });
+/** An atlas the Node painter wrote (its PNG file), taken as the endpoint takes a post: its ref. */
+function adopt(name, file) {
+  const png = readFileSync(file);
+  const ref = `${name.replace(/[^a-z0-9_-]/gi, '')}~${++refs}`;
+  renameSync(file, join(pngDir, `${ref}.png`));
+  pngs.set(ref, { name, png: sha(png) });
+  return ref;
+}
+
+// (Chrome's pages are served by a dev server of its own; Node's processes load the source themselves)
+const { vite, url } = NODE ? { vite: null, url: null } : await startVite({ port: arg('vite-port') ? Number(arg('vite-port')) : undefined, cacheDir: arg('cache-dir') ? resolve(String(arg('cache-dir'))) : undefined, plugins: check ? [] : [endpoints()] });
 let browser = null;
+let node = null;
 const shutdown = async () => {
   await browser?.close().catch(() => {});
-  await vite.close().catch(() => {});
+  await node?.close().catch(() => {});
+  await vite?.close().catch(() => {});
   rmSync(stage, { recursive: true, force: true });
   rmSync(pngDir, { recursive: true, force: true });
 };
@@ -571,19 +607,27 @@ function serveCurrent(units, why) {
 const graph = new Graph(ROOT);
 
 try {
-  browser = await startChrome({ chrome, port: arg('cdp-port') ? Number(arg('cdp-port')) : undefined });
   const onLog = (type, text) => {
     if (text.startsWith('[prebuild]')) {
       if (!/^\[prebuild\] (checked|backdrop)/.test(text) || check) console.log(text);
     } else if (type === 'error' || type === 'exception') console.log(`[page ${type}] ${text.slice(0, 400)}`);
   };
+  if (NODE) {
+    const { nodePainter } = await import('../prebuild-node/painter.mjs');
+    node = await nodePainter({ root: ROOT, out: OUT, onLog });
+  } else browser = await startChrome({ chrome, port: arg('cdp-port') ? Number(arg('cdp-port')) : undefined });
 
   if (check) {
-    const tab = await browser.open();
-    tab.onLog = onLog;
-    await tab.go(`${url}?dev&noArtCache&prebuild=check&sample=${sample}${typeof arg('keys', '') === 'string' && arg('keys', '') ? `&keys=${encodeURIComponent(String(arg('keys')))}` : ''}`);
-    await pageState(tab);
-    const res = await tab.eval('return window.__prebuild.results');
+    const search = `&sample=${sample}${typeof arg('keys', '') === 'string' && arg('keys', '') ? `&keys=${encodeURIComponent(String(arg('keys')))}` : ''}`;
+    let res;
+    if (NODE) res = await node.check(search);
+    else {
+      const tab = await browser.open();
+      tab.onLog = onLog;
+      await tab.go(`${url}?dev&noArtCache&prebuild=check${search}`);
+      await pageState(tab);
+      res = await tab.eval('return window.__prebuild.results');
+    }
     const bad = res.filter((r) => !r.ok);
     for (const r of res) console.log(`  ${r.ok ? 'ok  ' : 'DIFF'} ${r.key}  max ${r.max}  ${r.diff}/${r.px * 4} channels${r.note ? `  (${r.note})` : ''}`);
     console.log(`[prebuild] check: ${res.length - bad.length}/${res.length} match (lossless within 1/255 of the colour shown, near-lossless within its level's bound, lossy at 38 dB or better)`);
@@ -592,11 +636,17 @@ try {
   }
 
   // the plan: every unit, and who registers what
-  const planTab = await browser.open();
-  planTab.onLog = onLog;
-  await planTab.go(`${url}?dev&noArtCache&prebuild=plan`);
-  await pageState(planTab);
-  const { units, registrants } = await planTab.eval('return { units: __prebuild.units, registrants: __prebuild.registrants }');
+  let plan;
+  if (NODE) plan = await node.plan();
+  else {
+    const planTab = await browser.open();
+    planTab.onLog = onLog;
+    await planTab.go(`${url}?dev&noArtCache&prebuild=plan`);
+    await pageState(planTab);
+    plan = await planTab.eval('return { units: __prebuild.units, registrants: __prebuild.registrants }');
+  }
+  const { units, registrants } = plan;
+  if (typeof arg('plan-out', '') === 'string' && arg('plan-out', '')) writeFileSync(resolve(String(arg('plan-out'))), JSON.stringify(plan));
   const sigOf = (u) => JSON.stringify([u.pack, u.members]);
   const why = new Map();
   for (const u of units) {
@@ -610,6 +660,9 @@ try {
     else if (force) w = verify ? 'verify' : 'forced';
     // (--current paints nothing: how an atlas was encoded doesn't make it stale)
     else if (old.enc !== ENC && !current) w = 'encoder changed';
+    // (a unit painted by the other painter: its pixels are that painter's, so a switch paints every unit again, and
+    // --check holds the packs to one painter; --current doesn't mind: they're good art either way)
+    else if ((o.painter ?? 'chrome') !== PAINTER && !current) w = `painter changed (${o.painter ?? 'chrome'})`;
     else if (o.sig !== sigOf(u)) w = 'members changed';
     else if (o.v !== unitVersion(base, o.deps, read)) w = `source changed (${o.deps.filter((f) => !o.hashes || o.hashes[f] !== (snap.get(f) ?? null)).slice(0, 3).join(', ') || 'base'})`;
     else if (JSON.stringify(regSig(Object.keys(o.regs), registrants)) !== JSON.stringify(o.regs)) w = 'registrations changed';
@@ -656,43 +709,49 @@ try {
   let next = 0;
   let painted = 0;
   const tp = Date.now();
+  /** One unit on a Chrome page: its result, deps (and why each counts, for PREBUILD_DEBUG). */
+  async function paintOnPage(tab, u) {
+    // (coverage from the page's first script: what runs while it loads, then what runs while it paints. Binary
+    // while it paints: call counting keeps V8 from optimising and inlining, which made the cards 3–4× slower. But
+    // binary coverage reports a function once only (one that ran, was taken and ran again isn't reported again),
+    // so the load is counted: its take lists every function and resets the counts, and the switch to binary right
+    // after it makes the paint's take list every function that ran since, those that ran at load too, as counting
+    // did. The deps of 30 units of every kind came out the same both ways)
+    await tab.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
+    await tab.go(`${url}?dev&noArtCache&prebuild=unit`);
+    await pageState(tab, ['starting'], 120_000);
+    const loadFns = new Map();
+    await coverage(tab, true, null, loadFns);
+    const loadL = new Map();
+    for (const [cu, fns] of loadFns) {
+      const m = cu.match(/^https?:\/\/[^/]+\/(src\/[^?#]+)/);
+      loadL.set(decodeURIComponent(m[1]), loadState(fns));
+    }
+    await tab.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
+    await tab.eval(`window.__prebuildGo = ${JSON.stringify(u)}`);
+    await pageState(tab, ['starting', 'ready', 'running']);
+    const used = new Map();
+    const T = await coverage(tab, false, used, loadFns);
+    await tab.send('Profiler.stopPreciseCoverage');
+    const r = await tab.eval('return window.__prebuild.result');
+    const seeds = new Set([...T, ...r.data, ...Object.values(r.regs).flat()]);
+    const via = process.env.PREBUILD_DEBUG ? new Map() : null;
+    const deps = unitDeps(graph, seeds, T, loadL, used, via);
+    return { r, deps, why: via && { T: [...T].sort(), used: [...used.keys()].sort(), L: [...loadL].filter(([, l]) => l.ran.size).map(([f, l]) => `${f}: ${[...l.ran].join(' ')}`).sort(), via: Object.fromEntries(via) } };
+  }
   async function worker() {
-    const tab = await browser.open();
-    tab.onLog = onLog;
-    await tab.send('Profiler.enable');
+    const tab = NODE ? null : await browser.open();
+    if (tab) {
+      tab.onLog = onLog;
+      await tab.send('Profiler.enable');
+    }
     while (next < mine.length) {
       const u = mine[next++];
       const tu = Date.now();
-      // (coverage from the page's first script: what runs while it loads, then what runs while it paints. Binary
-      // while it paints: call counting keeps V8 from optimising and inlining, which made the cards 3–4× slower. But
-      // binary coverage reports a function once only (one that ran, was taken and ran again isn't reported again),
-      // so the load is counted: its take lists every function and resets the counts, and the switch to binary right
-      // after it makes the paint's take list every function that ran since, those that ran at load too, as counting
-      // did. The deps of 30 units of every kind came out the same both ways)
-      await tab.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
-      await tab.go(`${url}?dev&noArtCache&prebuild=unit`);
-      await pageState(tab, ['starting'], 120_000);
-      const loadFns = new Map();
-      await coverage(tab, true, null, loadFns);
-      const loadL = new Map();
-      for (const [cu, fns] of loadFns) {
-        const m = cu.match(/^https?:\/\/[^/]+\/(src\/[^?#]+)/);
-        const ranFns = fns.filter((x) => x.ranges[0].count > 0 && x.ranges[0].startOffset > 0);
-        loadL.set(decodeURIComponent(m[1]), { any: ranFns.length > 0, ran: new Set(ranFns.map((x) => x.functionName)), all: new Set(fns.map((x) => x.functionName)) });
-      }
-      await tab.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
-      await tab.eval(`window.__prebuildGo = ${JSON.stringify(u)}`);
-      await pageState(tab, ['starting', 'ready', 'running']);
-      const used = new Map();
-      const T = await coverage(tab, false, used, loadFns);
-      await tab.send('Profiler.stopPreciseCoverage');
-      const r = await tab.eval('return window.__prebuild.result');
-      const seeds = new Set([...T, ...r.data, ...Object.values(r.regs).flat()]);
-      const via = process.env.PREBUILD_DEBUG ? new Map() : null;
-      const deps = unitDeps(graph, seeds, T, loadL, used, via);
-      if (via) {
+      const { r, deps, why } = NODE ? await node.unit(u, adopt) : await paintOnPage(tab, u);
+      if (process.env.PREBUILD_DEBUG && why) {
         mkdirSync(join(ROOT, '.prebuild', 'debug'), { recursive: true });
-        writeFileSync(join(ROOT, '.prebuild', 'debug', `${u.id.replace(/[^a-z0-9]+/gi, '-')}.json`), JSON.stringify({ T: [...T].sort(), used: [...used.keys()].sort(), L: [...loadL].filter(([, l]) => l.ran.size).map(([f, l]) => `${f}: ${[...l.ran].join(' ')}`).sort(), via: Object.fromEntries(via) }, null, 1));
+        writeFileSync(join(ROOT, '.prebuild', 'debug', `${u.id.replace(/[^a-z0-9]+/gi, '-')}.json`), JSON.stringify(why, null, 1));
       }
       const atlases = r.atlases.map((a) => {
         const p = pngs.get(a.ref);
@@ -703,9 +762,9 @@ try {
       done.set(u.id, { u, r, deps, atlases, pageMs: Date.now() - tu });
       paintMs += r.ms;
       painted++;
-      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its page)${r.random.length ? `; left out, painted with randomness: ${r.random.join(', ')}` : ''}`);
+      console.log(`  ${String(painted).padStart(3)}/${mine.length} ${u.id}: ${Object.keys(r.entries).length} entries, ${atlases.length} atlases, ${deps.length} files, ${r.ms} ms paint (${Date.now() - tu} ms with its ${NODE ? 'process' : 'page'})${r.random.length ? `; left out, painted with randomness: ${r.random.join(', ')}` : ''}`);
     }
-    tab.ws?.close();
+    tab?.ws?.close();
   }
   await Promise.all(Array.from({ length: Math.min(JOBS, mine.length) }, () => worker()));
   const paintWall = Date.now() - tp;
@@ -753,6 +812,7 @@ try {
       v: unitVersion(base, d.deps, read),
       sig: sigOf(d.u),
       pack: d.u.pack,
+      painter: PAINTER,
       deps: d.deps,
       hashes: Object.fromEntries(d.deps.map((f) => [f, snap.get(f) ?? null])),
       regs: d.r.regs,
@@ -784,7 +844,7 @@ try {
       cpSync(stage, SHARD_OUT, { recursive: true });
     }
     const bytes = readdirSync(join(SHARD_OUT, 'a')).reduce((n, f) => n + statSync(join(SHARD_OUT, 'a', f)).size, 0);
-    logLine(`shard ${shard[0]}/${shard[1]}: painted ${done.size} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} pages); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(bytes / 1048576).toFixed(1)} MB in ${SHARD_OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
+    logLine(`shard ${shard[0]}/${shard[1]}: painted ${done.size} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} ${NODE ? 'processes' : 'pages'}); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(bytes / 1048576).toFixed(1)} MB in ${SHARD_OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
   } else {
     // (`checked`: the source every unit was checked against, when every unit was: a production build serves the
     // packs only for that source)
@@ -798,7 +858,7 @@ try {
       }
     }
     const total = install(build);
-    logLine(`painted ${done.size} of ${units.length} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} pages); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(total / 1048576).toFixed(1)} MB in ${OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
+    logLine(`painted ${done.size} of ${units.length} units in ${Math.round(paintWall / 1000)} s (${Math.round(paintMs / 1000)} s of painting over ${JOBS} ${NODE ? 'processes' : 'pages'}); atlases: ${enc.encoded} encoded (${Math.round(enc.ms / 1000)} s of cwebp, ${Math.round(encodeWall / 1000)} s after the painting), ${enc.kept} unchanged kept; ${(total / 1048576).toFixed(1)} MB in ${OUT}; ${Math.round((Date.now() - t0) / 1000)} s in all`);
   }
 } catch (e) {
   console.error(`[prebuild] failed: ${e.stack ?? e}`);

@@ -33,9 +33,10 @@ const ts = createRequire(import.meta.url)('typescript');
 export const RULE = 2;
 /** Files every unit depends on as they are, whose imports aren't followed: the prebuild's own page (what it
  * harvests, and how; what it calls shows up in T). */
-export const BASE_FILES = ['src/devPrebuild.ts'];
-/** Modules whose imports aren't followed from T (they're the harness: whatever they call that matters runs). */
-const NO_FOLLOW = new Set(['src/devPrebuild.ts', 'src/main.ts']);
+export const BASE_FILES = ['src/devPrebuild.ts', 'src/game/prebuildUnit.ts'];
+/** Modules whose imports aren't followed from T (they're the harness: whatever they call that matters runs).
+ * (src/game/prebuildUnit.ts: the page's unit painting, shared with the Node painter, scripts/prebuild-node/.) */
+const NO_FOLLOW = new Set(['src/devPrebuild.ts', 'src/game/prebuildUnit.ts', 'src/main.ts']);
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -213,6 +214,16 @@ function atLoad(L, to, names) {
   if (!l?.any) return false;
   if (!names) return true;
   return names.some((n) => l.ran.has(n.imported) || !l.all.has(n.imported));
+}
+
+/** What of a module ran while the page loaded, from the load's coverage (V8's functions of the script, its top level
+ * first): `any` of its functions (its top level left out: every module's ran as it loaded), their names, and the
+ * names of all it has (L's entry, for unitDeps). The top level is told by its place, its empty name and its start at
+ * 0, not by the start alone: a function can start at 0 too (a module served with no imports and its comments
+ * stripped: esbuild writes `export function f` as `function f` with the export at the end). */
+export function loadState(fns) {
+  const ran = fns.filter((x, i) => x.ranges[0].count > 0 && !(i === 0 && x.functionName === '' && x.ranges[0].startOffset === 0));
+  return { any: ran.length > 0, ran: new Set(ran.map((x) => x.functionName)), all: new Set(fns.map((x) => x.functionName)) };
 }
 
 /**
