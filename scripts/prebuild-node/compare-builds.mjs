@@ -8,9 +8,10 @@
 // Without it, a difference in the frames or atlas sizes is listed apart: two painters' pixels differ within the bound,
 // and a trimmed frame's box or a live frame's delta tiles can follow a pixel at the edge of what they keep.
 // - With --other-source, the two were built from different sources (the deployed packs against a branch's): the
-//   versions, file hashes, painters and the build's checked source aren't compared, and the deps' differences are
+//   versions, file hashes and the build's checked source aren't compared, and the deps' differences are
 //   summed up by file (how many units have it only in A, only in B) rather than failing, for the reader to judge
 //   against the source's own diff. The rest (members, keys, registrations, entries) must still be the same.
+// Each set's painters are listed (a unit's painter isn't compared: Chrome's and Node's sets are meant to agree).
 //
 //   node scripts/prebuild-node/compare-builds.mjs A B [--same-pixels] [--other-source] [--units a,b] [--quiet]
 
@@ -51,7 +52,7 @@ for (const id of ids) {
       c[i]++;
       depsApart.set(f, c);
     }
-  for (const k of OTHER ? ['sig', 'pack', 'regs', 'keys', 'random'] : ['v', 'sig', 'pack', 'painter', 'deps', 'hashes', 'regs', 'keys', 'random']) if (J(x[k]) !== J(y[k])) h.push(k === 'deps' ? `deps (A only: ${x.deps.filter((f) => !y.deps.includes(f)).join(' ') || '-'}; B only: ${y.deps.filter((f) => !x.deps.includes(f)).join(' ') || '-'})` : k);
+  for (const k of OTHER ? ['sig', 'pack', 'regs', 'keys', 'random'] : ['v', 'sig', 'pack', 'deps', 'hashes', 'regs', 'keys', 'random']) if (J(x[k]) !== J(y[k])) h.push(k === 'deps' ? `deps (A only: ${x.deps.filter((f) => !y.deps.includes(f)).join(' ') || '-'}; B only: ${y.deps.filter((f) => !x.deps.includes(f)).join(' ') || '-'})` : k);
   if (J(Object.keys(x.entries).sort()) !== J(Object.keys(y.entries).sort())) h.push('entry keys');
   else {
     const fr = Object.keys(x.entries).filter((k) => J(x.entries[k].f) !== J(y.entries[k].f));

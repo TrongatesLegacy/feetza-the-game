@@ -35,7 +35,7 @@ export const RULE = 2;
  * harvests, and how; what it calls shows up in T). */
 export const BASE_FILES = ['src/devPrebuild.ts', 'src/game/prebuildUnit.ts'];
 /** Modules whose imports aren't followed from T (they're the harness: whatever they call that matters runs).
- * (src/game/prebuildUnit.ts: the page's unit painting, shared with the experiment that paints in Node.) */
+ * (src/game/prebuildUnit.ts: the page's unit painting, shared with the Node painter, scripts/prebuild-node/.) */
 const NO_FOLLOW = new Set(['src/devPrebuild.ts', 'src/game/prebuildUnit.ts', 'src/main.ts']);
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');

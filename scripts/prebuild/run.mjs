@@ -27,14 +27,14 @@
 //   --dry also prints a line for CI: `[prebuild] plan: stale=S units=U cost=C shards=N` (C: the stale units' recorded
 //   seconds of page and cwebp time; N: how many runners to share them over, 1 for a small change, up to
 //   --max-shards, default 8)
-//   options: --jobs N (pages painting at once; default: CI 3, else half the cores, at most 4), --encode-jobs N (cwebp
-//            processes at once; default: CI as many as --jobs, else 1), --only a,b (unit ids
-//            or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --keys a,b (check: only keys starting with one of
-//            these, e.g. live:), --out DIR, --cdp-port N, --vite-port N,
-//            --cache-dir DIR, --z 0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers),
-//            --nl 0-100 (near-lossless level of everything else; 100: exactly lossless),
-//            --require (fail instead of skipping when there's no Chrome), --plan-out FILE (the plan page's units and
-//            registrations, as JSON), --painter chrome|node (or PREBUILD_PAINTER; default chrome)
+//   options: --jobs N (pages painting at once; default: CI as many as the cores with Node, one fewer with Chrome; else
+//            half the cores, at most 4), --encode-jobs N (cwebp processes at once; default: CI as many as --jobs, else
+//            1), --only a,b (unit ids or prefixes, e.g. bg:rooftop,feet:), --sample N (check), --keys a,b (check: only
+//            keys starting with one of these, e.g. live:), --out DIR, --cdp-port N, --vite-port N, --cache-dir DIR, --z
+//            0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers), --nl 0-100 (near-lossless level
+//            of everything else; 100: exactly lossless), --require (fail instead of skipping when there's no Chrome),
+//            --plan-out FILE (the plan page's units and registrations, as JSON), --painter chrome|node (or
+//            PREBUILD_PAINTER; default chrome)
 //
 // The painter: Chrome (the default here) or Node with no browser (--painter node, or PREBUILD_PAINTER=node:
 // scripts/prebuild-node/painter.mjs; each page is a Node process of its own on @napi-rs/canvas, running the page's own
@@ -101,9 +101,6 @@ const Q = Number(arg('q', 90));
 const NL = Math.max(0, Math.min(100, Number(arg('nl', 40))));
 const sample = Number(arg('sample', 40));
 const cores = availableParallelism();
-const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? Math.max(1, cores - 1) : Math.min(4, Math.max(1, Math.floor(cores / 2)))));
-/** cwebp processes at once (default: as many as pages on CI, else 1: a machine in use stays usable). */
-const ENC_JOBS = Math.max(1, Number(arg('encode-jobs', 0)) || (process.env.CI ? JOBS : 1));
 const only = arg('only', '') ? String(arg('only')).split(',') : null;
 /** Build-file format (bump when its layout or the manifest's changes). */
 const FORMAT = 3;
@@ -135,6 +132,11 @@ if (PAINTER !== 'chrome' && PAINTER !== 'node') {
   process.exit(1);
 }
 const NODE = PAINTER === 'node';
+/** Pages painting at once. On CI, one Node process a core (measured on the 4-vCPU runner: 4 at once about 5% faster
+ * than 3), or one page fewer than the cores for Chrome. */
+const JOBS = Math.max(1, Number(arg('jobs', 0)) || (process.env.CI ? (NODE ? cores : Math.max(1, cores - 1)) : Math.min(4, Math.max(1, Math.floor(cores / 2)))));
+/** cwebp processes at once (default: as many as pages on CI, else 1: a machine in use stays usable). */
+const ENC_JOBS = Math.max(1, Number(arg('encode-jobs', 0)) || (process.env.CI ? JOBS : 1));
 if ((shard || mergeDirs) && (only || check || verify || current)) {
   console.error('[prebuild] --shard and --merge go with a whole build: not with --only, --check, --verify or --current');
   process.exit(1);
