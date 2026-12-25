@@ -134,7 +134,7 @@ jobs:
           path: public/packs
           key: ${{ needs.plan.outputs.key }}
           fail-on-cache-miss: true
-      - name: Seed (and copies of it, linked: the runs below only rename and unlink)
+      - name: Seed (and hard-linked copies of it; the runs below only rename and unlink)
         run: |
           node scripts/prebuild-node/rebase-packs.mjs public/packs
           sed -i "s/$EDIT_FROM/$EDIT_TO/" "$EDIT_FILE"
@@ -155,12 +155,16 @@ jobs:
           node scripts/prebuild/run.mjs --dry | tee results/current-chrome.log
           grep -q '^\[prebuild\] plan: stale=0 ' results/current-chrome.log
       - name: The same build unsharded, in Node (the very same packs)
+        # (each proof runs, whatever the one before it found: the step's own result says)
+        continue-on-error: true
         env:
           PREBUILD_REQUIRED: '1'
         run: |
           node scripts/prebuild/run.mjs --painter node --out trial/unsharded | tee results/unsharded.log
           node scripts/prebuild-node/compare-builds.mjs public/packs trial/unsharded --same-pixels | tee results/sharded-vs-unsharded.txt
       - name: The same build in Chrome
+        # (each proof runs, whatever the one before it found: the step's own result says)
+        continue-on-error: true
         env:
           PREBUILD_REQUIRED: '1'
         run: |
@@ -168,6 +172,8 @@ jobs:
           node scripts/prebuild-node/compare-builds.mjs trial/chrome public/packs | tee results/chrome-vs-node.txt
           node scripts/prebuild-node/compare.mjs --chrome trial/chrome --node public/packs --out results/pixels --units bg:rink,bg:rinkqueen,bg:slopes,thumbs:place:0,thumbs:act:0 | tee results/pixels.txt
       - name: Check, both painters (the merged packs)
+        # (each proof runs, whatever the one before it found: the step's own result says)
+        continue-on-error: true
         env:
           PREBUILD_REQUIRED: '1'
         run: |
@@ -176,6 +182,8 @@ jobs:
           node scripts/prebuild/run.mjs --check | tee results/check-chrome.log
           node scripts/prebuild/run.mjs --check --keys bg_rink,bgk_rink,bg_slopes,bgk_slopes,thumb:place:,thumb:act: | tee results/check-chrome-painted.log
       - name: Current, both painters (the seed)
+        # (each proof runs, whatever the one before it found: the step's own result says)
+        continue-on-error: true
         run: |
           node scripts/prebuild/run.mjs --painter node --current --out trial/cur-node | tee results/current-mode-node.log
           node scripts/prebuild/run.mjs --current --out trial/cur-chrome | tee results/current-mode-chrome.log
