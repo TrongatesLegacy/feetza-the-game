@@ -2,11 +2,9 @@ name: Node prebuild, full repaint proof
 
 # Temporary (stage D, branch exp/prebuild-node3 only; removed before the branch's final commit). No deploy, no secrets,
 # no cache saved, nothing written to the repo: the results go up as artifacts.
-# Run 2: --verify. Run 1's full Node repaint (51711283199's node-packs) verified on other runners failed on 3 of 144
-# units, though each repaints the same on one machine. Here, in 6 parts, each on its own runner (its CPU logged):
-# 1. run 1's packs verified on this runner (across runners);
-# 2. the part painted on this runner (from the deployed packs, PNG atlases), then verified on this runner;
-# 3. the units 1 found apart: which atlases, and by how much (this runner's PNGs against run 1's packs).
+# Run 3: the 3 units run 1's --verify found apart across runners (thumbs:pizza:3, cards:15, live:act3), painted on 16
+# runners (each one's CPU logged) as PNG, to see whether their pixels follow the runner's CPU; each held against run 1's
+# packs (--verify, and compare.mjs for how far apart).
 
 on:
   push:
@@ -23,15 +21,16 @@ defaults:
 env:
   PREBUILD_REQUIRED: '1'
   PREBUILD_PAINTER: node
+  UNITS: thumbs:pizza:3,cards:15,live:act3
 
 jobs:
-  verify:
+  paint:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,66 +42,35 @@ jobs:
       - name: This runner
         run: |
           mkdir -p results
-          { lscpu | grep -E 'Model name|^CPU\(s\)'; grep -o -w -E 'avx512f|avx2|avx512bw|avx512vl' /proc/cpuinfo | sort | uniq -c; } | tee results/cpu.txt
+          { lscpu | grep -E 'Model name'; grep -o -w -E 'avx512f|avx2' /proc/cpuinfo | sort -u | tr '\n' ' '; echo; } | tee results/cpu.txt
       - uses: actions/download-artifact@v4
         with:
           name: node-packs
           path: run1
           run-id: 51711283199
           github-token: ${{ github.token }}
-      - uses: actions/cache/restore@v4
-        with:
-          path: public/packs
-          key: packs-${{ github.sha }}
-          restore-keys: packs-
-          fail-on-cache-miss: true
-      - name: The part
-        id: part
-        run: |
-          ids=$(node -e "
-            const b = require('./run1/build.json');
-            const parts = Array.from({ length: 6 }, () => ({ ids: [], ms: 0 }));
-            for (const [id, u] of Object.entries(b.units).sort((x, y) => y[1].pageMs - x[1].pageMs)) {
-              const p = parts.reduce((m, q) => (q.ms < m.ms ? q : m));
-              p.ids.push(id);
-              p.ms += u.pageMs;
-            }
-            console.log(parts[${{ matrix.part }} - 1].ids.join(','));")
-          echo "ids=$ids" >> "$GITHUB_OUTPUT"
-          echo "$ids" | tee results/ids.txt
-      - name: 1. Run 1's packs verified here
-        id: across
+      - name: Run 1's packs verified here
         continue-on-error: true
+        run: node scripts/prebuild/run.mjs --verify --only "$UNITS" --out run1 2>&1 | tee results/verify.log
+      - name: Painted here as PNG, held against run 1's
         run: |
-          node scripts/prebuild/run.mjs --dry --out run1 2>&1 | grep 'plan:' | tee results/verify-across.log
-          node scripts/prebuild/run.mjs --verify --only "${{ steps.part.outputs.ids }}" --out run1 2>&1 | tee -a results/verify-across.log
-      - name: 2. Painted here (PNG), then verified here
-        id: here
-        continue-on-error: true
-        run: |
-          cp -a public/packs fresh
+          cp -a run1 fresh
           sudo mv /usr/bin/cwebp /usr/bin/cwebp.off
-          node scripts/prebuild/run.mjs --only "${{ steps.part.outputs.ids }}" --out fresh 2>&1 | tee results/paint-here.log
-          node scripts/prebuild/run.mjs --verify --only "${{ steps.part.outputs.ids }}" --out fresh 2>&1 | tee results/verify-here.log
-          sudo mv /usr/bin/cwebp.off /usr/bin/cwebp
-      - name: 3. What's apart across runners
-        if: always()
-        run: |
-          holes=$(grep -h -o 'the same twice): .*' results/verify-across.log | sed 's/.*twice): //' | tr -d ' ')
-          echo "apart: ${holes:-none}" | tee results/apart.txt
-          [ -n "$holes" ] && [ -f fresh/build.json ] || exit 0
+          node scripts/prebuild/run.mjs --force --only "$UNITS" --out fresh 2>&1 | tee results/paint.log
           node -e "
-            const [a, b] = ['run1', 'fresh'].map((d) => require('./' + d + '/build.json'));
-            for (const id of '$holes'.split(',')) {
-              const [x, y] = [a.units[id], b.units[id]];
-              const off = x.atlases.map((q, i) => (q.png !== y.atlases[i]?.png ? i : -1)).filter((i) => i >= 0);
-              const keys = Object.entries(x.entries).filter(([, e]) => e.f.some((f) => off.includes(f[0]))).map(([k]) => k);
-              console.log(id + ': atlases ' + off.join(' ') + ' of ' + x.atlases.length + '; entries on them: ' + keys.join(' '));
-            }" | tee -a results/apart.txt
-          node scripts/prebuild-node/compare.mjs --chrome run1 --node fresh --out results/apart --tag apart --units "$holes" | tee results/apart-pixels.txt
+            const b = require('./fresh/build.json');
+            const out = {};
+            for (const id of process.env.UNITS.split(',')) out[id] = b.units[id].atlases.map((a) => a.png);
+            require('fs').writeFileSync('results/png-hashes.json', JSON.stringify(out));"
+          node scripts/prebuild-node/compare.mjs --chrome run1 --node fresh --out results/pixels --tag r1 --units "$UNITS" | tee results/pixels.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify2-${{ matrix.part }}
-          path: results
+          name: paint-${{ matrix.n }}
+          path: |
+            results/*.txt
+            results/*.log
+            results/*.json
+            results/pixels/*.md
+            results/pixels/*.json
           retention-days: 7
