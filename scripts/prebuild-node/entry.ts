@@ -1,8 +1,9 @@
 // The Node painter's page (scripts/prebuild-node/run.mjs loads it): the prebuild page's unit painting in Node, on the shim's canvas
 // (scripts/prebuild-node/shim.mjs). The painting itself is the page's own, shared: src/game/prebuildUnit.ts
-// paintUnit, the same function src/devPrebuild.ts calls in Chrome. What differs is the host: here a Phaser game with no
-// renderer (HEADLESS) gives the scene (the page's is WebGL; the painters only add, look up and read back canvases, and
-// a backdrop's live layer runs BackdropView's game objects through its waves).
+// paintUnit, the same function src/devPrebuild.ts calls in Chrome, and so is its boot (countUnseededRandom,
+// harvestScene). What differs is the host: here a Phaser game with no renderer (HEADLESS) gives the scene (the page's
+// is WebGL; the painters only add, look up and read back canvases, and a backdrop's live layer runs BackdropView's
+// game objects through its waves).
 //
 // The page's modules load as Chrome's page loads them (stage B): src/main.ts's own imports in its order, its installs
 // (the cosmetic text keys and camera shake: they keep Phaser's own Math.random draws out of the art's), then what its
@@ -34,13 +35,8 @@ export function pageModules(code = readFileSync(MAIN, 'utf8')): { statics: strin
 
 const load = (spec: string) => import(spec.startsWith('.') ? new URL(spec, MAIN).href : spec);
 
-type Mods = {
-  setGame: typeof import('../../src/game/assets').setGame;
-  countRandom: typeof import('../../src/game/packs').countRandom;
-  rng: typeof import('../../src/core/rng').rng;
-  paint: typeof import('../../src/game/prebuildUnit').paintUnit;
-};
-let mods: Mods | null = null;
+/** The page's own unit painting and its boot's steps (shared with src/devPrebuild.ts, so the two can't drift). */
+let mods: typeof import('../../src/game/prebuildUnit') | null = null;
 
 /** A Phaser game with no renderer: its scene for the painters. (A texture's GPU upload, which HEADLESS has no
  *  renderer for, is skipped: CanvasTexture.refresh reaches it when a live layer redraws a canvas texture.) */
@@ -51,18 +47,17 @@ function headless(): void {
     if (this.renderer) up.call(this);
   };
 }
+/** The page's game and scene (src/game/prebuildUnit.ts harvestScene, as the page boots it), with no renderer. */
 async function headlessScene(): Promise<Phaser.Scene> {
   headless();
-  const game = await new Promise<Phaser.Game>((res, rej) => {
-    const g = new Phaser.Game({ type: Phaser.HEADLESS, width: 1920, height: 1080, audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, scene: [], banner: false });
-    g.events.once(Phaser.Core.Events.READY, () => res(g));
-    setTimeout(() => rej(new Error('Phaser never became ready')), 10000);
-  });
-  mods!.setGame(game);
-  class Harvest extends Phaser.Scene {}
-  game.scene.add('Harvest', Harvest, true);
-  await new Promise((r) => setTimeout(r, 50));
-  return game.scene.getScene('Harvest')!;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const never = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error('Phaser never became ready')), 10000)));
+  const sc = mods!.harvestScene({ type: Phaser.HEADLESS, input: { keyboard: false, mouse: false, touch: false, gamepad: false } }, () => new Promise((r) => setTimeout(r, 50)));
+  try {
+    return await Promise.race([sc, never]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 let scene: Phaser.Scene | null = null;
@@ -101,14 +96,9 @@ export async function runPage(): Promise<Record<string, unknown>> {
 export async function boot(): Promise<number> {
   const t0 = performance.now();
   await loadPage();
-  const [{ setGame }, { countRandom }, { rng }, { paintUnit }] = await Promise.all([import('../../src/game/assets'), import('../../src/game/packs'), import('../../src/core/rng'), import('../../src/game/prebuildUnit')]);
-  mods = { setGame, countRandom, rng, paint: paintUnit };
+  mods = await import('../../src/game/prebuildUnit');
   // (as the page's unit mode, before its game boots: art painted with any randomness is left out of the packs)
-  const rnd = Math.random;
-  Math.random = () => (countRandom(), rnd());
-  const [play, look] = [rng.play, rng.look];
-  rng.play = () => (countRandom(), play());
-  rng.look = () => (countRandom(), look());
+  mods.countUnseededRandom();
   scene = await headlessScene();
   return Math.round(performance.now() - t0);
 }
@@ -119,6 +109,6 @@ export async function paintUnit(u: Unit): Promise<Record<string, unknown>> {
     if (/fail/i.test(s)) failed.push(s);
   };
   const frame = () => new Promise<void>((r) => setTimeout(r, 0));
-  const r = await mods!.paint(u, scene!, { say, frame });
+  const r = await mods!.paintUnit(u, scene!, { say, frame });
   return { ...r, skipped: [], failed };
 }

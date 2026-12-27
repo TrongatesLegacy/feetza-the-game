@@ -5,18 +5,17 @@
 // nothing at all. Each check edits the file's contents in memory and recomputes every unit's version, exactly as
 // vite.config.ts and the prebuild do (scripts/prebuild/deps.mjs).
 //
-//   npm run prebuild:test               (--build FILE: another build file, e.g. the Node painter's or a scratch run's)
+//   npm run prebuild:test
 
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { ROOT } from './harness.mjs';
 import { baseHash, fileReader, functionExports, loadState, unitVersion, usedIdentifiers } from './deps.mjs';
 
 const ts = createRequire(import.meta.url)('typescript');
 
-const bi = process.argv.indexOf('--build');
-const b = JSON.parse(readFileSync(bi > 0 ? resolve(process.argv[bi + 1]) : join(ROOT, 'public/packs/build.json'), 'utf8'));
+const b = JSON.parse(readFileSync(join(ROOT, 'public/packs/build.json'), 'utf8'));
 const base = baseHash(ROOT);
 const read = fileReader(ROOT);
 const units = Object.entries(b.units);

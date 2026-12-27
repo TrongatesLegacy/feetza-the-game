@@ -10,11 +10,25 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { format } from 'node:util';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const argv = process.argv.slice(2);
 const arg = (k) => (argv.includes(`--${k}`) ? argv[argv.indexOf(`--${k}`) + 1] : undefined);
 const ENTRY = pathToFileURL(join(ROOT, 'scripts/prebuild-node/entry.ts')).href;
+
+/** The page's console, as the runner hands it on (painter.mjs, to scripts/prebuild/run.mjs's log as the Chrome tab's
+ *  is): log and info on stdout; warn on stderr, each line marked `(warning) `; error, and anything uncaught, on stderr
+ *  as it is. */
+function tagConsole() {
+  console.warn = (...a) => process.stderr.write(format(...a).split('\n').map((l) => `(warning) ${l}\n`).join(''));
+}
+/** Exit once what the page wrote is out (a pipe's writes are asynchronous on macOS: process.exit would drop them). The
+ *  exit itself because painters may leave timers (the art caches' idle drops). */
+async function exit() {
+  await Promise.all([process.stdout, process.stderr].map((s) => new Promise((r) => s.write('', r))));
+  process.exit(0);
+}
 
 /** Precise coverage on this process (node:inspector), taken as the prebuild takes Chrome's: after the page loaded
  *  (`noTop`: its modules' top level ran then), and after the paint, with what the code that ran can refer to. As
@@ -96,8 +110,7 @@ async function child(u, out) {
   await new Promise((res) => setTimeout(res, 100));
   const { deps, why } = await cov.deps(loadCov, r);
   writeFileSync(join(dir, 'result.json'), JSON.stringify({ ...r, deps, depsWhy: why }));
-  // (painters may leave timers: the art caches' idle drops)
-  process.exit(0);
+  await exit();
 }
 
 /** The page's other modes (src/devPrebuild.ts's plan and check, `search` its query), run in this process: its state
@@ -110,9 +123,10 @@ async function page(search, file) {
   const m = await import(ENTRY);
   const st = await m.runPage();
   writeFileSync(file, JSON.stringify(st));
-  process.exit(0);
+  await exit();
 }
 
+tagConsole();
 if (argv.includes('--child')) await child(JSON.parse(arg('child')), resolve(arg('out')));
 else if (argv.includes('--page')) await page(arg('page'), resolve(arg('state')));
 else {

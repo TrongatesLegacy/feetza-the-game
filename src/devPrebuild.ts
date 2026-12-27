@@ -25,17 +25,16 @@ import { FEET, FOOT_BY_ID, type FootType } from './data/feet';
 import { PIZZAS } from './content/pizzaData';
 import { BOSS_MINION, STAGES } from './data/stages';
 import { setArtRecorder } from './game/artCache';
-import { ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, loadTitleRoom, setGame } from './game/assets';
+import { ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, loadTitleRoom } from './game/assets';
 import { releaseLive } from './game/liveBackdrop';
 import { liveDefOf, packedLiveImages, paintedLiveImages, prewarmLive } from './game/liveKit';
 import { styleFor } from './art/style/registry';
-import { type PackEntry, type PackManifest, countRandom, crop, packKey, setPackRecorder } from './game/packs';
-import { rng } from './core/rng';
+import { type PackEntry, type PackManifest, crop, packKey, setPackRecorder } from './game/packs';
 import { registrants } from './game/packTrace';
 import { PEELS, peelThumbAsync } from './game/peels';
 import { cardArtIds, prebuildCard } from './game/cardArt';
 import { overrideBackdropAnim } from './systems/graphics';
-import { type Unit, paintUnit, runLive } from './game/prebuildUnit';
+import { type Unit, countUnseededRandom, harvestScene, paintUnit, runLive } from './game/prebuildUnit';
 
 export type { Unit };
 
@@ -138,12 +137,6 @@ function plan(): Unit[] {
 
 // ——— the page ———
 
-class Harvest extends Phaser.Scene {
-  constructor() {
-    super('Harvest');
-  }
-}
-
 export async function runPrebuild(): Promise<void> {
   (window as unknown as { __prebuild: typeof state }).__prebuild = state;
   try {
@@ -163,29 +156,14 @@ export async function runPrebuild(): Promise<void> {
 
 async function boot(): Promise<Phaser.Scene> {
   await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('400 20px "Fredoka"'), document.fonts.load('600 20px "Fredoka"'), document.fonts.load('700 20px "Fredoka"')]);
-  const game = await new Promise<Phaser.Game>((res) => {
-    const g = new Phaser.Game({ type: Phaser.WEBGL, parent: 'game', width: 1920, height: 1080, backgroundColor: '#000', audio: { noAudio: true }, scene: [], banner: false });
-    g.events.once(Phaser.Core.Events.READY, () => res(g));
-  });
-  setGame(game);
-  game.scene.add('Harvest', Harvest, true);
-  await frame();
-  return game.scene.getScene('Harvest')!;
+  return harvestScene({ type: Phaser.WEBGL, parent: 'game', backgroundColor: '#000' }, frame);
 }
 
 
 /** Boot, wait for the runner to start its coverage and hand over a unit, paint it, pack it. */
 async function unitPage(): Promise<void> {
-  // art painted with any unseeded randomness is left out of the packs (it's meant to vary; or it's a still that should
-  // be seeded from something stable, as the peel gems' are: the run names every key it leaves out). Counted: the
-  // cosmetic generator (crand, cpick, cosmetic(): seeded from the clock; it counts its own draws), Math.random (and
-  // Phaser's helpers, which draw from it) and the core's streams (rng.play and rng.look: a fresh seed when no run has
-  // started). A stream of the painters' own seeded by a fixed value (src/art/util.ts rng(seed)) isn't counted.
-  const rnd = Math.random;
-  Math.random = () => (countRandom(), rnd());
-  const [play, look] = [rng.play, rng.look];
-  rng.play = () => (countRandom(), play());
-  rng.look = () => (countRandom(), look());
+  // (shared with the Node painter, scripts/prebuild-node/entry.ts, as its boot is)
+  countUnseededRandom();
   const sc = await boot();
   state.state = 'ready';
   const w = window as unknown as { __prebuildGo?: Unit };

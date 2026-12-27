@@ -53,17 +53,35 @@ export async function nodePainter({ root, out, onLog }) {
   const env = { ...process.env, PREBUILD_NODE_VIRTUAL: vfile, PREBUILD_NODE_PACKS: out, ...(fontmap ? { PREBUILD_NODE_FONTMAP: fontmap } : {}) };
   const children = new Set();
 
-  /** One process, to its end; its stderr handed on as the page's errors. Fails on a non-zero exit or after `ms`. */
+  /** A stream's lines to `each` as they end (the last on its close). */
+  const lines = (stream, each) => {
+    let part = '';
+    stream.setEncoding('utf8');
+    stream.on('data', (b) => {
+      const ls = (part + b).split('\n');
+      part = ls.pop();
+      for (const l of ls) if (l.trim()) each(l);
+    });
+    stream.on('end', () => part.trim() && each(part));
+  };
+  /**
+   * One process, to its end; the page's console handed on as the Chrome tab's is (run.mjs tagConsole: stdout its log,
+   * stderr's `(warning) ` lines its warnings, the rest its errors). Fails on a non-zero exit or after `ms`.
+   */
   const runChild = (args, what, ms) =>
     new Promise((res, rej) => {
       const p = spawn(process.execPath, [CHILD, ...args], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
       children.add(p);
       let outText = '';
       let errText = '';
-      p.stdout.on('data', (b) => (outText += b));
-      p.stderr.on('data', (b) => {
-        errText += b;
-        for (const l of String(b).split('\n')) if (l.trim()) onLog('error', l);
+      lines(p.stdout, (l) => {
+        outText += `${l}\n`;
+        onLog('log', l);
+      });
+      lines(p.stderr, (l) => {
+        errText += `${l}\n`;
+        if (l.startsWith('(warning) ')) onLog('warning', l.slice(10));
+        else onLog('error', l);
       });
       const timer = setTimeout(() => {
         p.kill('SIGKILL');
@@ -97,8 +115,8 @@ export async function nodePainter({ root, out, onLog }) {
       return { units: st.units, registrants: st.registrants };
     },
     async check(search) {
+      // (its [prebuild] lines came on its log)
       const st = await page(`?dev&noArtCache&prebuild=check${search}`);
-      if (typeof st.step === 'string' && st.step) onLog('log', `[prebuild] ${st.step}`);
       return st.results;
     },
     /**

@@ -1,0 +1,11 @@
+name: Prebuild tools
+description: >-
+  What the art prebuild needs on an ubuntu runner, the same in every job that runs it (packs.yml's plan, shards and
+  deploy; pages.yml's quick --current): cwebp (each unit's encoder is part of its plan), and the fonts the Node
+  painter's font map names (scripts/prebuild-node/fontmap-linux.json: its page loads them, and fails on one that isn't
+  installed). Installed rather than taken from the image, so an image change can't make the jobs differ.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji

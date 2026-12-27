@@ -6,9 +6,10 @@ name: Art packs
 #
 # The painter is Node (PREBUILD_PAINTER below: scripts/prebuild-node/, @napi-rs/canvas running the page's own code, no
 # Vite or Chrome; about 0.7× Chrome's software-GL time on these runners). Its text is drawn with the faces Chrome draws
-# with on this image (scripts/prebuild-node/fontmap-linux.json: Liberation, DejaVu, Noto Color Emoji, installed below
-# with cwebp). Fallback: PREBUILD_PAINTER: chrome paints with the image's Chrome as before (each unit records its
-# painter, so the switch repaints every unit once; nothing else changes).
+# with on this image (scripts/prebuild-node/fontmap-linux.json: Liberation, DejaVu, Noto Color Emoji, installed with
+# cwebp by .github/actions/prebuild-tools, in every job that runs the prebuild). Fallback: PREBUILD_PAINTER: chrome
+# paints with the image's Chrome as before (each unit records its painter, so the switch repaints every unit once;
+# nothing else changes).
 #
 # Painting is slow on a runner (no GPU), so a big repaint is shared over several runners:
 # 1. plan: restores the last deploy's packs and lists the stale units (run.mjs --dry's `plan:` line), with how many
@@ -46,9 +47,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # (the plan compares each unit's encoder too: it needs the same cwebp as the painting runners; and the fonts the
-      # Node painter's map names, which its page loads)
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      # (cwebp and the Node painter's fonts, as every job that runs the prebuild has them: the plan compares each
+      # unit's encoder too, and its page loads the fonts)
+      - uses: ./.github/actions/prebuild-tools
       # the last deploy's packs (with build.json: each unit's version, files and times): the shards and the deploy
       # restore exactly this entry, so they all start from the same packs
       - uses: actions/cache/restore@v4
@@ -90,7 +91,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - uses: ./.github/actions/prebuild-tools
       - uses: actions/cache/restore@v4
         if: needs.plan.outputs.key != ''
         with:
@@ -125,7 +126,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq webp fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+      - uses: ./.github/actions/prebuild-tools
       - uses: actions/cache/restore@v4
         if: needs.plan.outputs.key != ''
         with:

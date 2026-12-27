@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { installBoundedBlur } from './bounded.mjs';
-import { installFonts } from './fonts.mjs';
+import { installFonts, installOwnWeights } from './fonts.mjs';
 import { installDom } from './dom.mjs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -50,15 +50,29 @@ export function installShim({ search = '?dev&noArtCache&prebuild=unit', packs = 
   // Impact, Georgia, system-ui…) come from the system, as Chrome takes them
   const fs = join(ROOT, 'node_modules/@fontsource');
   const lilita = join(fs, 'lilita-one/files/lilita-one-latin-400-normal.woff2');
-  const fredoka = [400, 600, 700].map((w) => join(fs, `fredoka/files/fredoka-latin-${w}-normal.woff2`));
+  const fredoka = [400, 600, 700].map((weight) => ({ weight, file: join(fs, `fredoka/files/fredoka-latin-${weight}-normal.woff2`) }));
   napi.GlobalFonts.registerFromPath(lilita, 'Lilita One');
-  for (const f of fredoka) napi.GlobalFonts.registerFromPath(f, 'Fredoka');
+  // (napi keeps one file per registered name on macOS, the last: there each Fredoka weight gets a name of its own,
+  // picked by the font string's weight: fonts.mjs installOwnWeights)
+  if (process.platform === 'linux') for (const f of fredoka) napi.GlobalFonts.registerFromPath(f.file, 'Fredoka');
+  else installOwnWeights(napi, 'Fredoka', fredoka);
   // On Linux, the family Chrome draws each name the painters use with (Chrome takes a family it hasn't only when
   // fontconfig's substitute is metric-compatible: Liberation for Arial, Times New Roman and Courier New; otherwise
   // it moves on down the list): fonts.mjs registers each of those faces under a private name and rewrites every
   // font string's families to them, so napi never resolves a name itself (checked on the ubuntu runner).
   // PREBUILD_NODE_FONTMAP (any OS, for testing) gives Chrome's map.
   if (process.platform === 'linux' || process.env.PREBUILD_NODE_FONTMAP) installFonts(napi, shimStats);
+
+  // (a canvas's 2d context, for its resize below)
+  const CTX = Symbol('ctx');
+  const getContext = CanvasProto.getContext;
+  CanvasProto.getContext = function (type, ...rest) {
+    const x = getContext.call(this, type, ...rest);
+    if (type === '2d' && x) this[CTX] = x;
+    return x;
+  };
+  /** bounded.mjs's reset of a context's kept state (its clip box, saved states and path), once it's installed */
+  let resetBounds = null;
 
   // A canvas's and an ImageData's width and height kept in JS: napi's getters cross into native code (about 180 ns a
   // read, Chrome's a few), and the painters read them in pixel loops (the prebuild's own drawnBox reads c.width once a
@@ -80,6 +94,9 @@ export function installShim({ search = '?dev&noArtCache&prebuild=unit', packs = 
               set(v) {
                 d.set.call(this, v);
                 this[slot] = d.get.call(this);
+                // (setting a canvas's size, even to the same, resets its context, napi's as a browser's: the bounds'
+                // state of it too)
+                if (this[CTX] && resetBounds) resetBounds(this[CTX]);
               },
             }
           : {}),
@@ -88,7 +105,7 @@ export function installShim({ search = '?dev&noArtCache&prebuild=unit', packs = 
   }
 
   // napi's blurs clipped to what they can touch (bounded.mjs; PREBUILD_NODE_BOUND=0 leaves them whole)
-  if (process.env.PREBUILD_NODE_BOUND !== '0') installBoundedBlur(Object.getPrototypeOf(createCanvas(1, 1).getContext('2d')), Path2D, shimStats);
+  if (process.env.PREBUILD_NODE_BOUND !== '0') resetBounds = installBoundedBlur(Object.getPrototypeOf(createCanvas(1, 1).getContext('2d')), Path2D, shimStats);
 
   g.HTMLCanvasElement = CanvasClass;
   // PNG at zlib level 1 with the Sub filter: lossless, about 7× faster than napi's default (level 6, every filter;

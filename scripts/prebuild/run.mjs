@@ -36,8 +36,7 @@
 //            keys starting with one of these, e.g. live:), --out DIR, --cdp-port N, --vite-port N, --cache-dir DIR, --z
 //            0-9 (lossless effort), --q 0-100 (lossy quality, opaque backdrop layers), --nl 0-100 (near-lossless level
 //            of everything else; 100: exactly lossless), --require (fail instead of skipping when there's no Chrome),
-//            --plan-out FILE (the plan page's units and registrations, as JSON), --painter chrome|node (or
-//            PREBUILD_PAINTER; default chrome)
+//            --painter chrome|node (or PREBUILD_PAINTER; default chrome)
 //
 // The painter: Chrome (the default here) or Node with no browser (--painter node, or PREBUILD_PAINTER=node:
 // scripts/prebuild-node/painter.mjs; each page is a Node process of its own on @napi-rs/canvas, running the page's own
@@ -622,7 +621,7 @@ try {
   const onLog = (type, text) => {
     if (text.startsWith('[prebuild]')) {
       if (!/^\[prebuild\] (checked|backdrop)/.test(text) || check) console.log(text);
-    } else if (type === 'error' || type === 'exception') console.log(`[page ${type}] ${text.slice(0, 400)}`);
+    } else if (type === 'error' || type === 'exception' || type === 'warning') console.log(`[page ${type}] ${text.slice(0, 400)}`);
   };
   if (NODE) {
     const { nodePainter } = await import('../prebuild-node/painter.mjs');
@@ -658,7 +657,6 @@ try {
     plan = await planTab.eval('return { units: __prebuild.units, registrants: __prebuild.registrants }');
   }
   const { units, registrants } = plan;
-  if (typeof arg('plan-out', '') === 'string' && arg('plan-out', '')) writeFileSync(resolve(String(arg('plan-out'))), JSON.stringify(plan));
   const sigOf = (u) => JSON.stringify([u.pack, u.members]);
   const why = new Map();
   for (const u of units) {
@@ -783,19 +781,29 @@ try {
   if (verify) {
     // every unit was painted again: did any whose version stayed the same come out different?
     const holes = [];
+    // (a unit the other painter painted: its pixels are that painter's, so no telling a hole from the painters' own
+    // difference; not compared, and listed)
+    const other = [];
+    let compared = 0;
     for (const [id, d] of done) {
       const o = old?.units[id];
       if (!o || o.v !== unitVersion(base, d.deps, read) || o.sig !== sigOf(d.u)) continue;
+      if ((o.painter ?? 'chrome') !== PAINTER_TAG) {
+        other.push(id);
+        continue;
+      }
+      compared++;
       const a = o.atlases.map((x) => x.png).join();
       const b = d.atlases.map((x) => x.png).join();
       if (a !== b) holes.push(id);
     }
+    if (other.length) logLine(`verify: ${other.length} unit(s) painted by another painter not compared (${PAINTER_TAG} now; paint them with it first): ${other.slice(0, 8).join(', ')}${other.length > 8 ? '…' : ''}`);
     if (!old) logLine('verify: no packs to compare with');
     else if (holes.length) {
       console.error(`[prebuild] verify: ${holes.length} unit(s) painted differently with the same version (a dependency the versions miss, or art that isn't the same twice): ${holes.join(', ')}`);
       await shutdown();
       process.exit(1);
-    } else logLine(`verify: every unchanged unit painted the same (${done.size} units)`);
+    } else logLine(`verify: every unchanged unit painted the same (${compared} of ${done.size} units compared)`);
     await shutdown();
     process.exit(0);
   }

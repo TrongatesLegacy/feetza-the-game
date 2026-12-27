@@ -8,14 +8,15 @@ import { type BackdropId } from '../art/backdrops';
 import { FOOT_BY_ID } from '../data/feet';
 import { BackdropView } from './BackdropView';
 import { setArtRecorder } from './artCache';
-import { PROPS_KEY, ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, loadTitleRoom } from './assets';
+import { PROPS_KEY, ensureBackdrop, ensureFootArt, ensurePizzaArt, ensurePropSprites, generateAll, loadTitleRoom, setGame } from './assets';
 import { releaseLive } from './liveBackdrop';
 import { prewarmLive } from './liveKit';
-import { type Frame, type PackEntry, packKey, randomCount, setPackRecorder } from './packs';
+import { type Frame, type PackEntry, countRandom, packKey, randomCount, setPackRecorder } from './packs';
 import { beginTrace, endTrace } from './packTrace';
 import { peelThumbAsync } from './peels';
 import { prebuildCard } from './cardArt';
 import { overrideBackdropAnim } from '../systems/graphics';
+import { rng } from '../core/rng';
 
 /** Atlas sizes: a backdrop's (its full-screen layers, 2 × 3 of them) and everything else's (small: the art cache's
  * pieces are read a few at a time, and each read decodes its whole atlas). */
@@ -200,6 +201,41 @@ export async function runLive(sc: Phaser.Scene, id: BackdropId, frame: () => Pro
 }
 
 /** Paint a unit on a booted scene and pack it (the page's unit mode, after it said 'ready' and got its unit). */
+/**
+ * The unit page's randomness count, before its game boots (both hosts): art painted with any unseeded randomness is
+ * left out of the packs (it's meant to vary; or it's a still that should be seeded from something stable, as the peel
+ * gems' are: the run names every key it leaves out). Counted: the cosmetic generator (crand, cpick, cosmetic(): seeded
+ * from the clock; it counts its own draws), Math.random (and Phaser's helpers, which draw from it) and the core's
+ * streams (rng.play and rng.look: a fresh seed when no run has started). A stream of the painters' own seeded by a
+ * fixed value (src/art/util.ts rng(seed)) isn't counted.
+ */
+export function countUnseededRandom(): void {
+  const rnd = Math.random;
+  Math.random = () => (countRandom(), rnd());
+  const [play, look] = [rng.play, rng.look];
+  rng.play = () => (countRandom(), play());
+  rng.look = () => (countRandom(), look());
+}
+
+class Harvest extends Phaser.Scene {
+  constructor() {
+    super('Harvest');
+  }
+}
+
+/** The page's game (both hosts; `config` says whose: the page's WebGL, Node's HEADLESS), handed to the art as the
+ *  game's is, and the empty scene the painters draw into, once `settle` has let it start. */
+export async function harvestScene(config: Phaser.Types.Core.GameConfig, settle: () => Promise<void>): Promise<Phaser.Scene> {
+  const game = await new Promise<Phaser.Game>((res) => {
+    const g = new Phaser.Game({ width: 1920, height: 1080, audio: { noAudio: true }, scene: [], banner: false, ...config });
+    g.events.once(Phaser.Core.Events.READY, () => res(g));
+  });
+  setGame(game);
+  game.scene.add('Harvest', Harvest, true);
+  await settle();
+  return game.scene.getScene('Harvest')!;
+}
+
 export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitHost): Promise<UnitResult> {
   // real-time: the unit's paint time, a measure of the prebuild
   const t0 = performance.now();

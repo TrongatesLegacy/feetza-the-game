@@ -15,13 +15,15 @@ const SAFE = new Set(['source-over', 'source-atop', 'destination-over', 'destina
 const DEBUG = process.env.PREBUILD_NODE_BOUND_DEBUG === '1';
 const BLUR_ONLY = /^\s*(blur\(\s*[\d.]+(px)?\s*\)\s*)+$/;
 
+/** Installs the bounds on the context prototype `P`; returns `reset(ctx)`, for when a context's state goes back to a
+ *  fresh one's outside its own calls (its canvas resized: the shim's width and height setters). */
 export function installBoundedBlur(P, Path2D, stats) {
   const nat = {};
   for (const k of Object.getOwnPropertyNames(P)) {
     const d = Object.getOwnPropertyDescriptor(P, k);
     if (typeof d.value === 'function') nat[k] = d.value;
   }
-  const G = Object.fromEntries(['shadowBlur', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY', 'filter', 'globalCompositeOperation', 'lineWidth', 'miterLimit', 'canvas'].map((k) => [k, Object.getOwnPropertyDescriptor(P, k).get]));
+  const G = Object.fromEntries(['shadowBlur', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY', 'filter', 'globalCompositeOperation', 'lineWidth', 'lineCap', 'miterLimit', 'canvas'].map((k) => [k, Object.getOwnPropertyDescriptor(P, k).get]));
   // per context: [ux0, uy0, ux1, uy1] user-space box of the path since the last transform change, [dx0…] device box
   // of the parts before it; NaN-free Infinity boxes when empty; `bad` when a piece's box isn't known (arcTo)
   const S = Symbol('pathBox');
@@ -279,7 +281,9 @@ export function installBoundedBlur(P, Path2D, stats) {
         box = [...s.d];
         mapBox(m, s.u, box);
       }
-      const grow = stroke ? (G.lineWidth.call(this) / 2) * Math.max(1, G.miterLimit.call(this)) + 1 : 1;
+      // (a stroke's reach past its path: half its width out at a side, as far as the miter limit at a corner, and
+      // half its width both ways at a square cap's corner, √2 × half on a diagonal end)
+      const grow = stroke ? (G.lineWidth.call(this) / 2) * Math.max(1, G.miterLimit.call(this), G.lineCap.call(this) === 'square' ? Math.SQRT2 : 1) + 1 : 1;
       const r = reach(this, box, m, grow);
       const draw = r && !(a[0] instanceof Path2D) ? clamped(this, s, m, r, () => nat[k].apply(this, a)) : () => nat[k].apply(this, a);
       if (!DEBUG) return bounded(this, r, m, draw);
@@ -302,4 +306,10 @@ export function installBoundedBlur(P, Path2D, stats) {
     mapBox(m, [Math.min(x, x + w), Math.min(y, y + h), Math.max(x, x + w), Math.max(y, y + h)], box);
     return bounded(this, reach(this, box, m, 1), m, () => nat.drawImage.apply(this, a));
   });
+  // (a resized canvas's context is a fresh one: no clip, no saved states, no path, as napi's own state is then)
+  return (c) => {
+    c[S] = undefined;
+    c[C] = undefined;
+    c[K] = [];
+  };
 }
