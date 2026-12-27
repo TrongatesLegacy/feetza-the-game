@@ -31,10 +31,11 @@ const D_SCALE = 0.64;
 const ADD = Phaser.BlendModes.ADD;
 const backOut = (t: number) => Phaser.Math.Easing.Back.Out(Phaser.Math.Clamp(t, 0, 1));
 const clamp01 = (t: number) => Phaser.Math.Clamp(t, 0, 1);
-/** The slice texture's crust middle, as a fraction of it (src/art/pizzaArt.ts drawSliceSprite: slice 0 of 8 of a
- *  round pie, its tip at the bottom left, its axis 22.5° right of straight up), and the turn that stands it point up. */
-const SLICE_BASE = { x: (PIZZA_R + 6) * Math.sin(Math.PI / 8) + 4, y: 6 + (PIZZA_R + 6) * (1 - Math.cos(Math.PI / 8)) };
-const SLICE_UP = 180 - 22.5;
+/** The slice texture's tip, in px (src/art/pizzaArt.ts drawSliceSprite: slice 0 of 8 of a round pie, cropped 4 px left
+ *  of the pie's middle and PIZZA_R + 6 below its top; its axis 22.5° right of straight up), and the turn that stands
+ *  it crust up, point down in the soil, the way a slice sits in the top of the pie. */
+const SLICE_TIP = { x: 4, y: PIZZA_R + 6 };
+const SLICE_UP = -22.5;
 /** The soil mound's size against the seedling's. */
 const SOIL = 0.82;
 /** The seed's landing sound: the Cheetoe's leaf rustle, a boss move sound (loaded only ahead of her fight), so the view
@@ -51,7 +52,8 @@ interface Sprout {
   soil: Phaser.GameObjects.Image;
   stem: Phaser.GameObjects.Image;
   leaves: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
-  /** The slice, stood point up in a holder that stretches and squashes it straight up and down. */
+  /** The slice, stood crust up in a holder that stretches and squashes it straight up and down from its point (a
+   *  square's or a calzone's bottom edge). */
   slice: Phaser.GameObjects.Container | null;
   landed: boolean;
 }
@@ -321,10 +323,11 @@ export class ToppingView implements ToppingLook {
 
   // ——— Sprouting Slice (was Spare Napkin) ———
   // On the seed's flight (Action.Fly, 520 ms on the game clock), by how far along it is: the seed drops onto the
-  // place the slice was lost (a round pie's; a square pie's or a calzone's middle) (0 to 0.3), lands in a mound of soil with a puff of crumbs, a shoot comes up and its two
-  // seed leaves unfurl (0.3 to 0.7), and the slice grows out between them point first, stretching up with a little
-  // overshoot (0.55 to 1). As it lands the slice is back: it pops, squashes and drops into its place on the pie, the
-  // seedling shrinks back into the soil and leaves and crumbs fly.
+  // place the slice was lost (a round pie's; a square pie's or a calzone's middle) and lands in a mound of soil with a
+  // puff of crumbs (0 to 0.3); a short shoot comes up and its two seed leaves unfurl (0.3 to 0.7); and the slice grows
+  // up out of the soil between them, point down in the mound and crust up, stretching up with a little overshoot (0.55
+  // to 1). As it lands the slice is back: it pops, squashes and drops into its place on the pie, the seedling shrinks
+  // back into the soil and leaves and crumbs fly.
 
   sprout(n: Flier, p: PizzaState): void {
     const sc = this.h.sc;
@@ -351,7 +354,7 @@ export class ToppingView implements ToppingLook {
     if (sc.textures.exists(key)) {
       const src = sc.textures.get(key).getSourceImage() as { width: number; height: number };
       const pic = sc.add.image(0, 0, key).setScale((p.scale * 0.85 * 198) / src.height);
-      if (round) pic.setOrigin(SLICE_BASE.x / src.width, SLICE_BASE.y / src.height).setAngle(SLICE_UP);
+      if (round) pic.setOrigin(SLICE_TIP.x / src.width, SLICE_TIP.y / src.height).setAngle(SLICE_UP);
       else pic.setOrigin(0.5, 1);
       slice = sc.add.container(x, y, [pic]).setVisible(false);
       this.h.fxLayer.add(slice);
@@ -378,7 +381,7 @@ export class ToppingView implements ToppingLook {
     // the shoot comes up out of the soil, and its tip leans and settles
     const soilTop = y - 30 * k * SOIL * 2.5;
     const ts = clamp01((u - 0.32) / 0.25);
-    const stemH = backOut(ts) * 0.6;
+    const stemH = backOut(ts) * 0.3;
     s.stem.setVisible(ts > 0).setPosition(x, soilTop + 10 * k).setScale(k, k * stemH).setAngle(8 * (1 - ts) * Math.sin(ts * 9));
     // its two seed leaves unfurl from folded together to open, a little past and back
     const tl = clamp01((u - 0.42) / 0.28);
@@ -388,14 +391,14 @@ export class ToppingView implements ToppingLook {
     const sway = 4 * Math.sin(u * 22) * (1 - tl);
     L.setVisible(tl > 0).setPosition(x - 2 * k, top).setScale(k * (0.25 + 0.75 * open), k * (0.6 + 0.4 * tl)).setAngle(78 - 62 * open + sway);
     R.setVisible(tl > 0).setPosition(x + 2 * k, top).setScale(k * (0.25 + 0.75 * open), k * (0.6 + 0.4 * tl)).setAngle(-78 + 62 * open + sway);
-    // the slice grows out of the soil point first, stretching up past its size and settling
+    // the slice grows up out of the soil from its point, crust up, stretching up past its size and settling
     if (s.slice) {
       const tg = clamp01((u - 0.55) / 0.45);
       const g = backOut(tg);
       const stretch = 1 + 0.18 * Math.sin(Math.PI * tg);
       s.slice
         .setVisible(tg > 0)
-        .setPosition(x, soilTop + 26 * k)
+        .setPosition(x, soilTop + 14 * k)
         .setScale(g / stretch, g * stretch)
         .setAngle(5 * Math.sin(tg * Math.PI * 3) * (1 - tg));
     }
