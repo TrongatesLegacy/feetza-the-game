@@ -72,13 +72,15 @@ export class Loop {
   fps: number;
   /** Advance (dt s, speed × fps). */
   step(dt: number, speed = 1): void {
-    this.ph = (this.ph + dt * this.fps * speed) % this.n;
+    // (wrapped into [0, n) even when speed is negative: a reversed loop, the diner's record skipping back)
+    this.ph = (((this.ph + dt * this.fps * speed) % this.n) + this.n) % this.n;
     this.show(this.ph);
   }
   /** Show a fractional frame position. */
   show(ph: number): void {
-    const i = Math.floor(ph) % this.n;
-    const f = ph - Math.floor(ph);
+    const fl = Math.floor(ph);
+    const i = ((fl % this.n) + this.n) % this.n;
+    const f = ph - fl;
     this.a.setFrame(i).setAlpha(this.alpha);
     this.b.setFrame((i + 1) % this.n).setAlpha(this.alpha * f);
   }

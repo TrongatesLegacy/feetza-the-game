@@ -85,7 +85,7 @@ export class Loop {
     this.b = mk();
   }
   update(dt: number): void {
-    this.t = (this.t + dt * this.fps) % this.n;
+    this.t = (((this.t + dt * this.fps) % this.n) + this.n) % this.n;
     const i = Math.floor(this.t);
     const f = this.t - i;
     this.a.setFrame(i).setAlpha(this.alpha * (this.a.blendMode === Phaser.BlendModes.ADD ? 1 - f : 1));
