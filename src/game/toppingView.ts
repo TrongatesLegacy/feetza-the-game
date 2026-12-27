@@ -37,9 +37,13 @@ const SLICE_BASE = { x: (PIZZA_R + 6) * Math.sin(Math.PI / 8) + 4, y: 6 + (PIZZA
 const SLICE_UP = 180 - 22.5;
 /** The soil mound's size against the seedling's. */
 const SOIL = 0.82;
+/** The seed's landing sound: the Cheetoe's leaf rustle, a boss move sound (loaded only ahead of her fight), so the view
+ *  loads it itself. */
+const SPROUT_RUSTLE = 'sfx_cheetoe_rustle';
 
 /** Sprouting Slice's sprout: where on the pizza it grows, its size, its parts, and the beats it has had. */
 interface Sprout {
+  p: PizzaState;
   x: number;
   y: number;
   k: number;
@@ -47,9 +51,8 @@ interface Sprout {
   soil: Phaser.GameObjects.Image;
   stem: Phaser.GameObjects.Image;
   leaves: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
-  slice: Phaser.GameObjects.Image | null;
-  sliceK: number;
-  sliceTurn: number;
+  /** The slice, stood point up in a holder that stretches and squashes it straight up and down. */
+  slice: Phaser.GameObjects.Container | null;
   landed: boolean;
 }
 
@@ -69,6 +72,7 @@ export class ToppingView implements ToppingLook {
     this.h = stage;
     this.g = stage.sc.add.graphics();
     stage.fxLayer.add(this.g);
+    void audio.ensure(stage.sc, SPROUT_RUSTLE);
   }
 
   // ——— waves ———
@@ -317,15 +321,17 @@ export class ToppingView implements ToppingLook {
 
   // ——— Sprouting Slice (was Spare Napkin) ———
   // On the seed's flight (Action.Fly, 520 ms on the game clock), by how far along it is: the seed drops onto the
-  // place the slice was lost (0 to 0.3), lands in a mound of soil with a puff of crumbs, a shoot comes up and its two
+  // place the slice was lost (a round pie's; a square pie's or a calzone's middle) (0 to 0.3), lands in a mound of soil with a puff of crumbs, a shoot comes up and its two
   // seed leaves unfurl (0.3 to 0.7), and the slice grows out between them point first, stretching up with a little
   // overshoot (0.55 to 1). As it lands the slice is back: it pops, squashes and drops into its place on the pie, the
   // seedling shrinks back into the soil and leaves and crumbs fly.
 
   sprout(n: Flier, p: PizzaState): void {
     const sc = this.h.sc;
-    // the first lost slice (the one the heal brings back), a little way out from the middle of a round pie
-    const i = p.alive.indexOf(false);
+    // the lost slice this heal brings back (the first, or the next for a second sprout already growing on this pie),
+    // a little way out from the middle of a round pie
+    const growing = [...this.sprouts.values()].filter((o) => o.p === p).length;
+    const i = p.alive.map((a, j) => (a ? -1 : j)).filter((j) => j >= 0)[growing] ?? p.alive.indexOf(false);
     const round = p.type.shape !== Shape.Square && p.type.shape !== Shape.Calzone;
     const a = -Math.PI / 2 + ((Math.max(0, i) + 0.5) / Math.max(1, p.alive.length)) * Math.PI * 2;
     const out = round && i >= 0 ? 0.42 : 0;
@@ -341,18 +347,20 @@ export class ToppingView implements ToppingLook {
     // drawn back to front: the shoot, the slice coming up past it, the seed leaves at its foot, the soil in front
     // (the slice comes up out of it)
     const stem = img('tp_sproutstem', 0.5, 1);
-    let slice: Phaser.GameObjects.Image | null = null;
-    let sliceK = 0;
+    let slice: Phaser.GameObjects.Container | null = null;
     if (sc.textures.exists(key)) {
       const src = sc.textures.get(key).getSourceImage() as { width: number; height: number };
-      slice = round ? img(key, SLICE_BASE.x / src.width, SLICE_BASE.y / src.height) : img(key, 0.5, 1);
-      sliceK = (p.scale * 0.85 * 198) / src.height;
+      const pic = sc.add.image(0, 0, key).setScale((p.scale * 0.85 * 198) / src.height);
+      if (round) pic.setOrigin(SLICE_BASE.x / src.width, SLICE_BASE.y / src.height).setAngle(SLICE_UP);
+      else pic.setOrigin(0.5, 1);
+      slice = sc.add.container(x, y, [pic]).setVisible(false);
+      this.h.fxLayer.add(slice);
     }
     const leaf = (flip: boolean) => img('tp_sproutleaf', flip ? 1 - 4 / 66 : 4 / 66, 20 / 36).setFlipX(flip);
     const leaves: [Phaser.GameObjects.Image, Phaser.GameObjects.Image] = [leaf(true), leaf(false)];
     const soil = img('tp_soil', 0.5, 44 / 50);
     const seed = img('tp_seed').setVisible(true).setScale(k * 1.1);
-    const s: Sprout = { x, y, k, seed, soil, stem, leaves, slice, sliceK, sliceTurn: round ? SLICE_UP : 0, landed: false };
+    const s: Sprout = { p, x, y, k, seed, soil, stem, leaves, slice, landed: false };
     this.sprouts.set(n, s);
     this.sproutAt(n);
   }
@@ -388,8 +396,8 @@ export class ToppingView implements ToppingLook {
       s.slice
         .setVisible(tg > 0)
         .setPosition(x, soilTop + 26 * k)
-        .setScale(s.sliceK * g / stretch, s.sliceK * g * stretch)
-        .setAngle(s.sliceTurn + 5 * Math.sin(tg * Math.PI * 3) * (1 - tg));
+        .setScale(g / stretch, g * stretch)
+        .setAngle(5 * Math.sin(tg * Math.PI * 3) * (1 - tg));
     }
   }
 
@@ -402,7 +410,7 @@ export class ToppingView implements ToppingLook {
     this.h.sc.tweens.add({ targets: s.soil, scaleX: k * SOIL, scaleY: k * SOIL, duration: 240, ease: 'Back.Out' });
     this.h.fx.ring(x, y - 6, 0x8a5a34, 0.7 * (k / 0.42), 0.4);
     this.sproutBits(x, y - 10 * k, 'tp_soilbit', 6, k * 1.2, 120);
-    audio.sfx('sfx_cheetoe_rustle', { volume: 0.55, rate: 1.25, throttle: 120 });
+    audio.sfx(SPROUT_RUSTLE, { volume: 0.55, rate: 1.25, throttle: 120 });
   }
 
   /** `n` bits of `tex` flung up and out from (x, y), turning, falling back and fading. */
@@ -427,27 +435,30 @@ export class ToppingView implements ToppingLook {
     const sc = this.h.sc;
     const { x, y, k } = s;
     if (!s.landed) s.seed.destroy();
-    // the slice pops (a squash), then drops flat into its place on the pie
     const sl = s.slice;
-    if (sl) {
-      sl.setVisible(true).setScale(s.sliceK * 1.22, s.sliceK * 0.74).setAngle(s.sliceTurn);
+    if (sl && (s.p.dead || s.p.removed)) {
+      // the pie was eaten while it grew: no slice comes back, it wilts away
+      sc.tweens.add({ targets: sl, scaleX: 0.6, scaleY: 0, alpha: 0, duration: 260, ease: 'Quad.In', onComplete: () => sl.destroy() });
+    } else if (sl) {
+      // the slice pops (a squash), then drops flat into its place on the pie
+      sl.setVisible(true).setScale(1.22, 0.74).setAngle(0);
       sc.tweens.chain({
         targets: sl,
         tweens: [
-          { scaleX: s.sliceK * 0.9, scaleY: s.sliceK * 1.12, duration: 90, ease: 'Quad.Out' },
-          { y, scaleX: s.sliceK * 0.5, scaleY: s.sliceK * 0.25, alpha: 0, duration: 200, ease: 'Quad.In', onComplete: () => sl.destroy() },
+          { scaleX: 0.9, scaleY: 1.12, duration: 90, ease: 'Quad.Out' },
+          { y, scaleX: 0.5, scaleY: 0.25, alpha: 0, duration: 200, ease: 'Quad.In', onComplete: () => sl.destroy() },
         ],
       });
       const flash = sc.add.image(x, y - 40 * k, 'glow').setTint(0xc8f08a).setBlendMode(ADD).setScale(0.9 * k).setAlpha(0.7);
       this.h.fxLayer.add(flash);
       sc.tweens.add({ targets: flash, scale: 1.8 * k, alpha: 0, duration: 320, ease: 'Quad.Out', onComplete: () => flash.destroy() });
+      audio.sfx('sfx_pop', { volume: 0.75, rate: 1.15, throttle: 120 });
     }
     // the seedling shrinks back into the soil, and the soil sinks into the pie
     for (const o of [s.stem, ...s.leaves]) sc.tweens.add({ targets: o, scaleX: 0, scaleY: 0, duration: 220, delay: 60, ease: 'Back.In', onComplete: () => o.destroy() });
     sc.tweens.add({ targets: s.soil, scaleY: 0, scaleX: k * SOIL * 1.3, alpha: 0, duration: 300, delay: 120, ease: 'Quad.In', onComplete: () => s.soil.destroy() });
     this.sproutBits(x, y - 50 * k, 'tp_sproutleaf', 5, k * 0.45, 200);
     this.sproutBits(x, y - 10 * k, 'tp_soilbit', 5, k * 1.1, 140);
-    audio.sfx('sfx_pop', { volume: 0.75, rate: 1.15, throttle: 120 });
   }
 
   sproutHeal(p: PizzaState): void {
