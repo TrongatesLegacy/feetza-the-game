@@ -200,7 +200,6 @@ export async function runLive(sc: Phaser.Scene, id: BackdropId, frame: () => Pro
   }
 }
 
-/** Paint a unit on a booted scene and pack it (the page's unit mode, after it said 'ready' and got its unit). */
 /**
  * The unit page's randomness count, before its game boots (both hosts): art painted with any unseeded randomness is
  * left out of the packs (it's meant to vary; or it's a still that should be seeded from something stable, as the peel
@@ -236,6 +235,7 @@ export async function harvestScene(config: Phaser.Types.Core.GameConfig, settle:
   return game.scene.getScene('Harvest')!;
 }
 
+/** Paint a unit on a booted scene and pack it (the page's unit mode, after it said 'ready' and got its unit). */
 export async function paintUnit(u: Unit, sc: Phaser.Scene, { say, frame }: UnitHost): Promise<UnitResult> {
   // real-time: the unit's paint time, a measure of the prebuild
   const t0 = performance.now();

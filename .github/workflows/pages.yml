@@ -45,8 +45,10 @@ jobs:
           path: public/packs
           key: packs-${{ github.sha }}
           restore-keys: packs-
-      # (cwebp and the Node painter's fonts, as packs.yml's jobs have them: its page fails on a font it can't find)
+      # (cwebp and the Node painter's fonts, as packs.yml's jobs have them: its page fails on a font it can't find;
+      # an apt failure doesn't hold the deploy up: --current then fails on the font, and the build serves no packs)
       - uses: ./.github/actions/prebuild-tools
+        continue-on-error: true
       - run: timeout 300 node scripts/prebuild/run.mjs --current || rm -rf public/packs
         env:
           PREBUILD_PAINTER: node

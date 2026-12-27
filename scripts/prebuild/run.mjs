@@ -789,7 +789,7 @@ try {
       const o = old?.units[id];
       if (!o || o.v !== unitVersion(base, d.deps, read) || o.sig !== sigOf(d.u)) continue;
       if ((o.painter ?? 'chrome') !== PAINTER_TAG) {
-        other.push(id);
+        other.push(`${id} (${o.painter ?? 'chrome'})`);
         continue;
       }
       compared++;
@@ -797,7 +797,7 @@ try {
       const b = d.atlases.map((x) => x.png).join();
       if (a !== b) holes.push(id);
     }
-    if (other.length) logLine(`verify: ${other.length} unit(s) painted by another painter not compared (${PAINTER_TAG} now; paint them with it first): ${other.slice(0, 8).join(', ')}${other.length > 8 ? '…' : ''}`);
+    if (other.length) logLine(`verify: ${other.length} unit(s) painted by another painter, or another version of this one, not compared (${PAINTER_TAG} now; paint them with it first): ${other.slice(0, 8).join(', ')}${other.length > 8 ? '…' : ''}`);
     if (!old) logLine('verify: no packs to compare with');
     else if (holes.length) {
       console.error(`[prebuild] verify: ${holes.length} unit(s) painted differently with the same version (a dependency the versions miss, or art that isn't the same twice): ${holes.join(', ')}`);
