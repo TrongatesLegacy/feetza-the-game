@@ -4,7 +4,7 @@
 // like is src/game/toppingView.ts, told through ToppingLook. The game scene owns one ToppingKit and calls its hooks from
 // the moments that matter (wave start and end, smacks, misses, kills, stomps, boss phases); the kit keeps its run state
 // in run.kit and its props' state here (the laces, the cheese strings, the dip pots, the pizza stone's pizza, the
-// fireballs and napkins in flight).
+// fireballs and Sprouting Slice's seeds in flight).
 //
 // Gameplay randomness is rng.play (src/core/rng.ts); gameplay timing is on the game clock.
 
@@ -68,7 +68,7 @@ export interface Tie {
   t: number;
 }
 
-/** A flight on the game clock (Wood-Fired's fireball, Sprouting Slice's napkin): Action.Fly's (src/core/fly.ts). */
+/** A flight on the game clock (Wood-Fired's fireball, Sprouting Slice's seed): Action.Fly's (src/core/fly.ts). */
 export type Flier = Flying;
 
 /** A Garlic Dip pot on the table: where it is (the smack reads it; its picture follows) and whether it's been taken. */
@@ -117,10 +117,11 @@ export interface ToppingLook {
   /** Echo Chamber's ghost peel (and its ECHO! when it finds a foot). */
   echo: (x: number, y: number) => void;
   echoHit: (x: number, y: number) => void;
-  napkin: (n: Flier) => void;
-  napkinAt: (n: Flier) => void;
-  napkinEnd: (n: Flier) => void;
-  napkinHeal: (p: PizzaState) => void;
+  /** Sprouting Slice: its seed sets off for `p` (the view finds the lost slice's place), moves, lands, and the slice is back. */
+  sprout: (n: Flier, p: PizzaState) => void;
+  sproutAt: (n: Flier) => void;
+  sproutEnd: (n: Flier) => void;
+  sproutHeal: (p: PizzaState) => void;
   shinyCrusts: (f: FootState, pay: number) => void;
   dipDrop: (d: Dip) => void;
   /** It fell further (its `at`). */
@@ -159,7 +160,7 @@ export class ToppingKit {
   private waveT0 = 0;
   private stoneLeft = 0;
   private stonePizza: PizzaState | null = null;
-  private napkinLost: PizzaState[] = [];
+  private sproutLost: PizzaState[] = [];
   private shareAcc = new WeakMap<PizzaState, number>();
   /** Events that came back this wave (Second Look): they don't come back again. */
   private retried = new Set<EventId>();
@@ -186,7 +187,7 @@ export class ToppingKit {
     this.waveT0 = this.h.now();
     this.chilled = false;
     this.landed = 0;
-    this.napkinLost = [];
+    this.sproutLost = [];
     this.laces = [];
     this.webs = [];
     this.laceT = 0;
@@ -200,9 +201,9 @@ export class ToppingKit {
   waveEnd(boss: boolean): void {
     const now = this.h.now();
     // Sprouting Slice: the first slices lost this wave grow back
-    const back = this.napkinLost.filter((p) => !p.dead);
-    back.forEach((p, i) => this.later(500 + i * 260, () => this.napkin(p)));
-    this.napkinLost = [];
+    const back = this.sproutLost.filter((p) => !p.dead);
+    back.forEach((p, i) => this.later(500 + i * 260, () => this.sprout(p)));
+    this.sproutLost = [];
     // Delivery Rush: a quick wave pays (big waves get a little longer)
     const rush = this.lv(Trick.DeliveryRush);
     if (rush && !boss) {
@@ -416,7 +417,7 @@ export class ToppingKit {
   /** Slices a stomp took (Sprouting Slice remembers the first ones each wave). */
   noteLoss(p: PizzaState, n: number): void {
     const l = this.lv(Trick.SpareNapkin);
-    for (let i = 0; i < n && this.napkinLost.length < l; i++) this.napkinLost.push(p);
+    for (let i = 0; i < n && this.sproutLost.length < l; i++) this.sproutLost.push(p);
   }
 
   /**
@@ -675,20 +676,22 @@ export class ToppingKit {
     this.stonePizza = null;
   }
 
-  /** Sprouting Slice (was Spare Napkin): a napkin floats down onto the pizza (520 ms on the game clock) and a slice grows back. */
-  private napkin(p: PizzaState): void {
+  /** Sprouting Slice (was Spare Napkin): a seed drops onto the pizza, sprouts, and the slice grows back out of it; the
+   *  slice is back as it lands (520 ms on the game clock). */
+  private sprout(p: PizzaState): void {
     if (p.dead || p.removed) return;
-    // (Action.Fly with no hit on a foot: it lands on the pizza, which grows its slice back)
-    const n = fly(this.h.clock(), Action.Fly(Unit.Seconds(0.52)), { from: { x: p.x + 140, y: p.surfaceY - 260 }, to: { x: p.x, y: p.surfaceY - 40 }, ease: 'Sine.InOut', angle: [-30, 12], scale: [0.6, 0.6] }, {
-      at: (fl) => this.view.napkinAt(fl),
+    // (Action.Fly with no hit on a foot: it lands on the pizza, which grows its slice back; the view draws the seed,
+    // the soil, the seed leaves and the slice growing on its way, from how far along it is)
+    const n = fly(this.h.clock(), Action.Fly(Unit.Seconds(0.52)), { from: { x: p.x, y: p.surfaceY - 200 }, to: { x: p.x, y: p.surfaceY } }, {
+      at: (fl) => this.view.sproutAt(fl),
       land: (fl) => {
-        this.view.napkinEnd(fl);
+        this.view.sproutEnd(fl);
         if (p.dead) return;
         this.h.heal(p, 1);
-        this.view.napkinHeal(p);
+        this.view.sproutHeal(p);
       },
     });
-    this.view.napkin(n);
+    this.view.sprout(n, p);
   }
 
   /** Garlic Dip: a dip pot drops to the table; smack it for tips before it goes. */

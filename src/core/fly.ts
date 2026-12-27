@@ -1,6 +1,6 @@
 // Action.Fly's flight (src/effects/actions.ts): the one shared flight the kits' props fly on. Bolognese's meatball,
-// the meteor, the comet, Volcano Calzone's lava bombs, the Yeti's snowball, Surtr's fire, Wood-Fired's fireball, Spare
-// Napkin's napkin and Big Top Pie's cream pie each set off from where the kit says, fly on the game clock (so they
+// the meteor, the comet, Volcano Calzone's lava bombs, the Yeti's snowball, Surtr's fire, Wood-Fired's fireball,
+// Sprouting Slice's seed and Big Top Pie's cream pie each set off from where the kit says, fly on the game clock (so they
 // freeze with the world in a crit's hit-stop and land while the shop is open) for the action's time, and land: the
 // action's hit goes through the kit's own runner (an Action.Damage through the shared damage path, its numbers and its
 // STATS tag the kit's), then whatever else the kit does as it lands.

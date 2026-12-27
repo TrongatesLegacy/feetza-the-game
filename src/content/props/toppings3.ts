@@ -1,7 +1,7 @@
 // Props for the event, mixed and wildcard toppings: thrown ones (t_*, sized in units like throws.ts) and the
-// things they put on screen (tp_*): the Pizza Drone and its rotor, Garlic Dip's pot, a crust crumb and the
-// pizza stone. Same style as everything else: thick dark-brown outlines, soft gradients, a highlight sheen,
-// light from the top left.
+// things they put on screen (tp_*): the Pizza Drone and its rotor, Garlic Dip's pot, a crust crumb, the pizza
+// stone and Sprouting Slice's seed, soil, stem and seed leaves. Same style as everything else: thick dark-brown
+// outlines, soft gradients, a highlight sheen, light from the top left.
 import { type Ctx, blob, ellipse, makeCanvas, rgba, rng, roundRect } from '../../art/util';
 
 const INK = '#2a1810';
@@ -170,7 +170,7 @@ const calzone = pad(100, 66, (ctx) => {
   shine(ctx, 34, 16, 14, 4, 0.5, -0.2);
 });
 
-/** Napkin Ninja / Sprouting Slice's flight: a folded red-and-white checked napkin. */
+/** Napkin Ninja's flight: a folded red-and-white checked napkin. */
 const napkin = pad(76, 70, (ctx) => {
   ctx.beginPath();
   ctx.moveTo(8, 14);
@@ -399,6 +399,102 @@ const cloche = pad(92, 76, (ctx) => {
   }
 });
 
+// ——— Sprouting Slice: a seed drops onto the pizza, a mound of soil, a stem and two seed leaves, and the slice grows
+// back out of it (src/game/toppingView.ts: sprout). Each is drawn upright, its base where the view pins it. ———
+
+/** The seed: a plump brown teardrop, its point up, a seam down its side. */
+const seed = pad(30, 38, (ctx) => {
+  ctx.beginPath();
+  ctx.moveTo(15, 3);
+  ctx.bezierCurveTo(24, 12, 28, 22, 26, 28);
+  ctx.bezierCurveTo(24, 36, 6, 36, 4, 28);
+  ctx.bezierCurveTo(2, 22, 6, 12, 15, 3);
+  ctx.closePath();
+  fs(ctx, rad(ctx, 15, 24, 15, [[0, '#e8b878'], [0.55, '#b07a3e'], [1, '#6a3e1c']]), 2.6);
+  ctx.beginPath();
+  ctx.moveTo(15, 7);
+  ctx.quadraticCurveTo(19, 20, 15, 32);
+  stroke(ctx, 1.3, rgba(INK, 0.4));
+  shine(ctx, 10, 20, 2.6, 6, 0.7, 0.2);
+});
+
+/** The mound of soil the seed lands in: dark crumbly earth, a lighter top, crumbs and grit. Its base is its bottom. */
+const soil = pad(120, 50, (ctx) => {
+  const mound = () => {
+    ctx.beginPath();
+    ctx.moveTo(6, 44);
+    ctx.bezierCurveTo(10, 26, 34, 8, 60, 8);
+    ctx.bezierCurveTo(86, 8, 110, 26, 114, 44);
+    ctx.quadraticCurveTo(60, 50, 6, 44);
+    ctx.closePath();
+  };
+  mound();
+  fs(ctx, lin(ctx, 0, 8, 0, 48, [[0, '#8a5a34'], [0.45, '#5e3a20'], [1, '#341e10']]), 3.2);
+  ctx.save();
+  mound();
+  ctx.clip();
+  const r = rng(31);
+  for (let i = 0; i < 46; i++) {
+    const x = 10 + r() * 100;
+    const y = 12 + r() * 34;
+    circle(ctx, x, y, 0.8 + r() * 1.8);
+    ctx.fillStyle = r() < 0.55 ? rgba('#24140a', 0.55) : rgba('#c89060', 0.45);
+    ctx.fill();
+  }
+  ctx.restore();
+  // a few clods on its flanks, proud of the outline
+  for (const [x, y, rr] of [[18, 36, 5], [100, 35, 4.5], [34, 22, 3.6], [84, 20, 3.4]] as const) {
+    blob(ctx, x, y, rr, 0.3, rng(x), 7);
+    fs(ctx, rad(ctx, x, y, rr, [[0, '#9a6a40'], [1, '#4a2c16']]), 2);
+  }
+  shine(ctx, 42, 16, 14, 3, 0.35, -0.25);
+});
+
+/** Its stem: a pale green shoot with a slight lean, its base at the bottom. */
+const sproutStem = pad(20, 64, (ctx) => {
+  ctx.beginPath();
+  ctx.moveTo(6, 62);
+  ctx.bezierCurveTo(5, 42, 12, 24, 9, 4);
+  ctx.lineTo(14, 4);
+  ctx.bezierCurveTo(17, 24, 11, 42, 13, 62);
+  ctx.closePath();
+  fs(ctx, lin(ctx, 4, 0, 16, 0, [[0, '#c8f08a'], [0.5, '#7cc44a'], [1, '#3e7a24']]), 2.6);
+  ctx.beginPath();
+  ctx.moveTo(9, 56);
+  ctx.bezierCurveTo(8, 40, 12, 26, 11, 10);
+  stroke(ctx, 1.4, rgba('#ffffff', 0.45));
+});
+
+/** A seed leaf (a cotyledon): a plump rounded leaf, its base at the left, a midrib to its tip. */
+const sproutLeaf = pad(66, 36, (ctx) => {
+  const leaf = () => {
+    ctx.beginPath();
+    ctx.moveTo(4, 20);
+    ctx.bezierCurveTo(14, 4, 44, 0, 62, 10);
+    ctx.bezierCurveTo(60, 26, 36, 36, 4, 20);
+    ctx.closePath();
+  };
+  leaf();
+  fs(ctx, lin(ctx, 10, 4, 30, 34, [[0, '#d4f79a'], [0.45, '#86cf4e'], [1, '#3a7d26']]), 2.8);
+  ctx.beginPath();
+  ctx.moveTo(6, 20);
+  ctx.quadraticCurveTo(30, 16, 56, 12);
+  stroke(ctx, 1.4, rgba('#2e5a1a', 0.55));
+  for (const [x0, y0, x1, y1] of [[22, 18, 30, 9], [34, 16, 44, 8], [26, 18, 34, 26], [40, 15, 48, 21]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    stroke(ctx, 0.9, rgba('#2e5a1a', 0.3));
+  }
+  shine(ctx, 26, 10, 10, 2.4, 0.55, -0.2);
+});
+
+/** A crumb of soil, flung as the seed lands and the slice pops. */
+const soilBit = pad(16, 14, (ctx) => {
+  blob(ctx, 8, 7, 5, 0.35, rng(9), 6);
+  fs(ctx, rad(ctx, 8, 7, 5, [[0, '#9a6a40'], [1, '#3e2414']]), 1.8);
+});
+
 export const props: Record<string, () => HTMLCanvasElement> = {
   t_cloche: cloche,
   t_anchovy: anchovy,
@@ -412,4 +508,9 @@ export const props: Record<string, () => HTMLCanvasElement> = {
   tp_dip: dip,
   tp_crumb: crumb,
   tp_stone: stone,
+  tp_seed: seed,
+  tp_soil: soil,
+  tp_sproutstem: sproutStem,
+  tp_sproutleaf: sproutLeaf,
+  tp_soilbit: soilBit,
 };
