@@ -8,7 +8,7 @@
 //
 // It saves <name>-desk.png (1600×900) and <name>-phone.png (390×844 CSS px at 2× pixels, a mobile viewport with touch) in --out
 // (.cache/shots/ by default, git-ignored; --phone 844x390 for the phone held sideways, as the game asks; --desk 1600x1300 for
-// a taller desktop page, a sheet of cards at their real size; --only desk or --only phone for one of them) and prints F.layout() and F.contrast() for each. Screenshots shown to Tron
+// a taller desktop page, a sheet of cards at their real size; --only desk or --only phone for one of them; --dpr 2 for the desktop shot at 2× pixels, to check fine edges) and prints F.layout() and F.contrast() for each. Screenshots shown to Tron
 // get a new name every time (the thread caches images by name).
 //
 // The page loads once a size (the game lays out for the viewport it starts in); --js runs in it first (async; F.* is
@@ -198,7 +198,7 @@ async function shoot() {
       if (only && only !== size) continue;
       const p = await page(s.cdpPort);
       try {
-        await p.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
+        await p.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : Number(arg('--dpr', 1)), mobile });
         await p.send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: mobile ? 5 : 0 });
         await p.send('Page.enable');
         await p.send('Page.navigate', { url: new URL(path.replace(/^\//, ''), s.url).href });

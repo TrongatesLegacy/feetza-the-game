@@ -1289,8 +1289,12 @@ body.reduced-motion .slam .furnace * {
   gap: 0.5em;
   cursor: pointer;
   background: linear-gradient(180deg, #fffaf0, var(--paper));
-  border: 0.28em solid var(--ink);
-  border-radius: 1.4em;
+  /* (its corner and border as properties: a topping card's frame inside it nests its corners to them, .tframed; the
+     border in whole pixels, as the browser draws it (Chrome rounds a border's width down), so the nesting is exact) */
+  --card-r: 1.4em;
+  --card-bw: max(1px, round(down, 0.28em, 1px));
+  border: var(--card-bw) solid var(--ink);
+  border-radius: var(--card-r);
   box-shadow: 0 0.45em 0 var(--ink), 0 0 0 0.35em var(--rc) inset, 0 1em 2.4em rgba(0, 0, 0, 0.5);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
   position: relative;
@@ -5308,8 +5312,10 @@ body.still-peels .peel-big.shiny::after {
   text-align: center;
   padding: 0.6em 0.6em 0.7em;
   background: linear-gradient(180deg, #fffaf0, var(--paper));
-  border: 0.18em solid var(--ink);
-  border-radius: 1em;
+  --card-r: 1em;
+  --card-bw: max(1px, round(down, 0.18em, 1px));
+  border: var(--card-bw) solid var(--ink);
+  border-radius: var(--card-r);
   box-shadow: 0 0 0 0.22em var(--rc) inset;
 }
 
@@ -7607,11 +7613,15 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
 :is(.shop2, .yt-cards) .card.tframed:hover,
 :is(.shop2, .yt-cards) .card.tframed:focus-visible,
 :is(.shop2, .yt-cards) .card.tframed.hold { box-shadow: 0 0.9em 0 var(--ink), 0 1.6em 3em rgba(0, 0, 0, 0.55); }
+/* (the frame fills the card inside its ink border, so its corners are the border's inner curve, the card's corner less
+   the border's width; every band inside it nests to that: a band's inner edge, its fine line and a full-art card's
+   scene each a corner less their inset again, so the bands meet all the way round every corner. Inheriting the card's
+   outer corner left a cream wedge between the ink and the band at each corner.) */
 .tframed > .tfx {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: inherit;
+  border-radius: calc(var(--card-r) - var(--card-bw));
   overflow: hidden;
   pointer-events: none;
 }
@@ -7630,13 +7640,14 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
 /* the ring's inner edge: a fine line so a pale ring reads on the paper */
 .tframed > .tfx::after {
   content: '';
+  --tline: 0.38em;
   position: absolute;
-  inset: 0.38em;
-  border-radius: calc(1.4em - 0.38em);
+  inset: var(--tline);
+  border-radius: calc(var(--card-r) - var(--card-bw) - var(--tline));
   border: 0.06em solid var(--r-dark);
   opacity: 0.5;
 }
-.tcard.tframed > .tfx::after { inset: 0.27em; border-radius: 0.75em; }
+.tcard.tframed > .tfx::after { --tline: 0.27em; }
 /* Common: a plain band in its colour, lit from the top left (no motion) */
 .tframed.common > .tfx::before {
   background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 80%, #2a1810), var(--rc) 35%, color-mix(in srgb, var(--rc) 75%, #fff) 55%, var(--rc) 75%, color-mix(in srgb, var(--rc) 80%, #2a1810));
