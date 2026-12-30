@@ -2489,6 +2489,8 @@ class UI {
       });
       return h('label', { class: 'toggle' }, h('span', {}, label), input, h('span', { class: 'sw' }));
     };
+    /** A switch with a line or two under it saying what it does. */
+    const described = (t: HTMLElement, what: string) => h('div', { class: 'opt' }, t, h('div', { class: 'desc' }, what));
     const choice = <K extends 'aimScheme' | 'prompts' | 'colorBlind' | 'peelSmacks'>(key: K, label: string, opts: [Settings[K], string][]) => {
       const row = h('div', { class: 'choice' }, h('span', {}, label));
       const seg = h('div', { class: 'seg' });
@@ -2591,12 +2593,17 @@ class UI {
         body.replaceChildren(
           h('div', { class: 'section-title' }, 'QUALITY'),
           h('div', { class: 'choice' }, h('span', {}, 'Preset'), seg),
-          h('div', { class: 'hint' }, 'Low: everything still. Medium: animated feet only. High: everything animated. Lower settings run smoother on older phones and laptops.'),
+          h('div', { class: 'hint' }, 'Low: everything still. Medium: only the feet move. High: everything moves. Lower runs smoother on older devices.'),
           h('div', { class: 'section-title' }, 'ANIMATION'),
-          h('div', { class: 'toggles' }, toggle('animFeet', 'Animated feet'), toggle('animBackdrops', 'Animated stages'), toggle('animPeels', 'Animated peels')),
-          h('div', { class: 'hint' }, 'Animated feet: still feet show their full art and only move as a whole. Changes apply to feet that arrive after the change. Animated peels: foot peels come alive and looks glow, burn and spark; off, each peel keeps a still of its look.'),
-          h('div', { class: 'toggles' }, toggle('cardTilt', 'Tilt Legendary cards with the phone')),
-          h('div', { class: 'hint' }, 'Legendary topping cards tilt as you move a finger or the pointer over them; this also tilts them as you tilt your phone.'),
+          // two by two, each switch with what it does under it (one block of help for them all read as a wall)
+          h(
+            'div',
+            { class: 'toggles described' },
+            described(toggle('animFeet', 'Animated feet'), 'Feet come alive, every part moving. Off: each shows its full art and moves as a whole. Applies as new feet arrive.'),
+            described(toggle('animBackdrops', 'Animated stages'), 'The scenery comes alive: drifting clouds, flickering light, falling snow. Off: each stage is a still painting.'),
+            described(toggle('animPeels', 'Animated peels'), 'Foot peels come alive, and looks glow, burn and spark. Off: each peel keeps a still of its look.'),
+            described(toggle('cardTilt', 'Tilt cards with the phone'), 'Legendary cards always tilt under your finger or pointer; on, they also tilt as you tilt your phone.'),
+          ),
         );
       } else if (tab === 'controls')
         body.replaceChildren(
@@ -2640,7 +2647,7 @@ class UI {
     let s: HTMLElement;
     const panel = h(
       'div',
-      { class: 'panel modal' },
+      { class: 'panel modal settings-win' },
       h('div', { class: 'title' }, 'SETTINGS'),
       tabs,
       body,

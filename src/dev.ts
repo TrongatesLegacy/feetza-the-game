@@ -547,6 +547,19 @@ export function installDevTools(game: Phaser.Game): void {
             if (r.bottom > c.bottom + 2 || r.top < c.top - 2 || r.right > c.right + 2) out.push({ where: 'dom', text: (k.textContent ?? '').trim().slice(0, 50), issue: 'past its section' });
           }
         }
+        // a window's own parts (its title, tabs, body and button row) sit inside it: one pushed past its bottom or top
+        // edge (a tall Settings tab shoving the buttons over the frame) is cut off by the frame
+        for (const panel of document.querySelectorAll<HTMLElement>('#ui .screen > .panel')) {
+          if (panel.getAnimations?.().some((an) => an.playState === 'running')) continue;
+          const c = panel.getBoundingClientRect();
+          if (!c.width) continue;
+          for (const k of panel.children) {
+            const r = k.getBoundingClientRect();
+            const pos = getComputedStyle(k).position;
+            if (!r.width || pos === 'absolute' || pos === 'fixed') continue;
+            if (r.bottom > c.bottom + 2 || r.top < c.top - 2) out.push({ where: 'dom', text: (k.textContent ?? '').trim().slice(0, 50), issue: `past its window (${Math.round(Math.max(r.bottom - c.bottom, c.top - r.top))} px)` });
+          }
+        }
         // pills side by side in one row (status, rank, kind chips, tags) must match: one height, one centre line, so
         // a row of them reads as a set (a pill with a badge or an emoji inside it grows taller than its neighbours)
         const rows = new Map<Element, DOMRect[]>();

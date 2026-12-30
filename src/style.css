@@ -1635,13 +1635,54 @@ body.reduced-motion .slam .furnace * {
   flex-wrap: wrap;
 }
 
+/* the Settings window fits the stage on every tab, at every size: the stage is 16:9 and the overlay's em follows its
+   width, so the window has a fixed budget in em (about 51 tall on a desktop, 43 on a phone, where the text is bigger):
+   a tighter frame and a wider body, so a tab grows sideways rather than down */
+.modal.settings-win {
+  padding: 1.6em 3em 1.8em;
+  gap: 0.9em;
+}
+
+.modal.settings-win > .title {
+  font-size: 3.2em;
+}
+
+/* the close cross grows with the window like the rest of it (a button's own 13 px font left it a fixed 40 px, which on a
+   phone, where the window's em is 8 px, ran into the tab row) */
+.modal.settings-win > .x-close {
+  font-size: 0.9em;
+}
+
 .settings {
-  width: 50em;
+  width: 64em;
   display: grid;
-  gap: 1.1em;
-  /* every tab keeps the window the same size, so it doesn't jump as you switch */
-  min-height: 21em;
+  gap: 0.8em;
+  /* every tab keeps the window the same size, so it doesn't jump as you switch (the Graphics tab's height, the tallest) */
+  min-height: 25em;
   align-content: start;
+}
+
+/* a section after the first stands a little apart from the help line above it */
+.settings > .section-title:not(:first-child) {
+  margin-top: 0.4em;
+}
+
+/* a switch with what it does under it, two to a row */
+.toggles.described {
+  gap: 1em 2.4em;
+}
+
+.opt {
+  display: grid;
+  gap: 0.3em;
+  align-content: start;
+}
+
+.opt .desc {
+  font-size: 1.2em;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink-soft);
 }
 
 .setting {
@@ -1651,6 +1692,12 @@ body.reduced-motion .slam .furnace * {
   gap: 1em;
   font-size: 1.5em;
   font-weight: 700;
+}
+
+/* a slider sizes itself in its own font, which an input doesn't inherit (13 px whatever the stage): sized with the window
+   instead, so on a small stage (a phone held upright) its 24 px knob doesn't stretch every row */
+.setting input[type='range'] {
+  font-size: max(0.6em, 10px);
 }
 
 .setting output {
