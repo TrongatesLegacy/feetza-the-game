@@ -1289,10 +1289,9 @@ body.reduced-motion .slam .furnace * {
   gap: 0.5em;
   cursor: pointer;
   background: linear-gradient(180deg, #fffaf0, var(--paper));
-  /* (its corner and border as properties: a topping card's frame inside it nests its corners to them, .tframed; the
-     border in whole pixels, as the browser draws it (Chrome rounds a border's width down), so the nesting is exact) */
+  /* (its corner and border as properties: a topping card's frame inside it nests its corners to them, .tframed) */
   --card-r: 1.4em;
-  --card-bw: max(1px, round(down, 0.28em, 1px));
+  --card-bw: 0.28em;
   border: var(--card-bw) solid var(--ink);
   border-radius: var(--card-r);
   box-shadow: 0 0.45em 0 var(--ink), 0 0 0 0.35em var(--rc) inset, 0 1em 2.4em rgba(0, 0, 0, 0.5);
@@ -5313,7 +5312,7 @@ body.still-peels .peel-big.shiny::after {
   padding: 0.6em 0.6em 0.7em;
   background: linear-gradient(180deg, #fffaf0, var(--paper));
   --card-r: 1em;
-  --card-bw: max(1px, round(down, 0.18em, 1px));
+  --card-bw: 0.18em;
   border: var(--card-bw) solid var(--ink);
   border-radius: var(--card-r);
   box-shadow: 0 0 0 0.22em var(--rc) inset;
@@ -7613,6 +7612,13 @@ body:not(.reduced-motion) .kind-tab.k-special { animation: kindShine 3.6s ease-i
 :is(.shop2, .yt-cards) .card.tframed:hover,
 :is(.shop2, .yt-cards) .card.tframed:focus-visible,
 :is(.shop2, .yt-cards) .card.tframed.hold { box-shadow: 0 0.9em 0 var(--ink), 0 1.6em 3em rgba(0, 0, 0, 0.55); }
+/* (the cards' borders in whole pixels, as Chrome draws them (it rounds a border's width down), so the frame's corner
+   below matches the border's inner curve; where the browser rounds again (a fractional pixel density), the drawn border
+   is only ever thinner, so the frame's corner is a touch tighter and tucks under the ink rather than leaving a gap) */
+@supports (width: round(down, 1px, 1px)) {
+  .card { --card-bw: max(1px, round(down, 0.28em, 1px)); }
+  .tcard { --card-bw: max(1px, round(down, 0.18em, 1px)); }
+}
 /* (the frame fills the card inside its ink border, so its corners are the border's inner curve, the card's corner less
    the border's width; every band inside it nests to that: a band's inner edge, its fine line and a full-art card's
    scene each a corner less their inset again, so the bands meet all the way round every corner. Inheriting the card's

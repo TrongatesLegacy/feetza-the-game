@@ -210,7 +210,8 @@
   z-index: 1;
   margin: -1.2em -0.3em -0.3em;
   padding: 1.4em 0.55em 0.55em;
-  border-radius: 0 0 calc(var(--card-r) - var(--card-bw) - 0.3em) calc(var(--card-r) - var(--card-bw) - 0.3em);
+  /* (its foot's corners nested in the art's: 0.3em in from the card's sides, 0.4em up from its foot) */
+  border-radius: 0 0 calc(var(--card-r) - var(--card-bw) - 0.3em) calc(var(--card-r) - var(--card-bw) - 0.3em) / 0 0 calc(var(--card-r) - var(--card-bw) - 0.4em) calc(var(--card-r) - var(--card-bw) - 0.4em);
   background: linear-gradient(rgba(12, 5, 3, 0), rgba(12, 5, 3, calc(0.16 * var(--scrim, 1))) 1.6em, rgba(12, 5, 3, calc(0.34 * var(--scrim, 1))) 3.6em, rgba(12, 5, 3, calc(0.45 * var(--scrim, 1))));
 }
 .tcard.full-art > .plaque > .nm { color: #ffe9a8; text-shadow: var(--fa-name-shadow); }
