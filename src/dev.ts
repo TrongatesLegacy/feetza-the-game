@@ -556,7 +556,8 @@ export function installDevTools(game: Phaser.Game): void {
           for (const k of panel.children) {
             const r = k.getBoundingClientRect();
             const pos = getComputedStyle(k).position;
-            if (!r.width || pos === 'absolute' || pos === 'fixed') continue;
+            // (a part still sliding or popping in is judged once it lands)
+            if (!r.width || pos === 'absolute' || pos === 'fixed' || k.getAnimations?.().some((an) => an.playState === 'running')) continue;
             if (r.bottom > c.bottom + 2 || r.top < c.top - 2) out.push({ where: 'dom', text: (k.textContent ?? '').trim().slice(0, 50), issue: `past its window (${Math.round(Math.max(r.bottom - c.bottom, c.top - r.top))} px)` });
           }
         }

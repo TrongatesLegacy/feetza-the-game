@@ -2593,16 +2593,16 @@ class UI {
         body.replaceChildren(
           h('div', { class: 'section-title' }, 'QUALITY'),
           h('div', { class: 'choice' }, h('span', {}, 'Preset'), seg),
-          h('div', { class: 'hint' }, 'Low: everything still. Medium: only the feet move. High: everything moves. Lower runs smoother on older devices.'),
+          h('div', { class: 'hint' }, 'Low: still art. Medium: animated feet only. High: everything animated. Lower runs smoother on older devices.'),
           h('div', { class: 'section-title' }, 'ANIMATION'),
           // two by two, each switch with what it does under it (one block of help for them all read as a wall)
           h(
             'div',
             { class: 'toggles described' },
             described(toggle('animFeet', 'Animated feet'), 'Feet come alive, every part moving. Off: each shows its full art and moves as a whole. Applies as new feet arrive.'),
-            described(toggle('animBackdrops', 'Animated stages'), 'The scenery comes alive: drifting clouds, flickering light, falling snow. Off: each stage is a still painting.'),
+            described(toggle('animBackdrops', 'Animated stages'), 'The scenery comes alive: an aurora, drifting clouds, a blizzard. Off: each stage’s painting holds still.'),
             described(toggle('animPeels', 'Animated peels'), 'Foot peels come alive, and looks glow, burn and spark. Off: each peel keeps a still of its look.'),
-            described(toggle('cardTilt', 'Tilt cards with the phone'), 'Legendary cards always tilt under your finger or pointer; on, they also tilt as you tilt your phone.'),
+            described(toggle('cardTilt', 'Tilt cards with the phone'), 'Legendary cards tilt under your finger or pointer; on, they also tilt as you tilt your phone.'),
           ),
         );
       } else if (tab === 'controls')
